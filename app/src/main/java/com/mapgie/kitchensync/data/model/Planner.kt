@@ -1,0 +1,142 @@
+package com.mapgie.kitchensync.data.model
+
+/** What a cooking method uses. Decides which rules and limits the plan applies to it. */
+enum class MethodKind { NONE, OVEN, GRILL, HOB, MICROWAVE, OTHER }
+
+/** When hands-on prep happens: all finished before cooking starts, or fitted in alongside it. */
+enum class PrepWhen { BEFORE, ALONGSIDE }
+
+/** Where the chart shows waiting and resting. */
+enum class RestIn { OVEN, OWN }
+
+/** What [SpecialStep.at] is counted from. For [TIMES] it is how many times to repeat, evenly spaced. */
+enum class SpecialFrom { START, END, HALF, TIMES }
+
+/** [wait] means hands are free, such as taking meat out of the fridge. Waiting is always timed. */
+data class PrepStep(val what: String, val minutes: Double = 0.0, val wait: Boolean = false)
+
+data class AltTemp(val temp: Double, val minutes: Double)
+
+/**
+ * One stage of cooking. [minutes] is per 100g when [per100] is set.
+ *
+ * [temp] is free text because a grill takes "medium" where an oven takes "180".
+ * [also] holds other oven temperatures the food is known to work at.
+ */
+data class CookStep(
+    val method: String,
+    val minutes: Double,
+    val label: String = "",
+    val temp: String = "",
+    val per100: Boolean = false,
+    val stay: Boolean = false,
+    val note: String = "",
+    val also: List<AltTemp> = emptyList(),
+) {
+    val ovenTemp: Double get() = temp.toDoubleOrNull() ?: 0.0
+}
+
+/** Something to do while the food cooks, such as turning it. */
+data class SpecialStep(val text: String, val at: Int = 0, val from: SpecialFrom = SpecialFrom.END)
+
+/** [minutes] is waiting time, such as a rest. Zero means a quick job, such as covering with foil. */
+data class FinishStep(val what: String, val minutes: Double = 0.0)
+
+data class Food(
+    val id: String,
+    val name: String,
+    val category: String = "",
+    val tags: List<String> = emptyList(),
+    /** Usual weight in grams. */
+    val weight: Double? = null,
+    val prep: List<PrepStep> = emptyList(),
+    val cook: List<CookStep> = emptyList(),
+    val special: List<SpecialStep> = emptyList(),
+    val finish: List<FinishStep> = emptyList(),
+    /** How many minutes the finished food can wait before serving. */
+    val hold: Int = 10,
+    /** One pack lasts this many meals... */
+    val lasts: Double? = null,
+    /** ...for this many people. */
+    val feeds: Double? = null,
+    /** Id of the food whose oven tray this one goes on. */
+    val sharesWith: String = "",
+    val notes: String = "",
+    /** Where the times came from: "pack", "mine" or "guess". */
+    val basis: String = "pack",
+)
+
+data class MealItem(
+    val food: String,
+    val weight: Double? = null,
+    val prep: PrepWhen? = null,
+    /** 1-based oven number, or null to let the plan choose. */
+    val oven: Int? = null,
+)
+
+data class Meal(
+    val id: String,
+    val name: String,
+    /** ISO date, or blank for none. */
+    val date: String = "",
+    /** 24 hour "HH:MM". */
+    val serve: String = "16:00",
+    val prep: PrepWhen = PrepWhen.BEFORE,
+    val restIn: RestIn? = null,
+    val people: Int? = null,
+    val days: Int = 1,
+    val items: List<MealItem> = emptyList(),
+    val ticks: Map<String, Boolean> = emptyMap(),
+    /** Job key to the minute of the day it really happened. */
+    val log: Map<String, Int> = emptyMap(),
+    /** How many more meals the leftovers will make. */
+    val extra: Int = 0,
+)
+
+data class Category(
+    val id: String,
+    val name: String,
+    /** Raw meat or fish, so it is prepped last. */
+    val raw: Boolean = false,
+    val course: String = "",
+    val colour: String = "",
+)
+
+data class CookMethod(val id: String, val name: String, val kind: MethodKind = MethodKind.OTHER)
+
+data class NamedItem(val id: String, val name: String, val wait: Boolean = false)
+
+data class Oven(val name: String, val trays: Int = 2)
+
+data class Kitchen(
+    val ovens: List<Oven> = listOf(Oven("Oven")),
+    val rings: Int = 4,
+    /** Index of the oven the grill is inside, or null when it is separate. */
+    val grillInOven: Int? = null,
+    /** Minutes for slicing and plating. */
+    val plate: Int = 5,
+    /** Minutes to preheat an oven. */
+    val preheat: Int = 20,
+    val fan: Boolean = true,
+    /** How many people the household usually cooks for. */
+    val people: Int? = null,
+    val restIn: RestIn = RestIn.OVEN,
+)
+
+data class PlannerSettings(
+    val categories: List<Category> = emptyList(),
+    val methods: List<CookMethod> = emptyList(),
+    val preps: List<NamedItem> = emptyList(),
+    val finishes: List<NamedItem> = emptyList(),
+    val tagGroups: List<NamedItem> = emptyList(),
+    /** Tag to the id of the tag group it is sorted into. */
+    val tagIn: Map<String, String> = emptyMap(),
+    val kitchen: Kitchen = Kitchen(),
+)
+
+/** Everything a household shares. */
+data class PlannerData(
+    val settings: PlannerSettings,
+    val foods: List<Food>,
+    val meals: List<Meal>,
+)

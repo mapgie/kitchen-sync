@@ -1,0 +1,15 @@
+{
+  "bump": "minor",
+  "added": [
+    "Sharing: sign in on each phone to use the same foods, meals and ticks, live. It works offline and catches up later",
+    "Cook screen: start time, a chart of each oven, hob ring and grill, and a list to tick off as you go, with the times you actually did things",
+    "Meals screen: plan a meal from your foods, cook it again, and keep track of leftovers",
+    "Foods screen: every food with its prep, cooking steps, instructions and finishing, searchable by name or tag",
+    "Kitchen, lists and tags in Settings",
+    "Meal timing engine: works out when to start, turn, take out and rest every food so the whole meal is ready together",
+    "Import from the web meal planner, and save everything as a file"
+  ],
+  "changed": [
+    "The app is now called Kitchen Sync"
+  ]
+}

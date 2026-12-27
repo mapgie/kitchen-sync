@@ -1,0 +1,204 @@
+package com.mapgie.kitchensync.ui.planner
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.mapgie.kitchensync.KitchenSyncApplication
+import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.data.model.PlannerJson
+import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.planner.PlannerRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** Shared by the planner's screens, so a half-finished food or meal survives moving between them. */
+class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() {
+
+    /** Null until the saved foods and meals have loaded. */
+    val data: StateFlow<PlannerData?> =
+        repository.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The meal chosen on the Cook screen, or null to follow the next one coming up. */
+    var cookingId by mutableStateOf<String?>(null)
+
+    /** The unsaved food or meal, or null when none is being edited. A blank id means it's new. */
+    var foodDraft by mutableStateOf<Food?>(null)
+    var mealDraft by mutableStateOf<Meal?>(null)
+
+    /** Set when a food is being added from the meal form, so it's added to the meal once saved. */
+    var addingToMeal by mutableStateOf(false)
+        private set
+
+    private fun save(block: suspend PlannerRepository.() -> Unit) {
+        viewModelScope.launch { repository.block() }
+    }
+
+    // Cooking
+
+    fun tick(mealId: String, keys: List<String>, done: Boolean) = save { tick(mealId, keys, done) }
+    fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) = save { logTime(mealId, keys, minuteOfDay) }
+    fun setServe(mealId: String, serve: String) = save { setServe(mealId, serve) }
+    fun setExtraMeals(mealId: String, extra: Int) = save { setExtraMeals(mealId, extra) }
+    fun setPackLasts(foodId: String, meals: Int?) = save { setPackLasts(foodId, meals) }
+    fun restart(meal: Meal) = save { restart(meal) }
+
+    // Meals
+
+    fun newMeal() {
+        mealDraft = Meal(id = "", name = "", date = LocalDate.now().toString(), serve = "18:00")
+    }
+
+    fun editMeal(meal: Meal) {
+        mealDraft = meal
+    }
+
+    fun cookAgain(meal: Meal) {
+        mealDraft = meal.copy(id = "", date = LocalDate.now().toString(), ticks = emptyMap(), log = emptyMap(), extra = 0)
+    }
+
+    /** Returns what's missing, or null once saved. */
+    fun saveMeal(): String? {
+        val draft = mealDraft ?: return null
+        if (draft.items.isEmpty()) return "Pick at least one food first."
+        val name = draft.name.trim().ifEmpty {
+            data.value?.foods?.find { it.id == draft.items.first().food }?.name ?: "Meal"
+        }
+        val isNew = draft.id.isEmpty()
+        val meal = draft.copy(id = draft.id.ifEmpty { PlannerRepository.newId(name) }, name = name)
+        save { if (isNew) addMeal(meal) else updateMealPlan(meal) }
+        cookingId = meal.id
+        mealDraft = null
+        return null
+    }
+
+    fun deleteMeal(id: String) {
+        mealDraft = null
+        if (cookingId == id) cookingId = null
+        save { deleteMeal(id) }
+    }
+
+    // Foods
+
+    fun newFood(forMeal: Boolean = false) {
+        addingToMeal = forMeal
+        foodDraft = Food(id = "", name = "")
+    }
+
+    fun editFood(food: Food) {
+        addingToMeal = false
+        foodDraft = food
+    }
+
+    fun copyFood() {
+        foodDraft = foodDraft?.let { it.copy(id = "", name = "${it.name} copy") }
+    }
+
+    /** Returns what's missing, or null once saved. */
+    fun saveFood(): String? {
+        val draft = foodDraft ?: return null
+        val settings = data.value?.settings ?: return null
+        foodProblem(draft, settings)?.let { return it }
+        val food = tidied(draft).let { if (it.id.isEmpty()) it.copy(id = PlannerRepository.newId(it.name)) else it }
+        save { saveFood(food) }
+        if (addingToMeal) {
+            mealDraft = mealDraft?.let { it.copy(items = it.items + MealItem(food.id)) }
+        }
+        foodDraft = null
+        return null
+    }
+
+    fun deleteFood(id: String) {
+        foodDraft = null
+        save { deleteFood(id) }
+    }
+
+    // Kitchen and lists
+
+    fun saveSettings(settings: PlannerSettings) = save { saveSettings(settings) }
+
+    /** Renames a prep or finishing job in the list and in every food that uses it. */
+    fun renamePrep(settings: PlannerSettings, from: String, to: String) = renameInFoods(settings) { food ->
+        food.copy(prep = food.prep.map { if (it.what == from) it.copy(what = to) else it })
+    }
+
+    fun renameFinish(settings: PlannerSettings, from: String, to: String) = renameInFoods(settings) { food ->
+        food.copy(finish = food.finish.map { if (it.what == from) it.copy(what = to) else it })
+    }
+
+    /** Renames a tag everywhere and sorts it into the tag category [group], blank for none. */
+    fun changeTag(from: String, to: String, group: String) {
+        val settings = data.value?.settings ?: return
+        renameInFoods(settings.copy(tagIn = settings.tagIn - from + (to to group))) { food ->
+            food.copy(tags = food.tags.map { if (it == from) to else it }.distinct())
+        }
+    }
+
+    fun deleteTag(tag: String) {
+        val settings = data.value?.settings ?: return
+        renameInFoods(settings.copy(tagIn = settings.tagIn - tag)) { it.copy(tags = it.tags - tag) }
+    }
+
+    private fun renameInFoods(settings: PlannerSettings, change: (Food) -> Food) {
+        val foods = data.value?.foods.orEmpty()
+        save {
+            saveSettings(settings)
+            foods.forEach { food -> change(food).takeIf { it != food }?.let { saveFood(it) } }
+        }
+    }
+
+    // Import and export
+
+    /** Adds everything in a web planner export, and says how it went. */
+    fun import(text: String, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            onDone(
+                try {
+                    val imported = PlannerJson.parseExport(text)
+                    repository.import(imported)
+                    "Added ${plural(imported.foods.size, "food", "foods")} and ${plural(imported.meals.size, "meal", "meals")}."
+                } catch (e: PlannerJson.NotAPlannerFile) {
+                    e.message.orEmpty()
+                },
+            )
+        }
+    }
+
+    fun export(): String? = data.value?.let(PlannerJson::export)
+
+    class Factory(private val app: KitchenSyncApplication) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = PlannerViewModel(app.plannerRepository) as T
+    }
+}
+
+/** What stops [food] being saved, or null when it's fine. */
+internal fun foodProblem(food: Food, settings: PlannerSettings): String? {
+    if (food.name.isBlank()) return "Give it a name first."
+    food.cook.filter { it.method.isNotEmpty() }.forEach { step ->
+        val kind = step.kind(settings)
+        val name = settings.methods.find { it.id == step.method }?.name?.lowercase() ?: "cooking"
+        if (kind != MethodKind.NONE && step.minutes <= 0) return "Add the minutes for the $name step."
+        if (kind == MethodKind.OVEN && step.ovenTemp <= 0) return "Add a temperature for the $name step."
+    }
+    return null
+}
+
+/** Drops rows that were added but never filled in. */
+internal fun tidied(food: Food): Food = food.copy(
+    name = food.name.trim(),
+    prep = food.prep.filter { it.what.isNotEmpty() },
+    cook = food.cook.filter { it.method.isNotEmpty() }
+        .map { step -> step.copy(also = step.also.filter { it.temp > 0 && it.minutes > 0 }) },
+    special = food.special.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim()) },
+    finish = food.finish.filter { it.what.isNotEmpty() },
+)

@@ -1,0 +1,258 @@
+package com.mapgie.kitchensync.ui.screens.meals
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.data.model.PrepWhen
+import com.mapgie.kitchensync.data.model.RestIn
+import com.mapgie.kitchensync.engine.clockTime
+import com.mapgie.kitchensync.engine.minuteOfDay
+import com.mapgie.kitchensync.engine.portion
+import com.mapgie.kitchensync.ui.components.ConfirmButton
+import com.mapgie.kitchensync.ui.components.FoodSummary
+import com.mapgie.kitchensync.ui.components.FormScreen
+import com.mapgie.kitchensync.ui.components.NumberInput
+import com.mapgie.kitchensync.ui.components.Picker
+import com.mapgie.kitchensync.ui.components.Section
+import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.TextInput
+import com.mapgie.kitchensync.ui.components.TimeDialog
+import com.mapgie.kitchensync.ui.planner.Course
+import com.mapgie.kitchensync.ui.planner.PlannerViewModel
+import com.mapgie.kitchensync.ui.planner.courseOf
+import com.mapgie.kitchensync.ui.planner.day
+import com.mapgie.kitchensync.ui.planner.dayText
+import com.mapgie.kitchensync.ui.planner.kind
+import com.mapgie.kitchensync.ui.planner.matches
+import com.mapgie.kitchensync.ui.theme.PlannerColors
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+@Composable
+fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -> Unit, onSaved: () -> Unit, onNewFood: () -> Unit) {
+    val meal = viewModel.mealDraft ?: return
+    val change = { edited: Meal -> viewModel.mealDraft = edited }
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val kitchen = data.settings.kitchen
+
+    FormScreen(
+        title = if (meal.id.isEmpty()) "Plan a meal" else "Change meal",
+        saveLabel = "Save and see the plan",
+        problem = problem,
+        onSave = {
+            problem = viewModel.saveMeal()
+            if (problem == null) onSaved()
+        },
+        onCancel = { viewModel.mealDraft = null; onClose() },
+        more = {
+            if (meal.id.isNotEmpty()) {
+                ConfirmButton("Delete", "Delete this meal?", { viewModel.deleteMeal(meal.id); onClose() })
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextInput("Name", meal.name, { change(meal.copy(name = it)) }, placeholder = "Sunday roast", maxLength = 80)
+            WhenRow(meal, change)
+        }
+        Section("How much are you making?", help = "More than 1 day means you’re cooking extra to eat as leftovers.") {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                NumberInput(
+                    "How many people", meal.people?.toDouble(),
+                    { n -> change(meal.copy(people = n?.toInt()?.takeIf { it > 0 })) },
+                    Modifier.weight(1f),
+                    placeholder = kitchen.people?.let { "$it, as usual" } ?: "As the packs say",
+                    whole = true,
+                )
+                NumberInput(
+                    "How many days", meal.days.toDouble(),
+                    { n -> change(meal.copy(days = (n?.toInt() ?: 1).coerceIn(1, 14))) },
+                    Modifier.weight(1f),
+                    whole = true,
+                )
+            }
+        }
+        Foods(data, meal, change, onNewFood)
+        Section("Do you want all the prep done in advance?", help = "Waiting, like taking meat out of the fridge, is always timed.") {
+            Column(Modifier.selectableGroup()) {
+                PrepChoice("Yes, do it before", "You get a checklist to finish before you start.", meal.prep == PrepWhen.BEFORE) {
+                    change(meal.copy(prep = PrepWhen.BEFORE))
+                }
+                PrepChoice("No, do it alongside", "Each job gets its own slot while other things cook.", meal.prep == PrepWhen.ALONGSIDE) {
+                    change(meal.copy(prep = PrepWhen.ALONGSIDE))
+                }
+            }
+        }
+        Section("The chart") {
+            Picker(
+                "Show waiting and resting", meal.restIn,
+                listOf(null to "As set in Kitchen", RestIn.OVEN to "Next to the oven time", RestIn.OWN to "In a box of its own"),
+                { change(meal.copy(restIn = it)) }, Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
+    var choosingDay by rememberSaveable { mutableStateOf(false) }
+    var choosingTime by rememberSaveable { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton({ choosingDay = true }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(dayText(meal.day(), LocalDate.now())) }
+        OutlinedButton({ choosingTime = true }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Serve at ${meal.serve}") }
+    }
+    if (choosingDay) {
+        // The date picker works in UTC days, whatever the phone's time zone
+        val state = rememberDatePickerState(meal.day()?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())
+        DatePickerDialog(
+            onDismissRequest = { choosingDay = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val day = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                    change(meal.copy(date = day?.toString().orEmpty()))
+                    choosingDay = false
+                }) { Text("Choose") }
+            },
+            dismissButton = { TextButton(onClick = { choosingDay = false }) { Text("Cancel") } },
+        ) { DatePicker(state) }
+    }
+    if (choosingTime) {
+        TimeDialog(
+            "Serve at", minuteOfDay(meal.serve),
+            onDone = { change(meal.copy(serve = clockTime(it, 0))); choosingTime = false },
+            onDismiss = { choosingTime = false },
+        )
+    }
+}
+
+@Composable
+private fun PrepChoice(label: String, help: String, chosen: Boolean, onChoose: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(chosen, role = Role.RadioButton, onClick = onChoose).padding(vertical = 6.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        RadioButton(chosen, onClick = null)
+        Column {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            SoftText(help)
+        }
+    }
+}
+
+@Composable
+private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFood: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val chosen = meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }
+    Section("What are you cooking?") {
+        TextInput("Find a food", query, { query = it }, placeholder = "Name or tag")
+        Column(
+            Modifier.fillMaxWidth().background(PlannerColors.deck, RoundedCornerShape(16.dp)).padding(16.dp)
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        ) {
+            if (chosen.isEmpty()) {
+                Text("Nothing chosen yet.", color = PlannerColors.onDeck)
+            } else {
+                Text("${chosen.size} chosen", color = PlannerColors.accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(chosen.joinToString(", "), color = PlannerColors.onDeck)
+            }
+        }
+        val found = data.foods.filter { it.matches(query, data.settings) }
+            .groupBy { food -> courseOf(data.settings.categories.find { it.id == food.category }) }
+        if (found.isEmpty()) SoftText("No foods match that.")
+        Course.entries.forEach { course ->
+            val foods = found[course] ?: return@forEach
+            Text(course.title, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Card {
+                foods.forEachIndexed { i, food ->
+                    if (i > 0) HorizontalDivider()
+                    FoodChoice(food, data, meal, change)
+                }
+            }
+        }
+        OutlinedButton(onClick = onNewFood) { Text("Add a food that isn’t here") }
+    }
+}
+
+@Composable
+private fun FoodChoice(food: Food, data: PlannerData, meal: Meal, change: (Meal) -> Unit) {
+    val item = meal.items.find { it.food == food.id }
+    val kitchen = data.settings.kitchen
+    fun edit(edited: MealItem) = change(meal.copy(items = meal.items.map { if (it.food == food.id) edited else it }))
+    val highlight = if (item != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+    Column(Modifier.fillMaxWidth().background(highlight)) {
+        Row(
+            Modifier.fillMaxWidth()
+                .toggleable(item != null, role = Role.Checkbox) { on ->
+                    change(meal.copy(items = if (on) meal.items + MealItem(food.id) else meal.items.filter { it.food != food.id }))
+                }
+                .padding(16.dp),
+            Arrangement.spacedBy(14.dp),
+        ) {
+            Checkbox(item != null, onCheckedChange = null)
+            FoodSummary(food, data.settings, Modifier.weight(1f))
+        }
+        if (item != null) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
+                portion(food, meal, kitchen)?.let { Text("Use ${it.text}", fontWeight = FontWeight.Bold) }
+                if (food.cook.any { it.per100 }) {
+                    NumberInput("Weight (g)", item.weight ?: food.weight, { edit(item.copy(weight = it)) }, Modifier.fillMaxWidth(), whole = true)
+                }
+                if (food.prep.any { !it.wait }) {
+                    Picker(
+                        "Prep", item.prep,
+                        listOf(null to "As the meal", PrepWhen.BEFORE to "Do before", PrepWhen.ALONGSIDE to "Do alongside"),
+                        { edit(item.copy(prep = it)) }, Modifier.fillMaxWidth(),
+                    )
+                }
+                if (kitchen.ovens.size > 1 && food.cook.any { it.kind(data.settings) == MethodKind.OVEN }) {
+                    Picker(
+                        "Oven", item.oven,
+                        listOf<Pair<Int?, String>>(null to "Automatic") + kitchen.ovens.mapIndexed { i, oven -> i + 1 to oven.name },
+                        { edit(item.copy(oven = it)) }, Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}

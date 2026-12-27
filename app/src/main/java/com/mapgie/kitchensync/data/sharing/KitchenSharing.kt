@@ -1,0 +1,231 @@
+package com.mapgie.kitchensync.data.sharing
+
+import android.util.Log
+import com.mapgie.kitchensync.data.db.dao.PlannerDocDao
+import com.mapgie.kitchensync.data.preferences.AppPreferencesStore
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.gotrue.Auth
+import io.github.jan.supabase.gotrue.MemoryCodeVerifierCache
+import io.github.jan.supabase.gotrue.SessionManager
+import io.github.jan.supabase.gotrue.SessionStatus
+import io.github.jan.supabase.gotrue.SignOutScope
+import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.gotrue.providers.builtin.Email
+import io.github.jan.supabase.gotrue.user.UserSession
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import java.time.LocalTime
+
+sealed interface SharingState {
+    data object Loading : SharingState
+    data object SignedOut : SharingState
+    data class SignedIn(val email: String, val lastShared: LocalTime? = null, val problem: String? = null) : SharingState
+}
+
+/** Signs in to the household's database and keeps this phone in step with it. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class KitchenSharing(
+    private val preferences: AppPreferencesStore,
+    private val dao: PlannerDocDao,
+    private val scope: CoroutineScope,
+) {
+    private class Connection(val url: String, val key: String, val client: SupabaseClient?)
+
+    private val connection = MutableStateFlow<Connection?>(null)
+    private val syncing = Mutex()
+    private val wanted = Channel<Unit>(Channel.CONFLATED)
+
+    private val _state = MutableStateFlow<SharingState>(SharingState.Loading)
+    val state: StateFlow<SharingState> = _state.asStateFlow()
+
+    /** The address and key typed in before, to fill in the form. */
+    val saved = preferences.sharing
+
+    init {
+        scope.launch {
+            preferences.sharing.map { it.url to it.key }.distinctUntilChanged().collect { (url, key) ->
+                val current = connection.value
+                if (current == null || current.url != url || current.key != key) connect(url, key)
+            }
+        }
+        scope.launch {
+            connection.filterNotNull()
+                .flatMapLatest { it.client?.auth?.sessionStatus ?: flowOf(null) }
+                .collect { status ->
+                    when (status) {
+                        is SessionStatus.Authenticated -> {
+                            val email = status.session.user?.email.orEmpty()
+                            // Refreshing the sign-in lands here too, and shouldn't clear what's shown
+                            if ((_state.value as? SharingState.SignedIn)?.email != email) _state.value = SharingState.SignedIn(email)
+                        }
+                        // Still signed in, only offline
+                        SessionStatus.NetworkError -> if (_state.value !is SharingState.SignedIn) _state.value = SharingState.SignedIn("")
+                        SessionStatus.LoadingFromStorage -> _state.value = SharingState.Loading
+                        else -> _state.value = SharingState.SignedOut
+                    }
+                }
+        }
+    }
+
+    private suspend fun connect(url: String, key: String): SupabaseClient? {
+        val client = if (url.isEmpty() || key.isEmpty()) {
+            null
+        } else {
+            createSupabaseClient(url, key) {
+                install(Auth) {
+                    sessionManager = SavedSession(url)
+                    codeVerifierCache = MemoryCodeVerifierCache()
+                }
+                install(Postgrest)
+                install(Realtime)
+            }
+        }
+        val old = connection.value
+        connection.value = Connection(url, key, client)
+        old?.client?.close()
+        return client
+    }
+
+    /** Returns what went wrong, or null once signed in. The password isn't kept. */
+    suspend fun signIn(url: String, key: String, email: String, password: String): String? {
+        val address = url.trim().trimEnd('/')
+        val cleanKey = key.trim()
+        connectionProblem(address, cleanKey)?.let { return it }
+        if (email.isBlank() || password.isEmpty()) return "Add your email and password."
+        return withContext(scope.coroutineContext) {
+            try {
+                val current = connection.value?.takeIf { it.url == address && it.key == cleanKey }?.client
+                val client = current ?: connect(address, cleanKey)!!
+                client.auth.awaitInitialization()
+                client.auth.signInWith(Email) {
+                    this.email = email.trim()
+                    this.password = password
+                }
+                preferences.setSharing(address, cleanKey)
+                wanted.trySend(Unit)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Sign-in failed: ${e::class.simpleName}")
+                e.sharingProblem()
+            }
+        }
+    }
+
+    /** Stops sharing. The foods and meals on this phone stay. */
+    suspend fun signOut() = withContext(scope.coroutineContext) {
+        val auth = connection.value?.client?.auth ?: return@withContext
+        try {
+            auth.signOut(SignOutScope.LOCAL)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Offline: forgetting the sign-in on this phone is enough
+            auth.clearSession()
+        }
+    }
+
+    fun syncNow() {
+        wanted.trySend(Unit)
+    }
+
+    /** Runs until cancelled. Shares changes as they're made, here or on the other phone. */
+    suspend fun keepUpToDate() {
+        state.map { it is SharingState.SignedIn }.distinctUntilChanged().collectLatest { signedIn ->
+            val client = connection.value?.client
+            if (!signedIn || client == null) return@collectLatest
+            coroutineScope {
+                launch { dao.observeAll().map { docs -> docs.any { it.pending != null } to docs }.collect { (waiting, _) -> if (waiting) syncNow() } }
+                launch { listen(client) }
+                while (true) {
+                    // Finishes in the app's scope, so leaving the app doesn't cut off a change being sent
+                    scope.launch { sync(client) }.join()
+                    // The regular check covers a live connection that has quietly dropped
+                    withTimeoutOrNull(CHECK_EVERY_MS) { wanted.receive() }
+                    delay(GATHER_MS)
+                }
+            }
+        }
+    }
+
+    private suspend fun listen(client: SupabaseClient) {
+        val channel = client.channel("kitchen")
+        try {
+            coroutineScope {
+                val changes = channel.postgresChangeFlow<PostgresAction>("public") { table = "kitchen_docs" }
+                launch { changes.collect { syncNow() } }
+                channel.subscribe()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Live updates unavailable: ${e::class.simpleName}")
+        } finally {
+            withContext(NonCancellable) { runCatching { client.realtime.removeChannel(channel) } }
+        }
+    }
+
+    private suspend fun sync(client: SupabaseClient) = syncing.withLock {
+        val url = connection.value?.takeIf { it.client === client }?.url ?: return@withLock
+        val problem = try {
+            PlannerSync(dao, SupabaseKitchen(client)).sync(joining = preferences.sharing.first().sharedWith != url)
+            preferences.setSharedWith(url)
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Sync failed: ${e::class.simpleName}")
+            e.sharingProblem()
+        }
+        val now = _state.value as? SharingState.SignedIn ?: return@withLock
+        _state.value = if (problem == null) now.copy(lastShared = LocalTime.now(), problem = null) else now.copy(problem = problem)
+    }
+
+    private inner class SavedSession(private val url: String) : SessionManager {
+        override suspend fun saveSession(session: UserSession) =
+            preferences.setSession(url, JSON.encodeToString(UserSession.serializer(), session))
+
+        override suspend fun loadSession(): UserSession? =
+            preferences.session(url)?.let { runCatching { JSON.decodeFromString(UserSession.serializer(), it) }.getOrNull() }
+
+        override suspend fun deleteSession() = preferences.setSession(url, null)
+    }
+
+    private companion object {
+        val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        const val TAG = "KitchenSharing"
+        const val CHECK_EVERY_MS = 60_000L
+
+        /** Waits a moment so that several quick taps go together. */
+        const val GATHER_MS = 300L
+    }
+}
