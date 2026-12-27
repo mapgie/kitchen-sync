@@ -145,6 +145,9 @@ A function may accept a flag (`wcag: Boolean = false`) and correctly wire it thr
 
 ### Auth
 
+**An empty answer from a table with row level security doesn't mean the table is empty**
+A signed-in user the policy doesn't cover gets zero rows and no error. A sync that treats "missing on the server" as "deleted" would then wipe the phone. Read through a function that raises when the caller isn't allowed, returns everything in one answer (a plain select also stops at 1,000 rows), and treats an empty result as a new database to fill.
+
 **Auth state transitions need explicit guards**
 Don't assume UI flow enforces auth invariants. Guard at the data layer: block enabling biometric if no PIN exists; clear dependent auth factors when a prerequisite is removed. Silent auth gaps (biometric enabled, PIN removed, lock screen never triggers) are worse than a visible error.
 

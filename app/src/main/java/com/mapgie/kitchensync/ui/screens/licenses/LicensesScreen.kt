@@ -76,8 +76,20 @@ private val licenseGroups = listOf(
             Library("Hilt", "Google LLC", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("Hilt Navigation Compose", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("Hilt WorkManager", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
+            Library("Ktor (OkHttp engine)", "JetBrains s.r.o.", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("KotlinX Coroutines Android", "JetBrains s.r.o.", "https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt"),
             Library("KotlinX Serialization JSON", "JetBrains s.r.o.", "https://github.com/Kotlin/kotlinx.serialization/blob/master/LICENSE.txt"),
+        )
+    ),
+    LicenseGroup(
+        spdxId = "MIT",
+        title = "MIT Licence",
+        preamble = "The following libraries are included under the MIT Licence:",
+        url = "https://opensource.org/licenses/MIT",
+        libraries = listOf(
+            Library("Supabase gotrue-kt", "Supabase Community", "https://github.com/supabase-community/supabase-kt/blob/master/LICENSE"),
+            Library("Supabase postgrest-kt", "Supabase Community", "https://github.com/supabase-community/supabase-kt/blob/master/LICENSE"),
+            Library("Supabase realtime-kt", "Supabase Community", "https://github.com/supabase-community/supabase-kt/blob/master/LICENSE"),
         )
     )
 )

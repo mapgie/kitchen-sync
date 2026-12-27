@@ -4,8 +4,10 @@ An Android app for planning a meal and cooking it on time. Tell it what you're
 cooking and when you want to eat, and it works out when each thing goes in,
 gets turned, comes out and rests, across the ovens and hob you have.
 
-It is being built from a web meal planner, and can import everything saved there.
-Sharing between phones comes next.
+It is built from a web meal planner, and can import everything saved there. Two
+or more phones can share the same foods, meals and ticks through a Supabase
+project of your own: see [supabase/README.md](supabase/README.md). Without one,
+everything stays on the phone.
 
 ## How it fits together
 
@@ -19,6 +21,7 @@ app/src/main/java/com/mapgie/kitchensync/
 ├── data/
 │   ├── model/                # Foods, meals and settings, and the web planner's JSON
 │   ├── planner/              # Saving foods and meals, and changes waiting to be shared
+│   ├── sharing/              # Sign-in, and keeping in step with the other phones
 │   ├── db/                   # Room: planner documents and saved custom colour themes
 │   └── preferences/          # DataStore settings
 └── ui/
@@ -44,6 +47,32 @@ gradle test
 gradle lintDebug
 python3 a11y_check.py
 ```
+
+## Releases
+
+Run **Actions > Release**. It turns the fragments in `changelog/unreleased/` into
+the next version, tags it, and publishes the APK.
+
+Releases need a signing key that only you have. The `debug.keystore` in this
+repository is public, so anyone could sign an "update" with it, and the workflow
+refuses to publish with it. Make a key once, on your own computer:
+
+```bash
+keytool -genkeypair -keystore kitchen-sync.jks -alias kitchen-sync -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 kitchen-sync.jks   # on a Mac: base64 -i kitchen-sync.jks
+```
+
+Then add four repository secrets, under **Settings > Secrets and variables > Actions**:
+
+| Secret | Value |
+|---|---|
+| `RELEASE_KEYSTORE_BASE64` | The output of the `base64` command |
+| `RELEASE_STORE_PASSWORD` | The password you chose |
+| `RELEASE_KEY_ALIAS` | `kitchen-sync` |
+| `RELEASE_KEY_PASSWORD` | The same password, unless you set another for the key |
+
+Keep the `.jks` file and its password somewhere safe, such as a password manager.
+Without them you can't make an update that installs over the app.
 
 ---
 

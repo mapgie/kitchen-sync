@@ -14,6 +14,9 @@ permissions:
   contents: write
 jobs:
   build:
-    uses: mapgie/android-Actions/.github/workflows/android-build-release.yml@dd75ec70a809295343d167556395fc3cfddb0242
+    uses: mapgie/android-Actions/.github/workflows/android-build-release.yml@babf57d2f16a57796b284d433c37fa4a43accd90
     with:
       app-name: KitchenSync
+      # Builds what a release would. The signing secrets are left out on purpose,
+      # so code in a pull request never sees them.
+      sign-release: true

@@ -9,13 +9,16 @@
 
         Common examples:
           <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-          <uses-permission android:name="android.permission.INTERNET" />
 
         If you declare SCHEDULE_EXACT_ALARM/USE_EXACT_ALARM or POST_NOTIFICATIONS for
         reminders/alarms, also wire up `permission/PermissionHelper.kt` in your settings
         screen — these can't be re-requested with a runtime dialog once denied, so users
         need a deep link to the right Settings page (see LESSONS.md).
     -->
+
+    <!-- Shares foods and meals between phones through the household's own database.
+         Nothing is sent until someone types in an address and signs in. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Uncomment if your app shows notifications (required Android 13+) -->
     <!-- <uses-permission android:name="android.permission.POST_NOTIFICATIONS" /> -->

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -43,18 +44,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mapgie.kitchensync.BuildConfig
 import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.data.sharing.KitchenSharing
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.theme.AppTheme
 import com.mapgie.kitchensync.ui.theme.CompactThemePicker
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 
-private enum class SettingsSubScreen { KITCHEN, LISTS, DATA, APPEARANCE, ABOUT }
+private enum class SettingsSubScreen { SHARING, KITCHEN, LISTS, DATA, APPEARANCE, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     data: PlannerData,
     planner: PlannerViewModel,
+    sharing: KitchenSharing,
     onNavigateToLicenses: () -> Unit,
     app: KitchenSyncApplication = LocalContext.current.applicationContext as KitchenSyncApplication,
     viewModel: SettingsViewModel = viewModel(
@@ -69,6 +72,7 @@ fun SettingsScreen(
 
     when (subScreen) {
         null -> SettingsMainList(onNavigate = { subScreen = it })
+        SettingsSubScreen.SHARING -> SharingSubScreen(sharing, onBack = { subScreen = null })
         SettingsSubScreen.KITCHEN -> KitchenSubScreen(
             settings = data.settings,
             onSave = planner::saveSettings,
@@ -102,6 +106,12 @@ private fun SettingsMainList(
                 .padding(innerPadding)
         ) {
             SettingsSectionHeader("Your kitchen")
+            SettingsNavItem(
+                title    = "Sharing",
+                subtitle = "Use the same meals on more than one phone",
+                icon     = Icons.Filled.Sync,
+                onClick  = { onNavigate(SettingsSubScreen.SHARING) },
+            )
             SettingsNavItem(
                 title    = "Kitchen",
                 subtitle = "Ovens, hob, and who you cook for",

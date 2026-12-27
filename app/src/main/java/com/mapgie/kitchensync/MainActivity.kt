@@ -24,6 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -44,6 +47,7 @@ import com.mapgie.kitchensync.ui.screens.settings.SettingsScreen
 import com.mapgie.kitchensync.ui.theme.AppTheme as AppThemeEnum
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
@@ -53,6 +57,11 @@ class MainActivity : ComponentActivity() {
 
         val app = application as KitchenSyncApplication
         val initialPrefs = runBlocking { app.preferencesStore.preferences.first() }
+
+        // Keeps up with the other phone while the app is on screen
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { app.kitchenSharing.keepUpToDate() }
+        }
 
         setContent {
             val mainVm: MainViewModel = viewModel(
@@ -162,7 +171,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
             composable(Screen.EditFood.route) { FoodEditScreen(data, planner, onClose = back) }
             composable(Screen.Settings.route) {
                 SettingsScreen(
-                    data, planner,
+                    data, planner, app.kitchenSharing,
                     onNavigateToLicenses = { navController.navigate(Screen.Licenses.route) },
                 )
             }

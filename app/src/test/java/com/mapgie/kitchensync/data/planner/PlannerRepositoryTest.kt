@@ -1,11 +1,9 @@
 package com.mapgie.kitchensync.data.planner
 
-import com.mapgie.kitchensync.data.db.dao.PlannerDocDao
 import com.mapgie.kitchensync.data.db.entities.PlannerDoc
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -60,21 +58,5 @@ class PlannerRepositoryTest {
         repository.import(PlannerData(DEFAULT_SETTINGS, listOf(Food("chips", "Chips")), listOf(Meal("tea", "Tea"))))
         assertEquals(listOf("Chips", "Peas"), data().foods.map { it.name })
         assertEquals(1, data().meals.size)
-    }
-
-    private class FakeDao : PlannerDocDao {
-        val docs = MutableStateFlow(emptyList<PlannerDoc>())
-        override fun observeAll() = docs
-        override suspend fun all() = docs.value
-        override suspend fun find(collection: String, id: String) =
-            docs.value.find { it.collection == collection && it.id == id }
-
-        override suspend fun upsert(docs: List<PlannerDoc>) {
-            this.docs.value = (this.docs.value + docs).associateBy { it.collection to it.id }.values.toList()
-        }
-
-        override suspend fun remove(collection: String, id: String) {
-            docs.value = docs.value.filterNot { it.collection == collection && it.id == id }
-        }
     }
 }

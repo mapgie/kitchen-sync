@@ -7,6 +7,7 @@ import com.mapgie.kitchensync.data.db.AppDatabase
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.data.preferences.AppPreferencesStore
 import com.mapgie.kitchensync.data.planner.PlannerRepository
+import com.mapgie.kitchensync.data.sharing.KitchenSharing
 import com.mapgie.kitchensync.notification.NotificationHelper
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,8 @@ class KitchenSyncApplication : Application(), Configuration.Provider {
     val database by lazy { AppDatabase.getInstance(this) }
     val customColorThemeDao by lazy { database.customColorThemeDao() }
     val plannerRepository by lazy { PlannerRepository(database.plannerDocDao()) }
+
+    val kitchenSharing by lazy { KitchenSharing(preferencesStore, database.plannerDocDao(), appScope) }
 
     override fun onCreate() {
         super.onCreate()

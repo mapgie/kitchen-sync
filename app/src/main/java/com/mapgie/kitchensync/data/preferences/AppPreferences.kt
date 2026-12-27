@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.prefsDataStore by preferencesDataStore(name = "kitchensync_prefs")
@@ -36,6 +37,14 @@ data class AppPreferences(
     // Add more user-configurable preferences here
 )
 
+/** Where this household's shared database is. Typed in on each phone, and never part of the app itself. */
+data class SharingPreferences(
+    val url: String = "",
+    val key: String = "",
+    /** The address this phone's foods and meals were last shared with, or blank if they never have been. */
+    val sharedWith: String = "",
+)
+
 class AppPreferencesStore(private val context: Context) {
 
     private object Keys {
@@ -52,6 +61,11 @@ class AppPreferencesStore(private val context: Context) {
         val CUSTOM_LIGHT_BG_ARGB     = intPreferencesKey("custom_light_bg_argb")
         val CUSTOM_DARK_BG_ARGB      = intPreferencesKey("custom_dark_bg_argb")
         val CUSTOM_THEME_MODE        = stringPreferencesKey("custom_theme_mode")
+        val SHARING_URL              = stringPreferencesKey("sharing_url")
+        val SHARING_KEY              = stringPreferencesKey("sharing_key")
+        val SESSION                  = stringPreferencesKey("sharing_session")
+        val SESSION_URL              = stringPreferencesKey("sharing_session_url")
+        val SHARED_WITH              = stringPreferencesKey("shared_with")
         val CUSTOM_ACTIVE_PROFILE_ID = longPreferencesKey("custom_active_profile_id")
     }
 
@@ -72,6 +86,41 @@ class AppPreferencesStore(private val context: Context) {
             customThemeMode           = prefs[Keys.CUSTOM_THEME_MODE] ?: "SYSTEM",
             customActiveProfileId     = prefs[Keys.CUSTOM_ACTIVE_PROFILE_ID] ?: -1L,
         )
+    }
+
+    val sharing: Flow<SharingPreferences> = context.prefsDataStore.data.map { prefs ->
+        SharingPreferences(
+            url        = prefs[Keys.SHARING_URL].orEmpty(),
+            key        = prefs[Keys.SHARING_KEY].orEmpty(),
+            sharedWith = prefs[Keys.SHARED_WITH].orEmpty(),
+        )
+    }
+
+    suspend fun setSharing(url: String, key: String) {
+        context.prefsDataStore.edit { prefs ->
+            prefs[Keys.SHARING_URL] = url
+            prefs[Keys.SHARING_KEY] = key
+        }
+    }
+
+    suspend fun setSharedWith(url: String) {
+        context.prefsDataStore.edit { it[Keys.SHARED_WITH] = url }
+    }
+
+    /** The sign-in for the database at [url], or null. Kept apart by address so one is never sent to another. */
+    suspend fun session(url: String): String? =
+        context.prefsDataStore.data.first().let { prefs -> prefs[Keys.SESSION].takeIf { prefs[Keys.SESSION_URL] == url } }
+
+    suspend fun setSession(url: String, session: String?) {
+        context.prefsDataStore.edit { prefs ->
+            if (session == null) {
+                prefs.remove(Keys.SESSION)
+                prefs.remove(Keys.SESSION_URL)
+            } else {
+                prefs[Keys.SESSION] = session
+                prefs[Keys.SESSION_URL] = url
+            }
+        }
     }
 
     suspend fun setTheme(theme: String) {

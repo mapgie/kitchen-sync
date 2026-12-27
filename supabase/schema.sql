@@ -47,6 +47,21 @@ BEGIN
   END IF;
 END $$;
 
+-- ── Reading ──────────────────────────────────────────────────────────────
+-- Everything at once, so a phone never mistakes a page of rows, or the empty
+-- answer a stranger gets, for "the rest was deleted".
+CREATE OR REPLACE FUNCTION public.kitchen_read() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+  IF NOT public.kitchen_is_member() THEN
+    RAISE EXCEPTION 'not a member of this kitchen' USING ERRCODE = '42501';
+  END IF;
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('collection', collection, 'id', id, 'data', data)), '[]')
+          FROM public.kitchen_docs);
+END $$;
+REVOKE ALL ON FUNCTION public.kitchen_read() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.kitchen_read() TO authenticated;
+
 -- ── Saving ───────────────────────────────────────────────────────────────
 -- Lays patch over base, object by object. Matches PlannerJson.merge in the app.
 CREATE OR REPLACE FUNCTION public.kitchen_merge(base jsonb, patch jsonb) RETURNS jsonb
