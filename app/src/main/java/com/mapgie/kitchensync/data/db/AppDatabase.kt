@@ -7,16 +7,20 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.mapgie.kitchensync.data.db.dao.CustomColorThemeDao
+import com.mapgie.kitchensync.data.db.dao.PlannerDocDao
 import com.mapgie.kitchensync.data.db.entities.CustomColorTheme
+import com.mapgie.kitchensync.data.db.entities.PlannerDoc
 
 @Database(
-    entities = [CustomColorTheme::class],
-    version = 2,
+    entities = [CustomColorTheme::class, PlannerDoc::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun customColorThemeDao(): CustomColorThemeDao
+
+    abstract fun plannerDocDao(): PlannerDocDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -46,6 +50,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 3: adds the saved foods, meals and kitchen settings. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS planner_docs (" +
+                        "collection TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, " +
+                        "pending TEXT, PRIMARY KEY(collection, id))"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -54,7 +69,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "kitchensync.db",
                 )
                     // No fallbackToDestructiveMigration — add explicit migrations for future versions.
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

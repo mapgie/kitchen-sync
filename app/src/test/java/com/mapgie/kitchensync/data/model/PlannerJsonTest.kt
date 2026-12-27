@@ -1,5 +1,7 @@
 package com.mapgie.kitchensync.data.model
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -72,5 +74,26 @@ class PlannerJsonTest {
         listOf("", "not json", "[]", """{"format": "something-else"}""").forEach {
             assertThrows(PlannerJson.NotAPlannerFile::class.java) { PlannerJson.parseExport(it) }
         }
+    }
+
+    @Test
+    fun `an export reads back the same`() {
+        val data = PlannerJson.parseExport(export)
+        assertEquals(data, PlannerJson.parseExport(PlannerJson.export(data)))
+    }
+
+    @Test
+    fun `ticks from two phones are both kept`() {
+        val meal = PlannerJson.toJson(Meal("tea", "Tea", ticks = mapOf("a" to true)))
+        val patch = Json.parseToJsonElement("""{"ticks": {"b": true}}""").jsonObject
+        assertEquals(mapOf("a" to true, "b" to true), PlannerJson.meal(PlannerJson.merge(meal, patch)).ticks)
+    }
+
+    @Test
+    fun `editing a meal's plan leaves its ticks and times alone`() {
+        val cooking = Meal("tea", "Tea", ticks = mapOf("a" to true), log = mapOf("a" to 1000), extra = 2)
+        val patch = PlannerJson.planPatch(Meal("tea", "Late tea", serve = "19:00"))
+        val after = PlannerJson.meal(PlannerJson.merge(PlannerJson.toJson(cooking), patch))
+        assertEquals(cooking.copy(name = "Late tea", serve = "19:00"), after)
     }
 }
