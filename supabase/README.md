@@ -30,6 +30,10 @@ Settings, and then someone signs in. All three have to line up:
    ON CONFLICT DO NOTHING;
    ```
 
+Give each person a temporary password when you create their account. They can
+change it in the app, under **Settings > Sharing**. Don't use Supabase's email
+invite: its link opens a web page, and this app doesn't have one.
+
 To shut someone out, delete their row from `kitchen_members`.
 
 ## Size
