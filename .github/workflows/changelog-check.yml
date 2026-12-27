@@ -7,10 +7,24 @@ on:
       - "**/*.xml"
       - "**/*.gradle.kts"
       - "gradle/libs.versions.toml"
+      - "supabase/*.sql"
 permissions:
   contents: read
 jobs:
   check:
     uses: mapgie/android-Actions/.github/workflows/changelog-check.yml@dd75ec70a809295343d167556395fc3cfddb0242
     with:
-      mode: fragment
+      mode: file
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The newest entry is the app's version
+        run: |
+          ENTRY=$(grep -m1 -oP '^## \[\K[^\]]+' CHANGELOG.md)
+          APP=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          if [ "$ENTRY" != "$APP" ]; then
+            echo "::error::CHANGELOG.md starts at $ENTRY but versionName is $APP. They should match."
+            exit 1
+          fi
+          echo "Both are $APP."

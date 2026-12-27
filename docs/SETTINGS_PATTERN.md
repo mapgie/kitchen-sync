@@ -274,10 +274,8 @@ About sub-screen's "What's New" button:
 ### Keeping the asset in sync
 
 `app/src/main/assets/CHANGELOG.md` must be a copy of the repo-root
-`CHANGELOG.md` (or generated from it). If your app uses the
-`changelog/unreleased/*.json` fragment workflow, the consolidation step that
-writes the root `CHANGELOG.md` should also copy it into `app/src/main/assets/`
-so the in-app dialog always matches the released history.
+`CHANGELOG.md` so the in-app dialog always
+matches it. The build's `syncChangelog` task makes the copy.
 
 ## Notification Infrastructure
 
