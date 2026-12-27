@@ -4,8 +4,8 @@ An Android app for planning a meal and cooking it on time. Tell it what you're
 cooking and when you want to eat, and it works out when each thing goes in,
 gets turned, comes out and rests, across the ovens and hob you have.
 
-It is being built from a web meal planner. So far it has the timing engine and
-the planner's data model; the screens and sharing between phones come next.
+It is being built from a web meal planner, and can import everything saved there.
+Sharing between phones comes next.
 
 ## How it fits together
 
@@ -18,9 +18,13 @@ app/src/main/java/com/mapgie/kitchensync/
 │   └── MealPlan.kt           #   What a plan is made of
 ├── data/
 │   ├── model/                # Foods, meals and settings, and the web planner's JSON
-│   ├── db/                   # Room: saved custom colour themes
+│   ├── planner/              # Saving foods and meals, and changes waiting to be shared
+│   ├── db/                   # Room: planner documents and saved custom colour themes
 │   └── preferences/          # DataStore settings
-└── ui/                       # Compose screens, navigation and themes
+└── ui/
+    ├── planner/              # What the planner's screens share: view model and wording
+    ├── components/           # Form fields and cards
+    └── screens/              # cook, meals, foods, settings, licenses
 ```
 
 The engine has to give the same plan as the web planner. `MealPlannerParityTest`

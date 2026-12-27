@@ -1,0 +1,73 @@
+package com.mapgie.kitchensync.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.engine.BarKind
+import com.mapgie.kitchensync.ui.planner.colourOf
+import com.mapgie.kitchensync.ui.planner.stageLines
+import com.mapgie.kitchensync.ui.theme.PlannerColors
+
+/** A small rounded label on one of the planner's colours. */
+@Composable
+fun ColourLabel(text: String, colour: Color, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier.background(colour, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = PlannerColors.onColour,
+    )
+}
+
+/** A food's name, category, cooking stages and tags. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(food.name, style = MaterialTheme.typography.titleMedium)
+            settings.categories.find { it.id == food.category }?.let {
+                ColourLabel(it.name, PlannerColors.categories.getValue(colourOf(it, settings)))
+            }
+        }
+        stageLines(food, settings).forEach { stage ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (stage.kind != MethodKind.NONE) StageDot(stage.kind)
+                Text(stage.text, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (food.tags.isNotEmpty()) SoftText(food.tags.joinToString(", "))
+    }
+}
+
+@Composable
+private fun StageDot(kind: MethodKind?) {
+    // Outlined, because several of these colours are too pale to see on a light background
+    val colour = when (kind) {
+        MethodKind.OVEN -> PlannerColors.oven(0)
+        MethodKind.HOB -> PlannerColors.bar(BarKind.HOB, null)
+        MethodKind.GRILL -> PlannerColors.bar(BarKind.GRILL, null)
+        MethodKind.MICROWAVE -> PlannerColors.bar(BarKind.MICROWAVE, null)
+        else -> Color.Transparent
+    }
+    Box(Modifier.size(10.dp).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+}

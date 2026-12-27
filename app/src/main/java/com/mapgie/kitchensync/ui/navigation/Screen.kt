@@ -1,12 +1,11 @@
 package com.mapgie.kitchensync.ui.navigation
 
 sealed class Screen(val route: String) {
-    data object Home : Screen("home")
+    data object Cook : Screen("cook")
+    data object Meals : Screen("meals")
+    data object Foods : Screen("foods")
     data object Settings : Screen("settings")
     data object Licenses : Screen("licenses")
-
-    // Example screen with a required argument:
-    // data object Detail : Screen("detail/{itemId}") {
-    //     fun forItem(id: Long) = "detail/$id"
-    // }
+    data object EditMeal : Screen("edit-meal")
+    data object EditFood : Screen("edit-food")
 }

@@ -4,21 +4,26 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -28,8 +33,13 @@ import androidx.navigation.compose.rememberNavController
 import com.mapgie.kitchensync.ui.AppState
 import com.mapgie.kitchensync.ui.MainViewModel
 import com.mapgie.kitchensync.ui.navigation.Screen
-import com.mapgie.kitchensync.ui.screens.home.HomeScreen
+import com.mapgie.kitchensync.ui.planner.PlannerViewModel
+import com.mapgie.kitchensync.ui.screens.cook.CookScreen
+import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
+import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
 import com.mapgie.kitchensync.ui.screens.licenses.LicensesScreen
+import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
+import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.screens.settings.SettingsScreen
 import com.mapgie.kitchensync.ui.theme.AppTheme as AppThemeEnum
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
@@ -87,67 +97,76 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@androidx.compose.runtime.Composable
-private fun MainNavHost(app: KitchenSyncApplication) {
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
+private data class Tab(val screen: Screen, val label: String, val icon: ImageVector)
 
-    val bottomNavRoutes = listOf(Screen.Home.route, Screen.Settings.route)
-    val showBottomBar = bottomNavRoutes.any { currentRoute?.startsWith(it) == true }
+private val TABS = listOf(
+    Tab(Screen.Cook, "Cook", Icons.Default.Timer),
+    Tab(Screen.Meals, "Meals", Icons.Default.CalendarMonth),
+    Tab(Screen.Foods, "Foods", Icons.Default.Restaurant),
+    Tab(Screen.Settings, "Settings", Icons.Default.Settings),
+)
+
+@Composable
+private fun MainNavHost(app: KitchenSyncApplication) {
+    val planner: PlannerViewModel = viewModel(factory = PlannerViewModel.Factory(app))
+    val data = planner.data.collectAsState().value
+    val navController = rememberNavController()
+    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+
+    fun openTab(screen: Screen) = navController.navigate(screen.route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 
     Scaffold(
         bottomBar = {
-            if (showBottomBar) {
+            if (TABS.any { it.screen.route == currentRoute }) {
                 NavigationBar {
-                    NavigationBarItem(
-                        selected = currentRoute == Screen.Home.route,
-                        onClick = {
-                            navController.navigate(Screen.Home.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-                        label = { Text("Home") }
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Screen.Settings.route,
-                        onClick = {
-                            navController.navigate(Screen.Settings.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
-                        label = { Text("Settings") }
-                    )
+                    TABS.forEach { tab ->
+                        NavigationBarItem(
+                            selected = currentRoute == tab.screen.route,
+                            onClick = { openTab(tab.screen) },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
                 }
             }
         }
     ) { innerPadding ->
+        if (data == null) {
+            Box(Modifier.fillMaxSize().padding(innerPadding), Alignment.Center) { CircularProgressIndicator() }
+            return@Scaffold
+        }
+        val editMeal = { navController.navigate(Screen.EditMeal.route) }
+        val editFood = { navController.navigate(Screen.EditFood.route) }
+        val back = { navController.popBackStack(); Unit }
         NavHost(
             navController = navController,
-            startDestination = Screen.Home.route,
-            modifier = Modifier.padding(innerPadding)
+            startDestination = Screen.Cook.route,
+            // Consumed so that a form's keyboard padding doesn't count the system bar twice
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            composable(Screen.Home.route) {
-                HomeScreen()
-            }
-            composable(Screen.Settings.route) {
-                SettingsScreen(
-                    onNavigateToLicenses = { navController.navigate(Screen.Licenses.route) }
+            composable(Screen.Cook.route) { CookScreen(data, planner, onEditMeal = editMeal) }
+            composable(Screen.Meals.route) { MealsScreen(data, planner, onEdit = editMeal, onCook = { openTab(Screen.Cook) }) }
+            composable(Screen.Foods.route) { FoodsScreen(data, planner, onEdit = editFood) }
+            composable(Screen.EditMeal.route) {
+                MealEditScreen(
+                    data, planner,
+                    onClose = back,
+                    onSaved = { back(); openTab(Screen.Cook) },
+                    onNewFood = { planner.newFood(forMeal = true); editFood() },
                 )
             }
-            composable(Screen.Licenses.route) {
-                LicensesScreen(onBack = { navController.popBackStack() })
+            composable(Screen.EditFood.route) { FoodEditScreen(data, planner, onClose = back) }
+            composable(Screen.Settings.route) {
+                SettingsScreen(
+                    data, planner,
+                    onNavigateToLicenses = { navController.navigate(Screen.Licenses.route) },
+                )
             }
+            composable(Screen.Licenses.route) { LicensesScreen(onBack = back) }
         }
     }
 }
