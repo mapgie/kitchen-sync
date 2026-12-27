@@ -1,0 +1,15 @@
+name: "CodeQL"
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    - cron: "37 19 * * 2"
+permissions:
+  security-events: write
+  actions: read
+  contents: read
+jobs:
+  analyze:
+    uses: mapgie/android-Actions/.github/workflows/codeql.yml@87b0b6408e7168235e4977377add51c312ebab71
