@@ -1,0 +1,10 @@
+{
+  "bump": "minor",
+  "added": [
+    "Meal timing engine: works out when to start, turn, take out and rest every food so the whole meal is ready together",
+    "Reads the foods, meals and kitchen settings exported from the web meal planner"
+  ],
+  "changed": [
+    "The app is now called Kitchen Sync"
+  ]
+}

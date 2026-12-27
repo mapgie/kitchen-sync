@@ -1,4 +1,4 @@
-# MyApp — Claude Code Instructions
+# KitchenSync — Claude Code Instructions
 
 When fixing a bug or solving a non-obvious problem, check `LESSONS.md` for prior art. If the fix produces a transferable lesson, add it to `LESSONS.md` in the same commit.
 

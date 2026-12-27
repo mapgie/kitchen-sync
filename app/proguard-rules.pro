@@ -1,11 +1,11 @@
 -keepattributes SourceFile,LineNumberTable
 
 # Room — entities must survive minification (field names map to DB column names)
--keep class com.example.myapp.data.database.entities.** { *; }
+-keep class com.mapgie.kitchensync.data.database.entities.** { *; }
 
 # Room — DAO interfaces are referenced by generated code; keep all members
--keep interface com.example.myapp.data.database.dao.** { *; }
--keep class com.example.myapp.data.database.dao.**_Impl { *; }
+-keep interface com.mapgie.kitchensync.data.database.dao.** { *; }
+-keep class com.mapgie.kitchensync.data.database.dao.**_Impl { *; }
 
 # Room — RoomDatabase subclass referenced by reflection at runtime
 -keepclassmembers class * extends androidx.room.RoomDatabase { *; }

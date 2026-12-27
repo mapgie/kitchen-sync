@@ -86,7 +86,7 @@ jobs:
         id: apk
         run: |
           src=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
-          dest="app/build/outputs/apk/release/MyApp-${{ github.ref_name }}.apk"
+          dest="app/build/outputs/apk/release/KitchenSync-${{ github.ref_name }}.apk"
           mv "$src" "$dest"
           echo "path=$dest" >> "$GITHUB_OUTPUT"
 

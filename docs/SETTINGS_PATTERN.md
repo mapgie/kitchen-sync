@@ -288,7 +288,7 @@ alarms.
 ### Three-channel pattern
 
 `notification/NotificationHelper.kt` creates three notification channels on first run
-(and on every cold start via `MyApplication.onCreate`):
+(and on every cold start via `KitchenSyncApplication.onCreate`):
 
 | Constant | Channel ID | Behaviour |
 |---|---|---|
@@ -323,9 +323,9 @@ calling `schedule()` if your app targets API 31+.
 `alarm/AlarmActionReceiver.kt` handles two broadcast actions sent from notification
 action buttons:
 
-- `ACTION_SNOOZE` (`com.example.myapp.ACTION_SNOOZE`): cancels the notification and
+- `ACTION_SNOOZE` (`com.mapgie.kitchensync.ACTION_SNOOZE`): cancels the notification and
   reschedules it 15 minutes later via `AlarmScheduler.schedule()`.
-- `ACTION_DISMISS` (`com.example.myapp.ACTION_DISMISS`): cancels the notification only.
+- `ACTION_DISMISS` (`com.mapgie.kitchensync.ACTION_DISMISS`): cancels the notification only.
 
 Add `ACTION_DONE` to mark items complete in your data layer (see the TODO comment in the
 file). Wire up `PendingIntent.getBroadcast(...)` targeting `AlarmActionReceiver` inside
@@ -345,7 +345,7 @@ reboot, so this is the only way to restore them.
 
 To activate the boot path:
 1. Uncomment the permission and receiver blocks in `AndroidManifest.xml`.
-2. Add `@HiltAndroidApp` to `MyApplication` and set up the Hilt `WorkManagerInitializer`
+2. Add `@HiltAndroidApp` to `KitchenSyncApplication` and set up the Hilt `WorkManagerInitializer`
    (see `HiltWorkerFactory` docs).
 3. Fill in the repository call in `BootWorker.doWork()`.
 

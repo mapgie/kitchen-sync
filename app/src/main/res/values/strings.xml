@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MyApp</string>
+    <string name="app_name">Kitchen Sync</string>
 
     <!-- Notification channel names and descriptions -->
     <string name="channel_app_reminders_alarm_name">Alarms</string>
