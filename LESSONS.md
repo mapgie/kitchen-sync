@@ -183,6 +183,9 @@ A copy only gets the fixes someone remembers to bring over, so the same rule end
 **A check that skips when its file is missing can be switched off by a placeholder**
 The licence check kept the template's placeholder path along with `skip-if-file-missing: true`, so it could never fail. After making an app from a template, look for checks that pass without checking anything.
 
+**Let Gradle fetch what tests need. Robolectric's own download has no cache or retry**
+Robolectric fetches a 130 MB Android library from Maven Central as the tests run. When the server refused once, every Robolectric test failed with `MavenArtifactFetcher` and an `IOException`, on code that was fine. Declare the library as a dependency, copy it to a folder, and set `robolectric.offline` and `robolectric.dependency.dir`. Gradle then retries and caches it. Update its version along with Robolectric or `targetSdk`.
+
 **Pin GitHub Actions to a full commit SHA, not a floating version tag**
 Floating tags (`@v4`, `@v7`) can be yanked, deprecated, or removed by the action author. When GitHub cannot resolve the reference at workflow startup, every run fails immediately with `startup_failure` — before any job even starts, so there are no logs to debug from. Always pin to a full 40-character SHA with a version comment: `actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3`. Dependabot keeps these up to date automatically when the `github-actions` ecosystem is enabled in `.github/dependabot.yml`.
 
