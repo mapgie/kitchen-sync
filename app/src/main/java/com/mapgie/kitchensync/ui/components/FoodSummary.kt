@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -64,16 +62,13 @@ fun CategoryBadge(category: Category, settings: PlannerSettings, size: Dp, modif
     }
 }
 
-/** A food's name, category, cooking stages and tags. [markFavourite] is for lists without a [FavouriteButton]. */
+/** A food's name, category, cooking stages and tags. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modifier, markFavourite: Boolean = false) {
+fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(food.name, style = MaterialTheme.typography.titleMedium)
-            if (markFavourite && food.favourite) {
-                Icon(Icons.Default.Favorite, contentDescription = "Favourite", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             settings.categories.find { it.id == food.category }?.let {
                 ColourLabel(it.name, PlannerColors.categories.getValue(colourOf(it, settings)), icon = CategoryIcons[iconOf(it)])
             }

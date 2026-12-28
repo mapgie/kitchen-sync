@@ -5,7 +5,9 @@ import android.os.Looper
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
@@ -19,9 +21,12 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.planner.DEFAULT_SETTINGS
 import com.mapgie.kitchensync.data.planner.FakeDao
 import com.mapgie.kitchensync.data.planner.PlannerRepository
+import com.mapgie.kitchensync.decisions.Decision
 import com.mapgie.kitchensync.decisions.EmptyActivity
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
+import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import kotlinx.coroutines.flow.first
@@ -42,8 +47,9 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class, qualifiers = "w400dp-h800dp")
 class FavouritesTest {
 
-    @get:Rule(order = 0) val emptyActivity = EmptyActivity()
-    @get:Rule(order = 1) val screen = createComposeRule()
+    @get:Rule(order = 0) val decisions = ProtectsDecisions()
+    @get:Rule(order = 1) val emptyActivity = EmptyActivity()
+    @get:Rule(order = 2) val screen = createComposeRule()
 
     private val planner = PlannerRepository(FakeDao())
     private val viewModel = PlannerViewModel(planner)
@@ -82,6 +88,7 @@ class FavouritesTest {
     }
 
     @Test
+    @Decision("Foods and meals can be made favourites.")
     fun `the heart on a food makes it a favourite, and Favourites shows only those`() {
         show(foods = true)
         screen.onNodeWithText("Favourites").performClick()
@@ -96,6 +103,7 @@ class FavouritesTest {
     }
 
     @Test
+    @Decision("Foods and meals can be made favourites.")
     fun `the heart on a meal makes it a favourite, and Favourites shows only those, however old`() {
         show(foods = false)
         screen.onNodeWithText("Past meals").performClick()
@@ -106,6 +114,20 @@ class FavouritesTest {
         screen.onNodeWithText("Favourites").performClick()
         waitFor { count("Roast") == 0 }
         screen.onNodeWithText("Tea").assertIsDisplayed()
+    }
+
+    @Test
+    @Decision("Hearts aren't shown beside foods when planning a meal.")
+    fun `planning a meal shows no hearts, even on favourites`() {
+        runBlocking { planner.setFavouriteFood("peas", true) }
+        viewModel.newMeal()
+        screen.setContent {
+            KitchenSyncTheme {
+                Surface { viewModel.data.collectAsState().value?.let { MealEditScreen(it, viewModel, onClose = {}, onSaved = {}, onNewFood = {}) } }
+            }
+        }
+        waitFor { count("Peas") == 1 }
+        screen.onAllNodes(hasContentDescription("Favourite", substring = true), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

@@ -232,7 +232,7 @@ private fun FoodChoice(food: Food, data: PlannerData, meal: Meal, change: (Meal)
             Arrangement.spacedBy(14.dp),
         ) {
             Checkbox(item != null, onCheckedChange = null)
-            FoodSummary(food, data.settings, Modifier.weight(1f), markFavourite = true)
+            FoodSummary(food, data.settings, Modifier.weight(1f))
         }
         if (item != null) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
