@@ -34,6 +34,9 @@ data class Countdown(
     val food: String,
     /** Jobs that show the wait is over once any is ticked: the ones it's for, and whatever follows them. */
     val overWhen: List<String>,
+    /** What has happened when it ends, if that isn't simply the next job. */
+    val title: String? = null,
+    val detail: String = "",
 )
 
 enum class JobKind { WAIT, IN, OUT, TURN, DO, HEAT, PREP, SERVE }

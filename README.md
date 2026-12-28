@@ -56,7 +56,8 @@ oven or a hob ring.
 
 Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after
 it, **Set timer** appears until you tick off the step it's for. Choose the whole wait or the time
-remaining. Steps you stand over don't offer one.
+remaining. Steps you stand over, or
+that lead straight on to more cooking, such as searing, don't offer one.
 
 The **Timers** tab has quick timers for anything else, and lists what's running. Choose your own
 quick timers in **Settings > Timers**.

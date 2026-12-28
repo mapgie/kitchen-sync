@@ -40,7 +40,8 @@ internal fun StepTimer(
     fun set(timer: CookTimer) { onSet(timer); choosing = false }
 
     Column(modifier, Arrangement.spacedBy(Dimens.line)) {
-        SoftText("Then: ${offer.title}")
+        // Not "then", because other steps can come first
+        SoftText("Timer for: ${offer.title}")
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Dimens.related),
             itemVerticalAlignment = Alignment.CenterVertically,
