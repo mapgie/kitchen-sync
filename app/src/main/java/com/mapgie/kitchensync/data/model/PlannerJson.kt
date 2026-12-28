@@ -76,6 +76,7 @@ object PlannerJson {
         sharesWith = o.str("sharesWith"),
         notes = o.str("notes"),
         basis = o.str("basis").ifEmpty { "pack" },
+        favourite = o.flag("favourite"),
     )
 
     fun meal(o: JsonObject) = Meal(
@@ -102,6 +103,7 @@ object PlannerJson {
         }.toMap(),
         ovens = o.obj("ovens").mapNotNull { (key, value) -> value.text()?.toIntOrNull()?.let { key to it } }.toMap(),
         extra = o.num("extra")?.toInt() ?: 0,
+        favourite = o.flag("favourite"),
     )
 
     fun settings(o: JsonObject): PlannerSettings {
@@ -169,6 +171,7 @@ object PlannerJson {
         put("sharesWith", food.sharesWith)
         put("notes", food.notes)
         put("basis", food.basis)
+        if (food.favourite) put("favourite", true)
     }
 
     fun toJson(meal: Meal) = buildJsonObject {
@@ -186,10 +189,11 @@ object PlannerJson {
         put("log", JsonObject(meal.log.mapValues { JsonPrimitive(it.value) }))
         if (meal.ovens.isNotEmpty()) put("ovens", JsonObject(meal.ovens.mapValues { JsonPrimitive(it.value) }))
         put("extra", meal.extra)
+        if (meal.favourite) put("favourite", true)
     }
 
-    /** The parts of a meal its form edits. What has been done is left out so saving the form can't undo them. */
-    fun planPatch(meal: Meal) = JsonObject(toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra"))
+    /** The parts of a meal its form edits. What has been done, and whether it's a favourite, are left out so saving the form can't undo them. */
+    fun planPatch(meal: Meal) = JsonObject(toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra", "favourite"))
 
     private fun itemsJson(items: List<MealItem>) = JsonArray(items.map {
         buildJsonObject {

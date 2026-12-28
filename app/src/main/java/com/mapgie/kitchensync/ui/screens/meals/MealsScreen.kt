@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.FavouriteButton
+import com.mapgie.kitchensync.ui.components.FavouritesChip
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.StartNow
@@ -64,12 +66,14 @@ import java.util.Locale
 @Composable
 fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, onCook: () -> Unit) {
     val today = LocalDate.now()
+    var favourites by rememberSaveable { mutableStateOf(false) }
     val sections = remember(data.meals, today) { mealSections(data.meals, today) }
     var showPast by rememberSaveable { mutableStateOf(false) }
 
     @Composable
     fun Card(meal: Meal) = MealCard(
         data, meal, today,
+        onFavourite = { viewModel.setFavouriteMeal(meal.id, it) },
         onCook = { viewModel.cookingId = meal.id; onCook() },
         onStartNow = { viewModel.startNow(meal); onCook() },
         onEdit = { viewModel.editMeal(meal); onEdit() },
@@ -83,6 +87,14 @@ fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         }
         if (data.meals.isEmpty()) {
             item { SoftText("No meals yet.", Modifier.padding(horizontal = Dimens.page)) }
+            return@LazyColumn
+        }
+        item { FavouritesChip(favourites, { favourites = it }, Modifier.padding(horizontal = Dimens.page)) }
+        if (favourites) {
+            // In one list, however old, as a favourite is often a past meal to cook again
+            val shown = data.meals.filter { it.favourite }
+            if (shown.isEmpty()) item { SoftText("No favourites yet. Tap the heart on a meal to add it.", Modifier.padding(horizontal = Dimens.page)) }
+            items(shown, key = { it.id }) { Card(it) }
             return@LazyColumn
         }
         items(sections.today, key = { it.id }) { Card(it) }
@@ -133,6 +145,7 @@ private fun MealCard(
     data: PlannerData,
     meal: Meal,
     today: LocalDate,
+    onFavourite: (Boolean) -> Unit,
     onCook: () -> Unit,
     onStartNow: () -> Unit,
     onEdit: () -> Unit,
@@ -149,6 +162,7 @@ private fun MealCard(
                     extraText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
                     SoftText(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }.joinToString(", "))
                 }
+                FavouriteButton(meal.name, meal.favourite, onFavourite)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
                 Button(onClick = onCook) { Text("Cook") }

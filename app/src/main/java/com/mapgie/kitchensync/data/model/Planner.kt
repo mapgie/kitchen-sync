@@ -69,6 +69,7 @@ data class Food(
     val notes: String = "",
     /** Where the times came from: "pack", "mine" or "guess". */
     val basis: String = "pack",
+    val favourite: Boolean = false,
 ) {
     /** Keeps the cooking steps [keep] picks by place. Instructions follow their step, or belong to none if it has gone. */
     fun withCookSteps(keep: (Int) -> Boolean): Food {
@@ -109,6 +110,7 @@ data class Meal(
     val ovens: Map<String, Int> = emptyMap(),
     /** How many more meals the leftovers will make. */
     val extra: Int = 0,
+    val favourite: Boolean = false,
 ) {
     /** The same plan with nothing done yet, for cooking it from the beginning. */
     fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)

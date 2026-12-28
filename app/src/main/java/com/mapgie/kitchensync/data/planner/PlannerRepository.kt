@@ -46,6 +46,13 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         FOODS, foodId, PendingChange.Patch(buildJsonObject { put("lasts", meals?.let(::JsonPrimitive) ?: JsonPrimitive("")) }),
     )
 
+    /** Shares only the favourite, so it can't undo what the other phone changed in the same food. */
+    suspend fun setFavouriteFood(id: String, favourite: Boolean) = change(FOODS, id, PendingChange.Patch(favouritePatch(favourite)))
+
+    suspend fun setFavouriteMeal(id: String, favourite: Boolean) = change(MEALS, id, PendingChange.Patch(favouritePatch(favourite)))
+
+    private fun favouritePatch(favourite: Boolean) = buildJsonObject { put("favourite", favourite) }
+
     suspend fun addMeal(meal: Meal) = change(MEALS, meal.id, PendingChange.Set(PlannerJson.toJson(meal)))
 
     /** Saves what the meal form edits, leaving ticks and times as they are. */
@@ -107,13 +114,13 @@ class PlannerRepository(private val dao: PlannerDocDao) {
 
     /**
      * Starts a meal at [now] and returns the id of the one to cook: a new meal when this one
-     * has been cooked before. Null when it can't be, say because the other phone has just begun it.
+     * has been cooked before, which isn't a favourite as well. Null when it can't be, say because the other phone has just begun it.
      */
     suspend fun startNow(mealId: String, now: LocalDateTime): String? {
         val current = data.first()
         val meal = current.meals.find { it.id == mealId } ?: return null
         val start = startNow(meal, current.foods.associateBy { it.id }, current.settings, now) ?: return null
-        if (start.again) return newId(meal.name).also { addMeal(start.meal.copy(id = it)) }
+        if (start.again) return newId(meal.name).also { addMeal(start.meal.copy(id = it, favourite = false)) }
         patchMeal(mealId) {
             put("date", start.meal.date)
             put("serve", start.meal.serve)

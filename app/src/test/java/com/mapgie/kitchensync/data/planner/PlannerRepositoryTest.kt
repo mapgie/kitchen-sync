@@ -22,6 +22,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDateTime
 
 class PlannerRepositoryTest {
     @get:Rule
@@ -129,5 +130,37 @@ class PlannerRepositoryTest {
         repository.import(PlannerData(DEFAULT_SETTINGS, listOf(Food("chips", "Chips")), listOf(Meal("tea", "Tea"))))
         assertEquals(listOf("Chips", "Peas"), data().foods.map { it.name })
         assertEquals(1, data().meals.size)
+    }
+
+    @Test
+    fun `making a food or meal a favourite only shares that, and it can be taken away again`() = runBlocking {
+        dao.upsert(
+            listOf(
+                PlannerDoc("foods", "peas", """{"id":"peas","name":"Peas"}"""),
+                PlannerDoc("meals", "tea", """{"id":"tea","name":"Tea"}"""),
+            ),
+        )
+        repository.setFavouriteFood("peas", true)
+        repository.setFavouriteMeal("tea", true)
+        assertEquals(listOf(true, true), listOf(data().foods.single().favourite, data().meals.single().favourite))
+        listOf("peas", "tea").forEach {
+            assertEquals("""{"favourite":true}""", (pending(it) as PendingChange.Patch).data.toString())
+        }
+
+        repository.setFavouriteFood("peas", false)
+        repository.setFavouriteMeal("tea", false)
+        assertEquals(listOf(false, false), listOf(data().foods.single().favourite, data().meals.single().favourite))
+    }
+
+    @Test
+    fun `starting a past favourite now makes a new meal that isn't another favourite`() = runBlocking {
+        repository.saveSettings(PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB))))
+        repository.saveFood(Food("peas", "Peas", cook = listOf(CookStep("hob", 10.0))))
+        repository.addMeal(Meal("tea", "Tea", "2026-01-01", ticks = mapOf("peas-c0" to true, "serve" to true), favourite = true))
+        repository.updateMealPlan(data().meals.single().copy(items = listOf(MealItem("peas"))))
+
+        val started = repository.startNow("tea", LocalDateTime.of(2026, 1, 5, 17, 0))
+        assertNotEquals("tea", started)
+        assertEquals(mapOf("tea" to true, started to false), data().meals.associate { it.id to it.favourite })
     }
 }

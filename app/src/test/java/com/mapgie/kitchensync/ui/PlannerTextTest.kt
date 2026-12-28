@@ -11,6 +11,7 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.Oven
+import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.planner.DEFAULT_SETTINGS
@@ -18,6 +19,7 @@ import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.foodProblem
+import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.iconOf
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.minutesText
@@ -163,5 +165,17 @@ class PlannerTextTest {
         assertFalse(DEFAULT_SETTINGS.unusedColour() in DEFAULT_SETTINGS.categories.map { colourOf(it, DEFAULT_SETTINGS) })
         val full = PlannerSettings(List(10) { Category("$it", "$it") })
         assertEquals("", full.unusedColour())
+    }
+
+    @Test
+    fun `favourites come first in each part of the meal when planning one`() {
+        val kitchen = PlannerSettings(categories = listOf(Category("pies", "Pies"), Category("veg", "Vegetables")))
+        val foods = listOf(
+            Food("beans", "Beans", "veg"), Food("cheese-pie", "Cheese pie", "pies"),
+            Food("leeks", "Leeks", "veg", favourite = true), Food("peas", "Peas", "veg"), Food("pork-pie", "Pork pie", "pies", favourite = true),
+        )
+        val found = foodsToChoose(PlannerData(kitchen, foods, emptyList()), "")
+        assertEquals(listOf("Pork pie", "Cheese pie"), found.getValue(Course.MAIN).map { it.name })
+        assertEquals(listOf("Leeks", "Beans", "Peas"), found.getValue(Course.SIDE).map { it.name })
     }
 }

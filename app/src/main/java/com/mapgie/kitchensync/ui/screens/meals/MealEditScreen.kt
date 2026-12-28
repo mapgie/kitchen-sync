@@ -60,11 +60,10 @@ import com.mapgie.kitchensync.ui.components.TextInput
 import com.mapgie.kitchensync.ui.components.TimeDropdowns
 import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
-import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
+import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.kind
-import com.mapgie.kitchensync.ui.planner.matches
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.Instant
@@ -201,8 +200,7 @@ private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFo
                 Text(chosen.joinToString(", "), color = colours.onDeck)
             }
         }
-        val found = data.foods.filter { it.matches(query, data.settings) }
-            .groupBy { food -> courseOf(data.settings.categories.find { it.id == food.category }) }
+        val found = foodsToChoose(data, query)
         if (found.isEmpty()) SoftText("No foods match that.")
         Course.entries.forEach { course ->
             val foods = found[course] ?: return@forEach

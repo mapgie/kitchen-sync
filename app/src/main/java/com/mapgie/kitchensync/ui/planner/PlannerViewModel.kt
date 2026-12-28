@@ -60,6 +60,11 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
         save { startNow(meal.id, LocalDateTime.now())?.let { cookingId = it } }
     }
 
+    // Favourites
+
+    fun setFavouriteFood(id: String, favourite: Boolean) = save { setFavouriteFood(id, favourite) }
+    fun setFavouriteMeal(id: String, favourite: Boolean) = save { setFavouriteMeal(id, favourite) }
+
     // Meals
 
     fun newMeal() {
@@ -70,8 +75,9 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
         mealDraft = meal
     }
 
+    /** The new meal isn't a favourite too, or the favourites would fill up with copies of the same one. */
     fun cookAgain(meal: Meal) {
-        mealDraft = meal.uncooked().copy(id = "", date = LocalDate.now().toString())
+        mealDraft = meal.uncooked().copy(id = "", date = LocalDate.now().toString(), favourite = false)
     }
 
     /** Returns what's missing, or null once saved. */
@@ -108,15 +114,17 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     }
 
     fun copyFood() {
-        foodDraft = foodDraft?.let { it.copy(id = "", name = "${it.name} copy") }
+        foodDraft = foodDraft?.let { it.copy(id = "", name = "${it.name} copy", favourite = false) }
     }
 
     /** Returns what's missing, or null once saved. */
     fun saveFood(): String? {
         val draft = foodDraft ?: return null
-        val settings = data.value?.settings ?: return null
-        foodProblem(draft, settings)?.let { return it }
-        val food = tidied(draft).let { if (it.id.isEmpty()) it.copy(id = PlannerRepository.newId(it.name)) else it }
+        val now = data.value ?: return null
+        foodProblem(draft, now.settings)?.let { return it }
+        // It may have been made a favourite while this draft was waiting to be saved
+        val favourite = now.foods.find { it.id == draft.id }?.favourite ?: draft.favourite
+        val food = tidied(draft).copy(id = draft.id.ifEmpty { PlannerRepository.newId(draft.name.trim()) }, favourite = favourite)
         save { saveFood(food) }
         if (addingToMeal) {
             mealDraft = mealDraft?.let { it.copy(items = it.items + MealItem(food.id)) }

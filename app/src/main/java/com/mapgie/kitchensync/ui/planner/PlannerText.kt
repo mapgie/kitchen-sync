@@ -220,6 +220,12 @@ fun Food.matches(query: String, settings: PlannerSettings): Boolean {
         settings.categories.find { it.id == category }?.name?.lowercase()?.contains(q) == true
 }
 
+/** The foods to offer when planning a meal, by the part of the meal they're for, with favourites first in each. */
+fun foodsToChoose(data: PlannerData, query: String): Map<Course, List<Food>> =
+    data.foods.filter { it.matches(query, data.settings) }
+        .sortedByDescending { it.favourite }
+        .groupBy { food -> courseOf(data.settings.categories.find { it.id == food.category }) }
+
 /** The meal to open Cook on: the next one coming up, or else the latest. [meals] are newest first. */
 fun nextMeal(meals: List<Meal>, today: LocalDate): Meal? =
     meals.lastOrNull { meal -> meal.day()?.let { it >= today } == true } ?: meals.firstOrNull()

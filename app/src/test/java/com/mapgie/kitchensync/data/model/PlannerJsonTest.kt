@@ -119,4 +119,19 @@ class PlannerJsonTest {
         val after = PlannerJson.meal(PlannerJson.merge(PlannerJson.toJson(cooking), patch))
         assertEquals(cooking.copy(name = "Late tea", serve = "19:00"), after)
     }
+
+    @Test
+    fun `favourites are saved, and foods and meals from before there were any aren't favourites`() {
+        val old = PlannerJson.parseExport(export)
+        assertEquals(listOf(false, false), old.foods.map { it.favourite } + old.meals.map { it.favourite })
+
+        val starred = old.copy(foods = old.foods.map { it.copy(favourite = true) }, meals = old.meals.map { it.copy(favourite = true) })
+        assertEquals(starred, PlannerJson.parseExport(PlannerJson.export(starred)))
+    }
+
+    @Test
+    fun `editing a meal's plan leaves it a favourite`() {
+        val patch = PlannerJson.planPatch(Meal("tea", "Late tea"))
+        assertEquals(true, PlannerJson.meal(PlannerJson.merge(PlannerJson.toJson(Meal("tea", "Tea", favourite = true)), patch)).favourite)
+    }
 }
