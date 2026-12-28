@@ -100,6 +100,8 @@ data class Category(
     val raw: Boolean = false,
     val course: String = "",
     val colour: String = "",
+    /** A [CategoryIcon.id], or blank to go by the name. Kept as saved, in case a newer version added it. */
+    val icon: String = "",
 )
 
 data class CookMethod(val id: String, val name: String, val kind: MethodKind = MethodKind.OTHER)

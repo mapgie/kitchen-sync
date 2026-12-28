@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -115,6 +116,7 @@ fun SettingsNavItem(
 fun SettingsSubScreenScaffold(
     title: String,
     onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -129,10 +131,12 @@ fun SettingsSubScreenScaffold(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = LocalChartColors.current.deck,
                     titleContentColor = LocalChartColors.current.onDeck,
                     navigationIconContentColor = LocalChartColors.current.onDeck,
+                    actionIconContentColor = LocalChartColors.current.onDeck,
                 )
             )
         },

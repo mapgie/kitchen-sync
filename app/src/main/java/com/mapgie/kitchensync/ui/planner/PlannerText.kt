@@ -1,6 +1,7 @@
 package com.mapgie.kitchensync.ui.planner
 
 import com.mapgie.kitchensync.data.model.Category
+import com.mapgie.kitchensync.data.model.CategoryIcon
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Kitchen
@@ -128,6 +129,55 @@ fun colourOf(category: Category, settings: PlannerSettings): String {
     return category.colour.takeIf { it in names }
         ?: names[settings.categories.indexOfFirst { it.id == category.id }.coerceAtLeast(0) % names.size]
 }
+
+/** A colour no category has yet, or blank when they're all taken. */
+fun PlannerSettings.unusedColour(): String =
+    (PlannerColors.categories.keys - categories.map { colourOf(it, this) }.toSet()).firstOrNull().orEmpty()
+
+/**
+ * These settings with the categories changed. Each one's colour is saved first, because
+ * a colour that comes from its place in the list would change when that place does.
+ */
+fun PlannerSettings.withCategories(change: (List<Category>) -> List<Category>): PlannerSettings =
+    copy(categories = change(categories.map { it.copy(colour = colourOf(it, this)) }))
+
+/** This list with one item in a new place. Nothing moves if either place isn't in the list. */
+fun <T> List<T>.moved(from: Int, to: Int): List<T> =
+    if (from !in indices || to !in indices) this else toMutableList().apply { add(to, removeAt(from)) }
+
+/** The icon saved with a category, or else one that suits its name. */
+fun iconOf(category: Category): CategoryIcon =
+    CategoryIcon.entries.find { it.id == category.icon }
+        ?: NAMED_ICONS.firstOrNull { (words, _) -> words in category.name }?.second
+        ?: CategoryIcon.PLATE
+
+/** The start of a word in a category's name, so "egg" isn't found in "veggies". The first match wins, so a chicken pie is a pie. */
+private val NAMED_ICONS = listOf(
+    "pies?\\b|pastry|pastries|quiche|tart" to CategoryIcon.PIE,
+    "pizza" to CategoryIcon.PIZZA,
+    "sauce|grav(y|ies)|dips?\\b|dressing|condiment" to CategoryIcon.JUG,
+    "soup|stew|casserole|curr(y|ies)|slow cook" to CategoryIcon.POT,
+    "sausage|hot dog|frankfurter" to CategoryIcon.SAUSAGE,
+    "cupcake|cakes?\\b|bak(ing|es)\\b|biscuit|cookie|muffin" to CategoryIcon.CUPCAKE,
+    "dessert|pudding|sweets?\\b|treat|ice cream" to CategoryIcon.PUDDING,
+    "chicken|poultry|turkey|duck|goose" to CategoryIcon.DRUMSTICK,
+    "prawn|shrimp|shellfish|seafood" to CategoryIcon.PRAWN,
+    "fish|salmon|cod\\b|tuna" to CategoryIcon.FISH,
+    "meat|beef|steak|pork|lamb|ham\\b|gammon|bacon|roast|joint" to CategoryIcon.STEAK,
+    "potato|chips?\\b|fries|wedges" to CategoryIcon.POTATO,
+    "mushroom" to CategoryIcon.MUSHROOM,
+    "salad|lettuce|greens?\\b|herb" to CategoryIcon.LEAF,
+    "peas?\\b|beans?\\b|pulses|lentil" to CategoryIcon.PEAS,
+    "veg|carrot" to CategoryIcon.CARROT,
+    "berr(y|ies)|cherr(y|ies)" to CategoryIcon.CHERRIES,
+    "fruit|apple" to CategoryIcon.APPLE,
+    "eggs?\\b|breakfast" to CategoryIcon.EGG,
+    "cheese|dairy" to CategoryIcon.CHEESE,
+    "bread|toast|sandwich|rolls?\\b" to CategoryIcon.BREAD,
+    "pasta|noodle|spaghetti" to CategoryIcon.NOODLES,
+    "seasoning|spice|salt" to CategoryIcon.SHAKER,
+    "sides?\\b|stuffing|rice|grain|couscous" to CategoryIcon.BOWL,
+).map { (words, icon) -> Regex("\\b($words)", RegexOption.IGNORE_CASE) to icon }
 
 private operator fun Regex.contains(text: String) = containsMatchIn(text)
 

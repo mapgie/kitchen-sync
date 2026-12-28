@@ -1,9 +1,6 @@
 package com.mapgie.kitchensync.ui.screens.foods
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
@@ -45,18 +41,17 @@ import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.CategoryBadge
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
 import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
-import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.matches
 import com.mapgie.kitchensync.ui.planner.tagCounts
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.PillShape
-import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 @Composable
 fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit) {
@@ -94,7 +89,7 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
     }
 }
 
-/** What kind of food to show. Filled, with the colour each kind has on its foods. */
+/** What kind of food to show. Filled, with the icon and colour each kind has on its foods. */
 @Composable
 private fun CategoryFilters(categories: List<Category>, settings: PlannerSettings, chosen: String, onChoose: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -106,7 +101,7 @@ private fun CategoryFilters(categories: List<Category>, settings: PlannerSetting
                 if (on) {
                     Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp))
                 } else {
-                    Box(Modifier.size(10.dp).background(PlannerColors.categories.getValue(colourOf(category, settings)), CircleShape).border(1.dp, scheme.onSurfaceVariant, CircleShape))
+                    CategoryBadge(category, settings, 24.dp)
                 }
             },
             shape = PillShape,
