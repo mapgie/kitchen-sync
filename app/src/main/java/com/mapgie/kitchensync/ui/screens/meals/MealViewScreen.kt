@@ -23,13 +23,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
@@ -37,16 +42,20 @@ import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
+import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.sizeText
+import com.mapgie.kitchensync.ui.screens.cook.PlanChart
 import com.mapgie.kitchensync.ui.theme.Dimens
+import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.LocalDate
 
-/** A meal to look at: when it was or will be, its foods and its steps. Nothing about it can be changed here. */
+/** A meal to look at: when it was or will be, its foods, Timeline and steps. Nothing about it can be changed here. */
 @Composable
 fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -> Unit, onCook: () -> Unit) {
     val meal = data.meals.find { it.id == viewModel.viewingId }
@@ -56,6 +65,8 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
         return
     }
     val today = LocalDate.now()
+    val plan = remember(meal, data.foods, data.settings) { planMeal(meal, data.foods.associateBy { it.id }, data.settings) }
+    val makeAgain = rememberMakeAgain(meal)
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ScreenTitle(meal.name, underName = false)
@@ -65,15 +76,15 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                     listOf(sizeText(meal, data.settings.kitchen, today), extraText(meal, today)).filter { it.isNotEmpty() }.forEach { Text(it) }
                 }
                 Foods(data, meal)
-                Steps(data, meal)
+                Timeline(plan, degrees(data.settings.kitchen))
+                Steps(meal, plan)
             }
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            MakeAgain(
-                meal, today,
-                onAdd = { day, serve -> viewModel.makeAgain(meal, day, serve); if (day == today) onCook() },
-                Modifier.padding(horizontal = Dimens.page, vertical = Dimens.related),
-            ) { onMakeAgain -> Buttons(meal.isPast(today), onCook = { viewModel.cookingId = meal.id; onCook() }, onMakeAgain, onClose) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.page, vertical = Dimens.related)) {
+                MakeAgain(makeAgain, meal, today, { day, serve -> viewModel.makeAgain(meal, day, serve); if (day == today) onCook() })
+                if (!makeAgain.choosing) Buttons(meal.isPast(today), onCook = { viewModel.cookingId = meal.id; onCook() }, makeAgain::open, onClose)
+            }
         }
     }
 }
@@ -110,11 +121,22 @@ private fun Foods(data: PlannerData, meal: Meal) {
     }
 }
 
+/** The same chart as on the Cook screen, with steps at the times they really happened where those are known. */
 @Composable
-private fun Steps(data: PlannerData, meal: Meal) {
-    val steps = remember(meal, data.foods, data.settings) {
-        viewedSteps(meal, planMeal(meal, data.foods.associateBy { it.id }, data.settings))
+private fun Timeline(plan: MealPlan, degrees: String) {
+    if (plan.bars.isEmpty()) return
+    var selected by remember(plan) { mutableStateOf<PlanBar?>(null) }
+    val colours = LocalChartColors.current
+    Section("Timeline") {
+        Surface(shape = MaterialTheme.shapes.medium, color = colours.deck, contentColor = colours.onDeck) {
+            Column(Modifier.padding(Dimens.related)) { PlanChart(plan, degrees, now = null, selected) { selected = it } }
+        }
     }
+}
+
+@Composable
+private fun Steps(meal: Meal, plan: MealPlan) {
+    val steps = viewedSteps(meal, plan)
     if (steps.isEmpty()) return
     Section("Steps") {
         steps.forEachIndexed { i, step ->

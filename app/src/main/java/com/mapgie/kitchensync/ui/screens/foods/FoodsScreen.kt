@@ -2,7 +2,6 @@ package com.mapgie.kitchensync.ui.screens.foods
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,14 +16,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -35,14 +32,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.CardActions
 import com.mapgie.kitchensync.ui.components.CategoryBadge
-import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.FavouritesChip
 import com.mapgie.kitchensync.ui.components.FilledFilterChip
 import com.mapgie.kitchensync.ui.components.FoodSummary
@@ -84,13 +80,13 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         }
         items(found, key = { it.id }) { food ->
             AppCard(page) {
-                Row(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp), Alignment.Top) {
-                    FoodSummary(food, data.settings, Modifier.weight(1f))
-                    FavouriteButton(food.name, food.favourite, { viewModel.setFavouriteFood(food.id, it) })
-                    OutlinedButton(
-                        onClick = { viewModel.editFood(food); onEdit() },
-                        Modifier.semantics { contentDescription = "Edit ${food.name}" },
-                    ) { Text("Edit") }
+                FoodSummary(food, data.settings, Modifier.padding(horizontal = Dimens.card, vertical = Dimens.cardGap)) {
+                    CardActions(
+                        food.name, food.favourite,
+                        onFavourite = { viewModel.setFavouriteFood(food.id, it) },
+                        onEdit = { viewModel.editFood(food); onEdit() },
+                        MaterialTheme.typography.titleMedium,
+                    )
                 }
             }
         }
