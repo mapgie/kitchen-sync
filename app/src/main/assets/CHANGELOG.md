@@ -19,6 +19,13 @@ Rules:
 
 ---
 
+## [0.6.4-beta.1] - 2026-12-28
+
+### Fixed
+- Setup guide: the app already comes with cooking methods for the oven, grill, hob and microwave, so there's no need to add them first
+
+---
+
 ## [0.6.1-beta.1] - 2026-12-28
 
 ### Added
