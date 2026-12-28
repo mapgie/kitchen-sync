@@ -103,7 +103,7 @@ data class TimelineLook(
 }
 
 /**
- * Patterns start off, or all on with "WCAG accessible colours". Each of the two keeps its
+ * Patterns start on for what comes before and after cooking, or for every bar with "WCAG accessible colours". Each of the two keeps its
  * own choices, so trying the accessible colours doesn't lose what was picked before.
  */
 fun AppPreferences.timelineLook(): TimelineLook {

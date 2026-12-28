@@ -61,6 +61,17 @@ class ProgressTest {
     }
 
     @Test
+    fun `a skipped job is neither now nor next, and gives way to nothing`() {
+        fun skipping(hour: Int, minute: Int, vararg jobs: PlanJob) =
+            progress(plan, dinner.copy(skips = jobs.flatMap { it.keys }.associateWith { true }), today.atTime(hour, minute))
+        assertEquals(listOf(pie, peas), skipping(16, 30, heat).main?.jobs)
+        assertEquals(listOf(peas), skipping(17, 30, pie).main?.jobs)
+        // Still time to preheat, though the skipped jobs' time has come
+        assertEquals(Moment("Now, since 16:30", listOf(heat), due = true), skipping(17, 35, pie, peas).main)
+        assertEquals("Everything’s done. Serve up in 10 min.", skipping(17, 50, heat, pie, peas, out).note)
+    }
+
+    @Test
     fun `it says when to serve, even if everything was ticked early`() {
         assertEquals("Everything’s done. Serve up in 5 min.", at(17, 55, heat, pie, peas, out).note)
         assertEquals("Everything’s done. Serve up.", at(18, 0, heat, pie, peas, out).note)

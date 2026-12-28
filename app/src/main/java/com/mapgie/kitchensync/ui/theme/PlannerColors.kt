@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.mapgie.kitchensync.engine.BarKind
@@ -35,6 +36,9 @@ object PlannerColors {
 /** How much of the panel shows through plain preheating. */
 private const val PALE = .45f
 
+/** How much of the oven's colour is in the tint behind preheating's stripes. */
+private const val STRIPED_TINT = .35f
+
 /**
  * The colours of the cooking chart, and of the band across the top of every screen.
  *
@@ -57,11 +61,25 @@ data class ChartColors(
     fun bar(kind: BarKind, oven: Int?): Color =
         if (kind == BarKind.HEAT) oven(oven ?: 0) else bars.getValue(TimelineSlot.of(kind, oven))
 
-    /** The colour a bar is filled with. Plain preheating is paler than its oven, so the two can be told apart. */
+    /** The colour a bar is filled with. Preheating is paler than its oven, so the two can be told apart. */
     fun fill(kind: BarKind, oven: Int?, look: TimelineLook): Color {
         val colour = bar(kind, oven)
-        val paler = kind == BarKind.HEAT && !look.fullStrength && look.pattern(kind, oven) == null
-        return if (paler) lerp(colour, panel, PALE) else colour
+        return when {
+            kind != BarKind.HEAT -> colour
+            look.pattern(kind, oven) != null -> colour.copy(alpha = STRIPED_TINT).compositeOver(panel)
+            look.fullStrength -> colour
+            else -> lerp(colour, panel, PALE)
+        }
+    }
+
+    /**
+     * The colour of a bar's pattern. Most are cut out in the panel's colour, but preheating has stripes
+     * of its oven's colour on a tint of it. They're made stronger where they have to reach 3:1 on that tint.
+     */
+    fun ink(kind: BarKind, oven: Int?, look: TimelineLook): Color {
+        if (kind != BarKind.HEAT) return panel
+        val stripes = bar(kind, oven)
+        return if (look.fullStrength) stripes.adjustedForContrast(fill(kind, oven, look), BAR_RATIO, darken = !panel.needsLightText()) else stripes
     }
 
     /** [colour] as a bar shows it here: changed only if it would be hard to see, and then only in how light it is. */

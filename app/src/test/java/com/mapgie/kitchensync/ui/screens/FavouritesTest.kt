@@ -98,8 +98,11 @@ class FavouritesTest {
     @Test
     fun `the heart on a meal makes it a favourite, and Favourites shows only those, however old`() {
         show(foods = false)
+        screen.onNodeWithText("Past meals").performClick()
         screen.onNodeWithContentDescription("Favourite Tea").performClick()
         waitFor { saved.meals.single { it.id == "tea" }.favourite }
+        screen.onNodeWithText("Past meals").performClick()
+        waitFor { count("Tea") == 0 }
         screen.onNodeWithText("Favourites").performClick()
         waitFor { count("Roast") == 0 }
         screen.onNodeWithText("Tea").assertIsDisplayed()

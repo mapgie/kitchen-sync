@@ -41,6 +41,7 @@ internal fun planFor(case: JsonObject): JsonElement {
         PlannerJson.meal(case.getValue("meal").jsonObject),
         foods,
         PlannerJson.settings(case.getValue("settings").jsonObject),
+        settleTurns = false,
     )
     return obj(
         "jobs" to JsonArray(plan.jobs.map { j ->

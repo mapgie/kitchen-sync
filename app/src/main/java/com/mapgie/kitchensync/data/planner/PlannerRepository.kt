@@ -74,6 +74,10 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         markNotDone(mealId, keys)
     }
 
+    /** Marks jobs as ones nobody will do, or takes that back. Their times stay, so nothing else moves. */
+    suspend fun skip(mealId: String, keys: List<String>, skipped: Boolean) =
+        patchMeal(mealId) { put("skips", JsonObject(keys.associateWith { JsonPrimitive(skipped) })) }
+
     /** Records when jobs really happened, as a minute of the day. Null takes the time away again. */
     suspend fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) =
         if (minuteOfDay != null) markDone(mealId, keys) { keys.associateWith { minuteOfDay } } else markNotDone(mealId, keys)
@@ -83,25 +87,28 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         val now = data.first()
         val meal = now.meals.find { it.id == mealId } ?: return
         val plan = planMeal(meal, now.foods.associateBy { it.id }, now.settings)
-        patchDone(mealId, keys, true, times(plan).mapValues { JsonPrimitive(it.value) }, plan.ovensOf(keys).mapValues { JsonPrimitive(it.value) })
+        patchDone(mealId, keys, true, times(plan).mapValues { JsonPrimitive(it.value) }, plan.ovensOf(keys).mapValues { JsonPrimitive(it.value) }, keys.filter { it in meal.skips })
     }
 
     private suspend fun markNotDone(mealId: String, keys: List<String>) {
         val meal = data.first().meals.find { it.id == mealId } ?: return
         val ovens = meal.ovens.keys.filter { key -> keys.any { key == it || key.endsWith("-$it") } }
-        patchDone(mealId, keys, false, keys.filter { it in meal.log }.associateWith { JsonNull }, ovens.associateWith { JsonNull })
+        patchDone(mealId, keys, false, keys.filter { it in meal.log }.associateWith { JsonNull }, ovens.associateWith { JsonNull }, keys.filter { it in meal.skips })
     }
 
     private suspend fun patchDone(
         mealId: String, keys: List<String>, done: Boolean, times: Map<String, JsonElement>, ovens: Map<String, JsonElement>,
+        skips: List<String>,
     ) = patchMeal(mealId) {
         put("ticks", JsonObject(keys.associateWith { JsonPrimitive(done) }))
+        // Doing a skipped step after all, or unticking one, leaves it neither done nor skipped
+        if (skips.isNotEmpty()) put("skips", JsonObject(skips.associateWith { JsonPrimitive(false) }))
         if (times.isNotEmpty()) put("log", JsonObject(times))
         if (ovens.isNotEmpty()) put("ovens", JsonObject(ovens))
     }
 
     /** Clears every tick, time and leftover from [meal]. */
-    suspend fun restart(meal: Meal) = addMeal(meal.copy(ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0))
+    suspend fun restart(meal: Meal) = addMeal(meal.copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0))
 
     suspend fun saveSettings(settings: PlannerSettings) =
         change(SETTINGS, SETTINGS_ID, PendingChange.Set(PlannerJson.toJson(settings)))

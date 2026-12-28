@@ -18,11 +18,11 @@ class TimelineLookTest {
     private val every = TimelineSlot.entries.toSet()
 
     @Test
-    @Decision("Timeline bars are colour only until patterns are switched on.")
-    fun `every bar starts in its usual colour, with no pattern`() {
+    @Decision("Preheating, waiting and resting have patterns from the start. Other Timeline bars are plain until theirs is switched on.")
+    fun `every bar starts in its usual colour, with patterns only before and after cooking`() {
         val look = AppPreferences().timelineLook()
-        BarKind.entries.forEach { assertEquals(it.name, null, look.pattern(it, 0)) }
-        assertEquals(TimelineLook(), look)
+        val patterned = BarKind.entries.filter { look.pattern(it, 0) != null }.toSet()
+        assertEquals(setOf(BarKind.HEAT, BarKind.WAIT, BarKind.REST), patterned)
         TimelineSlot.entries.forEach { assertEquals(it.usualColour, look.colour(it)) }
     }
 

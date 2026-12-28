@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -22,10 +23,7 @@ import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.LocalTimelineLook
 import com.mapgie.kitchensync.ui.theme.TimelineLook
 
-/**
- * A bar filled with [colour], and [pattern] in [ink], the colour behind it, if it has one.
- * Every bar colour has at least 3:1 contrast with the chart's panel, so the pattern has too.
- */
+/** A bar filled with [colour], and with [pattern] in [ink] if it has one. See [ChartColors.fill] and [ChartColors.ink]. */
 private fun DrawScope.drawPatterned(pattern: BarPattern?, colour: Color, ink: Color, origin: Offset, size: Size, corner: CornerRadius) {
     drawRoundRect(colour, origin, size, corner)
     if (pattern == null) return
@@ -37,8 +35,9 @@ private fun DrawScope.drawPatterned(pattern: BarPattern?, colour: Color, ink: Co
             BarPattern.DASHES -> dashes(area, ink, line, rows = 1)
             BarPattern.DOUBLE_DASHES -> dashes(area, ink, line, rows = 2)
             BarPattern.TRIPLE_DASHES -> dashes(area, ink, line, rows = 3)
-            BarPattern.DIAGONAL -> along(area.left - area.height / 2, area.right, step) { x ->
-                drawLine(ink, Offset(x, area.bottom), Offset(x + area.height / 2, area.top), line)
+            BarPattern.DIAGONAL -> along(area.left - area.height, area.right, 9.dp.toPx()) { x ->
+                // Broad, and as much stripe as tint, so it reads as a lighter kind of oven bar
+                drawLine(ink, Offset(x, area.bottom), Offset(x + area.height / 2, area.top), 4.dp.toPx(), StrokeCap.Square)
             }
             BarPattern.CROSSED -> along(area.left - area.height, area.right, step * 1.4f) { x ->
                 drawLine(ink, Offset(x, area.bottom), Offset(x + area.height, area.top), line * .8f)
@@ -126,7 +125,7 @@ fun DrawScope.drawTimelineBar(
     size: Size,
     corner: CornerRadius,
 ) {
-    drawPatterned(look.pattern(kind, oven), colours.fill(kind, oven, look), colours.panel, origin, size, corner)
+    drawPatterned(look.pattern(kind, oven), colours.fill(kind, oven, look), colours.ink(kind, oven, look), origin, size, corner)
 }
 
 /** A small sample of a bar, to go beside its name. */

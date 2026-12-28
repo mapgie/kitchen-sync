@@ -16,6 +16,10 @@ interface TimerPhone {
     val timers: Flow<List<CookTimer>>
     suspend fun save(timers: List<CookTimer>)
 
+    /** The ones that have ended, newest first. */
+    val past: Flow<List<PastTimer>>
+    suspend fun savePast(past: List<PastTimer>)
+
     /** When to wake up and ring. Null for never. */
     fun wakeAt(at: Instant?)
 
@@ -30,12 +34,19 @@ private val Context.timerDataStore by preferencesDataStore(name = "kitchensync_t
 
 class AndroidPhone(private val context: Context) : TimerPhone {
     private val key = stringPreferencesKey("timers")
+    private val pastKey = stringPreferencesKey("past")
     private val scheduler = AlarmScheduler(context)
 
     override val timers = context.timerDataStore.data.map { decodeTimers(it[key]) }.distinctUntilChanged()
 
     override suspend fun save(timers: List<CookTimer>) {
         context.timerDataStore.edit { it[key] = timers.encode() }
+    }
+
+    override val past = context.timerDataStore.data.map { decodePast(it[pastKey]) }.distinctUntilChanged()
+
+    override suspend fun savePast(past: List<PastTimer>) {
+        context.timerDataStore.edit { it[pastKey] = past.encodePast() }
     }
 
     override fun wakeAt(at: Instant?) = scheduler.wakeAt(at)

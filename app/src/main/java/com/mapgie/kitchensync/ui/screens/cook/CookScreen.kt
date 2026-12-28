@@ -177,7 +177,7 @@ private fun CookPlan(
         item { HowMuch(data, meal, plan, today) }
         if (plan.before.isNotEmpty()) {
             item {
-                val done = plan.before.all { meal.ticks[it.key] == true }
+                val done = plan.before.all { meal.isDone(it.key) || meal.isSkipped(it.key) }
                 Heading("Prep to do first") { SoftText(if (done) "All done" else "About ${plural(plan.beforeTotal, "minute", "minutes")}") }
             }
             items(plan.before, key = { it.key }) { prep ->
@@ -186,6 +186,8 @@ private fun CookPlan(
                     detail = if (prep.minutes > 0) "About ${prep.minutes} min" else "",
                     done = meal.ticks[prep.key] == true,
                     onTick = { viewModel.tick(meal.id, listOf(prep.key), it) },
+                    skipped = meal.isSkipped(prep.key),
+                    onSkip = { viewModel.skip(meal.id, listOf(prep.key), it) },
                 )
             }
         }
@@ -207,6 +209,8 @@ private fun CookPlan(
                 detail = job.detail,
                 done = job.keys.all { meal.ticks[it] == true },
                 onTick = { viewModel.tick(meal.id, job.keys, it) },
+                skipped = meal.hasSkipped(job),
+                onSkip = { it: Boolean -> viewModel.skip(meal.id, job.keys, it) }.takeIf { job.canSkip },
                 time = clockTime(plan.serve, job.before),
                 onTime = { timing = job.id.takeIf { it != timing } },
                 logged = job.logged,
@@ -296,7 +300,11 @@ private fun Deck(
                 MealTitle(data.meals, meal, today) { viewModel.cookingId = it; onSelect(null) }
                 Times(meal, plan, today) { viewModel.setServe(meal.id, it) }
             }
-            WhatNow(plan, progress, offers, timer) { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) }
+            WhatNow(
+                plan, progress, offers, timer,
+                onSkip = { jobs -> viewModel.skip(meal.id, jobs.flatMap { it.keys }, true) },
+                onDone = { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) },
+            )
             PlanChart(plan, degrees(data.settings.kitchen), progress.left, selected, onSelect)
         }
     }
@@ -389,6 +397,7 @@ private fun WhatNow(
     progress: Progress,
     offers: List<TimerOffer>,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
+    onSkip: (List<PlanJob>) -> Unit,
     onDone: (List<PlanJob>) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -411,10 +420,20 @@ private fun WhatNow(
                         }
                     }
                     if (main.due) {
-                        Button(
-                            onClick = { onDone(main.jobs) },
-                            colors = ButtonDefaults.buttonColors(scheme.onPrimary, scheme.primary),
-                        ) { Text(if (main.jobs.size > 1) "All done" else "Done") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
+                            Button(
+                                onClick = { onDone(main.jobs) },
+                                colors = ButtonDefaults.buttonColors(scheme.onPrimary, scheme.primary),
+                            ) { Text(if (main.jobs.size > 1) "All done" else "Done") }
+                            // With several jobs, each is skipped from the list, so none goes by mistake
+                            main.jobs.singleOrNull()?.takeIf { it.canSkip }?.let { job ->
+                                TextButton(
+                                    { onSkip(listOf(job)) },
+                                    Modifier.semantics { contentDescription = "Skip ${job.title}" },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.onPrimary),
+                                ) { Text("Skip") }
+                            }
+                        }
                     }
                 }
             }
@@ -500,6 +519,8 @@ private fun StepRow(
     status: StepStatus? = null,
     label: @Composable () -> Unit = {},
     timeEditor: (@Composable () -> Unit)? = null,
+    skipped: Boolean = false,
+    onSkip: ((Boolean) -> Unit)? = null,
 ) {
     // Softer than the card at the top, which leads. "Next" is only outlined.
     val marked = when (status) {
@@ -526,16 +547,23 @@ private fun StepRow(
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, bottom = 8.dp, end = 12.dp), Arrangement.spacedBy(2.dp)) {
+                    if (skipped) Text("Skipped", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     status?.let { Text(it.text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
                     Text(
                         title,
-                        Modifier.alpha(if (done) .7f else 1f),
+                        Modifier.alpha(if (done || skipped) .7f else 1f),
                         style = MaterialTheme.typography.titleMedium,
                         textDecoration = if (done) TextDecoration.LineThrough else null,
                     )
                     if (logged) Text("Time set", style = MaterialTheme.typography.labelLarge)
                     if (detail.isNotEmpty()) SoftText(detail)
                     label()
+                }
+                if (onSkip != null && !done) {
+                    TextButton(
+                        { onSkip(!skipped) },
+                        Modifier.semantics { contentDescription = if (skipped) "Undo skipping $title" else "Skip $title" },
+                    ) { Text(if (skipped) "Undo" else "Skip") }
                 }
             }
             timeEditor?.invoke()

@@ -72,4 +72,19 @@ class LoggedTimesTest {
             assertEquals(step, planned.time(step) - 12, early.time(step))
         }
     }
+
+    @Test
+    fun `ticking another food's step leaves the turns of food that's already cooking where they are`() {
+        val hob = settings.copy(methods = settings.methods + CookMethod("hob", "Hob", MethodKind.HOB))
+        val turned = foods[0].copy(special = listOf(SpecialStep("Turn", 4, SpecialFrom.TIMES)))
+        val pasta = Food("pasta", "Pasta", cook = listOf(CookStep("hob", 9.0, stay = true)))
+        fun plan(log: Map<String, Int>) =
+            planMeal(meal.copy(items = listOf(MealItem("potatoes"), MealItem("pasta")), log = log), listOf(turned, pasta).associateBy { it.id }, hob)
+        fun MealPlan.turns() = (1..4).map { time("potatoes-s0-$it") }
+
+        val cooking = mapOf("potatoes-c0" to plan(emptyMap()).time("potatoes-c0") - 5)
+        val before = plan(cooking).turns()
+        // Two minutes before each turn, so standing over the pasta gets in its way
+        before.forEach { turn -> assertEquals(before, plan(cooking + ("pasta-c0" to turn - 2)).turns()) }
+    }
 }

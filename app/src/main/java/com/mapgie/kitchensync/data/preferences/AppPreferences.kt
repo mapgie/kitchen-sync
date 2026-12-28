@@ -37,8 +37,8 @@ data class AppPreferences(
     val customActiveProfileId: Long = -1L,
     // Timeline: bar to colour, by name, for the ones that aren't the usual colour
     val timelineColours: Map<String, String> = emptyMap(),
-    // Timeline: bars whose pattern was turned on, used while wcagMode is off
-    val timelinePatternsOn: Set<String> = emptySet(),
+    // Timeline: bars with their pattern on while wcagMode is off. What comes before and after cooking starts with one
+    val timelinePatternsOn: Set<String> = setOf("PREHEATING", "WAITING", "RESTING"),
     // Timeline: bars whose pattern was turned off, used while wcagMode is on
     val timelinePatternsOff: Set<String> = emptySet(),
     // Add more user-configurable preferences here
@@ -101,7 +101,7 @@ class AppPreferencesStore(private val context: Context) {
             customThemeMode           = prefs[Keys.CUSTOM_THEME_MODE] ?: "SYSTEM",
             customActiveProfileId     = prefs[Keys.CUSTOM_ACTIVE_PROFILE_ID] ?: -1L,
             timelineColours           = prefs[Keys.TIMELINE_COLOURS].orEmpty().associate { it.substringBefore('=') to it.substringAfter('=') },
-            timelinePatternsOn        = prefs[Keys.TIMELINE_PATTERNS_ON].orEmpty(),
+            timelinePatternsOn        = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
             timelinePatternsOff       = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
         )
     }
@@ -170,7 +170,7 @@ class AppPreferencesStore(private val context: Context) {
         context.prefsDataStore.edit { prefs ->
             val picked = AppPreferences(
                 wcagMode = prefs[Keys.WCAG_MODE] ?: false,
-                timelinePatternsOn = prefs[Keys.TIMELINE_PATTERNS_ON].orEmpty(),
+                timelinePatternsOn = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
                 timelinePatternsOff = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
             ).withTimelinePatterns(bars, on)
             prefs[Keys.TIMELINE_PATTERNS_ON] = picked.timelinePatternsOn

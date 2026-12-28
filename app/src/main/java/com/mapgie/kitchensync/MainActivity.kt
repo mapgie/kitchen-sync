@@ -172,7 +172,8 @@ private fun MainNavHost(app: KitchenSyncApplication) {
             }
             composable(Screen.Timers.route) {
                 val prefs by app.preferencesStore.preferences.collectAsState(initial = null)
-                TimersScreen(timers, prefs?.timerPresets.orEmpty(), changeTimers)
+                val past by app.cookingTimers.past.collectAsState(initial = emptyList())
+                TimersScreen(timers, past, prefs?.timerPresets.orEmpty(), changeTimers)
             }
             composable(Screen.Meals.route) { MealsScreen(data, planner, onEdit = editMeal, onCook = { openTab(Screen.Cook) }) }
             composable(Screen.Foods.route) { FoodsScreen(data, planner, onEdit = editFood) }

@@ -21,6 +21,7 @@ import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.foodProblem
 import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.iconOf
+import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.minutesText
 import com.mapgie.kitchensync.ui.planner.moved
 import com.mapgie.kitchensync.ui.planner.nextMeal
@@ -61,6 +62,19 @@ class PlannerTextTest {
         assertEquals("soon", nextMeal(newestFirst, today)?.id)
         assertEquals("past", nextMeal(newestFirst.takeLast(1), today)?.id)
         assertNull(nextMeal(emptyList(), today))
+    }
+
+    @Test
+    fun `meals are split into today, upcoming and past`() {
+        val lunch = meal("lunch", "2026-01-03").copy(serve = "12:00")
+        val newestFirst = listOf(
+            meal("later", "2026-01-09"), meal("soon", "2026-01-04"), meal("tea", "2026-01-03"), lunch,
+            meal("yesterday", "2026-01-02"), meal("older", "2026-01-01"), meal("undated", ""),
+        )
+        val sections = mealSections(newestFirst, today)
+        assertEquals(listOf("lunch", "tea"), sections.today.map { it.id })
+        assertEquals(listOf("soon", "later", "undated"), sections.upcoming.map { it.id })
+        assertEquals(listOf("yesterday", "older"), sections.past.map { it.id })
     }
 
     @Test

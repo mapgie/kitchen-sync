@@ -1,0 +1,9 @@
+{
+  "bump": "minor",
+  "added": [
+    "Meals: meals you've planned for another day are under Upcoming meals, soonest first"
+  ],
+  "changed": [
+    "Meals: meals from before today are folded away under Past meals, at the bottom of the list. Tap it to see them"
+  ]
+}

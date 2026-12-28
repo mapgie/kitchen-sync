@@ -45,6 +45,8 @@ data class TimerOffer(
     val due: Instant,
     /** Ticking any of these jobs means the wait is over. */
     val overWhen: List<String>,
+    /** The jobs it's for. Skipping them stops it. */
+    val to: List<String>,
 ) {
     /** Minutes to go, or null when that's no different from the whole wait, or it has passed. */
     fun remaining(now: Instant): Int? = minutesLeft(due, now).takeIf { it in 1 until minutes }
@@ -52,7 +54,7 @@ data class TimerOffer(
     fun full(now: Instant) = timer(now.plus(Duration.ofMinutes(minutes.toLong())))
     fun rest() = timer(due).copy(due = due)
 
-    private fun timer(ends: Instant) = CookTimer(mealId, mealName, from, title, detail, ends, overWhen)
+    private fun timer(ends: Instant) = CookTimer(mealId, mealName, from, title, detail, ends, overWhen, to = to)
 }
 
 /** A timer that's running on this phone. */
@@ -66,21 +68,25 @@ data class CookTimer(
     val overWhen: List<String>,
     /** For "time remaining", when the plan says the wait ends. It moves if the step's done time does. */
     val due: Instant? = null,
+    /** The jobs it's for. Skipping them stops it. */
+    val to: List<String> = emptyList(),
+    /** When it was set. Null for one set by an older version. */
+    val started: Instant? = null,
 ) {
-    /** The same wait, whichever length was chosen. */
-    fun isSameWait(meal: String, jobs: List<String>) = mealId == meal && jobs.any { it in from }
+    /** The same wait, whichever length was chosen. One step can start two: to the next step, and to the end of cooking. */
+    fun isSameWait(meal: String, from: List<String>, to: List<String>) =
+        mealId == meal && from.any { it in this.from } && (to.any { it in this.to } || to.isEmpty() && this.to.isEmpty())
 }
 
-fun CookTimer.isFor(offer: TimerOffer) = isSameWait(offer.mealId, offer.from)
+fun CookTimer.isFor(offer: TimerOffer) = isSameWait(offer.mealId, offer.from, offer.to)
 
 /** Steps that are ticked, whose next step isn't. Each stays until the step it's for is ticked off. */
 fun timerOffers(plan: MealPlan, meal: Meal, today: LocalDate, zone: ZoneId): List<TimerOffer> {
-    fun ticked(key: String) = meal.ticks[key] == true
     fun jobOf(key: String?) = key?.let { plan.jobs.find { job -> key in job.keys } }
     val serve = (meal.day() ?: today).atStartOfDay().plusMinutes(plan.serve.toLong()).atZone(zone).toInstant()
 
     return plan.countdowns
-        .filter { ticked(it.from) && it.over().none(::ticked) }
+        .filter { meal.isDone(it.from) && it.over().none(meal::isDone) }
         // Foods turned or taken out in one trip share a timer
         .groupBy { listOf(jobOf(it.from)?.keys, jobOf(it.to.firstOrNull())?.keys ?: it.food, it.ends, it.title) }
         .values.map { together ->
@@ -96,6 +102,7 @@ fun timerOffers(plan: MealPlan, meal: Meal, today: LocalDate, zone: ZoneId): Lis
                 minutes = first.starts - first.ends,
                 due = serve.minus(Duration.ofMinutes(first.ends.toLong())),
                 overWhen = together.flatMap { it.over() }.distinct(),
+                to = together.flatMap { it.to }.distinct(),
             )
         }
 }
@@ -108,11 +115,11 @@ fun latestOffers(offers: List<TimerOffer>): List<TimerOffer> {
 
 private fun Countdown.over() = overWhen + SERVE_KEY
 
-/** The step it was for has been done, here or on the other phone, or its meal has gone. */
+/** The step it was for has been done or skipped, here or on the other phone, or its meal has gone. */
 fun CookTimer.isOver(data: PlannerData): Boolean {
     if (mealId.isEmpty()) return false
     val meal = data.meals.find { it.id == mealId } ?: return true
-    return overWhen.any { meal.ticks[it] == true }
+    return overWhen.any(meal::isDone) || to.isNotEmpty() && to.all(meal::isSkipped)
 }
 
 /**
@@ -152,9 +159,12 @@ fun ringingText(ringing: List<CookTimer>) =
     ringing.singleOrNull()?.detail ?: ringing.joinToString("\n") { "• ${it.title}" }
 
 /** A plain kitchen timer that belongs to no meal, so nothing but Cancel ends it early. */
-fun quickTimer(minutes: Int, now: Instant) = CookTimer(
-    "", "", emptyList(), "$minutes minute timer", "Time’s up.", now.plus(Duration.ofMinutes(minutes.toLong())), emptyList(),
+fun quickTimer(minutes: Int, now: Instant, name: String = "") = CookTimer(
+    "", "", emptyList(), name.trim().ifEmpty { "$minutes minute timer" }, "Time’s up.", now.plus(Duration.ofMinutes(minutes.toLong())), emptyList(),
 )
+
+/** Longer names wouldn't fit on the alarm. */
+const val MAX_NAME = 40
 
 /** The longest quick timer. */
 const val MAX_MINUTES = 24 * 60
@@ -173,6 +183,8 @@ fun List<CookTimer>.encode(): String = buildJsonArray {
                 put("title", timer.title)
                 put("detail", timer.detail)
                 put("ends", timer.ends.toEpochMilli())
+                put("to", buildJsonArray { timer.to.forEach { add(it) } })
+                timer.started?.let { put("started", it.toEpochMilli()) }
                 timer.due?.let { put("due", it.toEpochMilli()) }
                 put("overWhen", buildJsonArray { timer.overWhen.forEach { add(it) } })
             },
@@ -188,6 +200,8 @@ fun decodeTimers(text: String?): List<CookTimer> = runCatching {
             text("meal"), text("mealName"), texts("from"), text("title"), text("detail"),
             Instant.ofEpochMilli(saved.getValue("ends").jsonPrimitive.long), texts("overWhen"),
             saved["due"]?.let { Instant.ofEpochMilli(it.jsonPrimitive.long) },
+            if ("to" in saved) texts("to") else emptyList(),
+            saved["started"]?.let { Instant.ofEpochMilli(it.jsonPrimitive.long) },
         )
     }
 }.getOrDefault(emptyList())

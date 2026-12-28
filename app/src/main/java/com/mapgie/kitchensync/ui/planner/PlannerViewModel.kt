@@ -46,6 +46,7 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     // Cooking
 
     fun tick(mealId: String, keys: List<String>, done: Boolean) = save { tick(mealId, keys, done) }
+    fun skip(mealId: String, keys: List<String>, skipped: Boolean) = save { skip(mealId, keys, skipped) }
     fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) = save { logTime(mealId, keys, minuteOfDay) }
     fun setServe(mealId: String, serve: String) = save { setServe(mealId, serve) }
     fun setExtraMeals(mealId: String, extra: Int) = save { setExtraMeals(mealId, extra) }
@@ -70,7 +71,8 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     /** The new meal isn't a favourite too, or the favourites would fill up with copies of the same one. */
     fun cookAgain(meal: Meal) {
         mealDraft = meal.copy(
-            id = "", date = LocalDate.now().toString(), ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0, favourite = false,
+            id = "", date = LocalDate.now().toString(), ticks = emptyMap(), skips = emptyMap(),
+            log = emptyMap(), ovens = emptyMap(), extra = 0, favourite = false,
         )
     }
 
