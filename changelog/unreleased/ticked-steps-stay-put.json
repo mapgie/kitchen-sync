@@ -1,6 +1,6 @@
 {
   "bump": "patch",
   "changed": [
-    "Cook screen: ticking a step sets it at the time shown. It no longer moves when another step runs late or you change the serving time. Untick it to let it move again"
+    "Cook screen: ticking a step sets it at the time shown, and its food stays in that oven. It no longer moves when another step runs late, or you change the meal, the serving time or the kitchen. Untick it to let it move again"
   ]
 }

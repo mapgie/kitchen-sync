@@ -38,6 +38,25 @@ fun planMeal(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings): M
     }
 }
 
+/** A job done in an oven, for one food: put in, turned, taken out, or preheated for. */
+private val OVEN_JOB = Regex("(.+)-(?:c\\d+|out|s\\d+(?:-\\d+)?|heat\\d+)")
+
+/**
+ * Which oven each of [keys] uses, for [Meal.ovens]. Preheating is saved for every food going
+ * into that oven, as "pie-heat0", because the oven is hot for them.
+ */
+fun MealPlan.ovensOf(keys: List<String>): Map<String, Int> = jobs.filter { job -> job.keys.any { it in keys } }
+    .flatMap { job ->
+        val oven = job.oven ?: return@flatMap emptyList()
+        if (job.kind == JobKind.HEAT) {
+            jobs.filter { it.oven == oven }.flatMap { it.keys }
+                .mapNotNull { OVEN_JOB.matchEntire(it)?.groupValues?.get(1) }
+                .map { food -> "$food-heat$oven" to oven }
+        } else {
+            job.keys.filter { it in keys }.map { it to oven }
+        }
+    }.toMap()
+
 /** A food in this meal, with everything about it that doesn't depend on timing. */
 private class Dish(
     val food: Food,
@@ -109,6 +128,8 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
     private val plate = kitchen.plate
     private val serve = minuteOfDay(meal.serve)
     private val log = meal.log.mapValues { nearest(serve - it.value) }
+    private val doneIn = meal.ovens.filterValues { it in ovens.indices }
+        .mapNotNull { (key, oven) -> OVEN_JOB.matchEntire(key)?.let { it.groupValues[1] to oven } }.toMap()
     private val warnings = mutableListOf<String>()
     private val dishes = meal.items.mapNotNull { item -> foods[item.food]?.let { dish(it, item) } }
     private val byId = dishes.associateBy { it.id }
@@ -203,7 +224,9 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
             if (dish.rest > 0) tray.joint = true
             val later = dish.cook.drop(n + 1).sumOf { stageMinutes(it, dish.weight) + 1 }
             tray.stages += TrayStage(dish.cook[n], dish.weight, plate + dish.rest + later)
-            dish.item.oven?.takeIf { it in 1..ovens.size }?.let { tray.oven = it - 1 }
+            val chosen = dish.item.oven?.minus(1)?.takeIf { it in ovens.indices }
+            // Without a choice, food that's been in an oven, or had one heated for it, stays with that one
+            (chosen ?: tray.oven ?: doneIn[dish.id])?.let { tray.oven = it }
         }
         return trays
     }

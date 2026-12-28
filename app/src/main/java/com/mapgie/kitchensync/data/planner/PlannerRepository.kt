@@ -7,6 +7,8 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.ovensOf
 import com.mapgie.kitchensync.engine.planMeal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -53,37 +56,45 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     suspend fun setExtraMeals(mealId: String, extra: Int) = patchMeal(mealId) { put("extra", extra) }
 
     /**
-     * Ticks jobs off, or takes the ticks away. A ticked job is done, so the time the plan
-     * shows for it is saved too, and nothing entered later can move it.
+     * Ticks jobs off, or takes the ticks away. A ticked job is done, so the time and oven the
+     * plan shows for it are saved too, and nothing entered later can move it.
      */
-    suspend fun tick(mealId: String, keys: List<String>, done: Boolean) {
-        val times = if (done) plannedTimes(mealId, keys) else loggedKeys(mealId, keys).associateWith { JsonNull }
-        patchMeal(mealId) {
-            put("ticks", JsonObject(keys.associateWith { JsonPrimitive(done) }))
-            if (times.isNotEmpty()) put("log", JsonObject(times))
+    suspend fun tick(mealId: String, keys: List<String>, done: Boolean) = if (done) {
+        markDone(mealId, keys) { plan ->
+            plan.jobs.flatMap { job -> job.keys.map { it to (plan.serve - job.before).mod(24 * 60) } }.toMap().filterKeys { it in keys }
         }
-    }
-
-    private suspend fun loggedKeys(mealId: String, keys: List<String>): Set<String> =
-        data.first().meals.find { it.id == mealId }?.log.orEmpty().keys.intersect(keys.toSet())
-
-    /** The minute of the day the plan shows for each of [keys]. Jobs without a time, such as prep to do first, are left out. */
-    private suspend fun plannedTimes(mealId: String, keys: List<String>): Map<String, JsonPrimitive> {
-        val now = data.first()
-        val meal = now.meals.find { it.id == mealId } ?: return emptyMap()
-        val plan = planMeal(meal, now.foods.associateBy { it.id }, now.settings)
-        return plan.jobs.flatMap { job -> job.keys.map { it to JsonPrimitive((plan.serve - job.before).mod(24 * 60)) } }
-            .toMap().filterKeys { it in keys }
+    } else {
+        markNotDone(mealId, keys)
     }
 
     /** Records when jobs really happened, as a minute of the day. Null takes the time away again. */
-    suspend fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) = patchMeal(mealId) {
-        put("log", JsonObject(keys.associateWith { minuteOfDay?.let(::JsonPrimitive) ?: JsonNull }))
-        put("ticks", JsonObject(keys.associateWith { JsonPrimitive(minuteOfDay != null) }))
+    suspend fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) =
+        if (minuteOfDay != null) markDone(mealId, keys) { keys.associateWith { minuteOfDay } } else markNotDone(mealId, keys)
+
+    /** Jobs without a time in the plan, such as prep to do first, only get a tick. */
+    private suspend fun markDone(mealId: String, keys: List<String>, times: (MealPlan) -> Map<String, Int>) {
+        val now = data.first()
+        val meal = now.meals.find { it.id == mealId } ?: return
+        val plan = planMeal(meal, now.foods.associateBy { it.id }, now.settings)
+        patchDone(mealId, keys, true, times(plan).mapValues { JsonPrimitive(it.value) }, plan.ovensOf(keys).mapValues { JsonPrimitive(it.value) })
+    }
+
+    private suspend fun markNotDone(mealId: String, keys: List<String>) {
+        val meal = data.first().meals.find { it.id == mealId } ?: return
+        val ovens = meal.ovens.keys.filter { key -> keys.any { key == it || key.endsWith("-$it") } }
+        patchDone(mealId, keys, false, keys.filter { it in meal.log }.associateWith { JsonNull }, ovens.associateWith { JsonNull })
+    }
+
+    private suspend fun patchDone(
+        mealId: String, keys: List<String>, done: Boolean, times: Map<String, JsonElement>, ovens: Map<String, JsonElement>,
+    ) = patchMeal(mealId) {
+        put("ticks", JsonObject(keys.associateWith { JsonPrimitive(done) }))
+        if (times.isNotEmpty()) put("log", JsonObject(times))
+        if (ovens.isNotEmpty()) put("ovens", JsonObject(ovens))
     }
 
     /** Clears every tick, time and leftover from [meal]. */
-    suspend fun restart(meal: Meal) = addMeal(meal.copy(ticks = emptyMap(), log = emptyMap(), extra = 0))
+    suspend fun restart(meal: Meal) = addMeal(meal.copy(ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0))
 
     suspend fun saveSettings(settings: PlannerSettings) =
         change(SETTINGS, SETTINGS_ID, PendingChange.Set(PlannerJson.toJson(settings)))
