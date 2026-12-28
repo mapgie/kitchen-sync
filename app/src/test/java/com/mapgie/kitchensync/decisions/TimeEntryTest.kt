@@ -1,9 +1,7 @@
 package com.mapgie.kitchensync.decisions
 
 import android.app.Application
-import android.content.ComponentName
 import android.os.Looper
-import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assertCountEquals
@@ -11,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
@@ -18,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.test.core.app.ApplicationProvider
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
@@ -39,7 +37,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -52,14 +49,7 @@ class TimeEntryTest {
 
     @get:Rule(order = 0) val decisions = ProtectsDecisions()
 
-    /** An empty activity to show a screen in, which isn't part of the app's own manifest. */
-    @get:Rule(order = 1) val emptyActivity = object : ExternalResource() {
-        override fun before() {
-            val app = ApplicationProvider.getApplicationContext<Application>()
-            shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
-        }
-    }
-
+    @get:Rule(order = 1) val emptyActivity = EmptyActivity()
     @get:Rule(order = 2) val screen = createComposeRule()
 
     private val planner = PlannerRepository(FakeDao())
@@ -133,6 +123,18 @@ class TimeEntryTest {
         screen.waitUntil(5_000) { screen.onAllNodes(hasContentDescription("Hour, 18")).fetchSemanticsNodes().isNotEmpty() }
         pick("Hour", from = "18", to = "19")
         assertEquals("19:00", viewModel.mealDraft?.serve)
+    }
+
+    @Test
+    @Decision("The view with a bar for each step is called \"Timeline\".")
+    fun `the meal form calls the bar view the Timeline`() {
+        viewModel.editMeal(dinner)
+        screen.setContent {
+            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealEditScreen(it, viewModel, {}, {}, {}) } } }
+        }
+        screen.waitUntil(5_000) { screen.onAllNodes(hasContentDescription("Hour, 18")).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNodeWithText("Timeline").assertExists()
+        screen.onAllNodes(hasText("chart", substring = true, ignoreCase = true)).assertCountEquals(0)
     }
 
     private fun pick(list: String, from: String, to: String) {
