@@ -1,8 +1,14 @@
 {
-  "bump": "patch",
+  "bump": "minor",
+  "added": [
+    "Make again: open the menu on a meal's card, then pick a day and time. It's added as a new meal, and the first one stays as it was",
+    "View: see a meal's foods, steps and what was ticked, without changing anything. It's the main button on past meals, and in the menu on the others"
+  ],
   "changed": [
     "Meal cards are easier to scan: a light outline, icons beside the time and foods, and all the buttons on one line",
     "Meal cards no longer say how many people the meal is for. It's still on the Cook screen and in the meal itself",
+    "Start now is only on the Cook screen. Tap Cook on a meal to open it there",
+    "Make again replaces Cook again",
     "Favourite hearts are now in your theme's main colour"
   ]
 }

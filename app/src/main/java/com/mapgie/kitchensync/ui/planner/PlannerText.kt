@@ -25,6 +25,9 @@ fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}
 
 fun Meal.day(): LocalDate? = runCatching { LocalDate.parse(date) }.getOrNull()
 
+/** Its day is over. One with no date is still to come. */
+fun Meal.isPast(today: LocalDate): Boolean = day()?.let { it < today } == true
+
 /** "Today", "Sat 3 Jan" or "No date". */
 fun dayText(day: LocalDate?, today: LocalDate): String = when (day) {
     null -> "No date"
@@ -76,6 +79,9 @@ fun startNowText(start: StartNow, today: LocalDate): String = listOfNotNull(
     "Ready to serve at ${start.serve.format(TIME)}${if (start.serve.toLocalDate() == today) "" else " tomorrow"}.",
     "The last time you cooked this stays in your meals.".takeIf { start.again },
 ).joinToString(" ")
+
+/** Said once a meal to make again is in the list. */
+fun addedText(day: LocalDate, serve: String, today: LocalDate): String = "Added for ${day.inSentence(today)} at $serve."
 
 /** What's left over, for the meals list. */
 fun extraText(meal: Meal, today: LocalDate): String {
@@ -241,7 +247,7 @@ data class MealSections(val today: List<Meal>, val upcoming: List<Meal>, val pas
  * is still to come, after those that have one. [meals] are newest first.
  */
 fun mealSections(meals: List<Meal>, today: LocalDate): MealSections {
-    val (past, current) = meals.partition { meal -> meal.day()?.let { it < today } == true }
+    val (past, current) = meals.partition { it.isPast(today) }
     val (now, later) = current.sortedWith(compareBy({ it.day() ?: LocalDate.MAX }, { it.serve })).partition { it.day() == today }
     return MealSections(now, later, past)
 }

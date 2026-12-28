@@ -12,18 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,11 +41,10 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PrepWhen
 import com.mapgie.kitchensync.data.model.RestIn
 import com.mapgie.kitchensync.data.model.servedAt
-import com.mapgie.kitchensync.engine.clockTime
-import com.mapgie.kitchensync.engine.minuteOfDay
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ConfirmButton
+import com.mapgie.kitchensync.ui.components.DayAndTime
 import com.mapgie.kitchensync.ui.components.FilledFilterChip
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.FormScreen
@@ -60,18 +53,13 @@ import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
-import com.mapgie.kitchensync.ui.components.TimeDropdowns
 import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
-import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.kind
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
 
 @Composable
 fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -> Unit, onSaved: () -> Unit, onNewFood: () -> Unit) {
@@ -97,7 +85,11 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextInput("Name", meal.name, { change(meal.copy(name = it)) }, placeholder = "Sunday roast", maxLength = 80)
-            WhenRow(meal, change)
+            DayAndTime(
+                meal.day(), meal.serve,
+                onDay = { change(meal.copy(date = it?.toString().orEmpty())) },
+                onServe = { change(meal.servedAt(it)) },
+            )
             LabelRow(meal, change)
         }
         Section("How much are you making?", help = "More than 1 day means you’re cooking extra to eat as leftovers.") {
@@ -135,39 +127,6 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                 { change(meal.copy(restIn = it)) }, Modifier.fillMaxWidth(),
             )
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
-    var choosingDay by rememberSaveable { mutableStateOf(false) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SoftText("Day")
-            OutlinedButton({ choosingDay = true }, Modifier.heightIn(min = 56.dp), shape = RoundedCornerShape(12.dp)) {
-                Text(dayText(meal.day(), LocalDate.now()))
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SoftText("Serve at")
-            TimeDropdowns(minuteOfDay(meal.serve), { change(meal.servedAt(clockTime(it, 0))) })
-        }
-    }
-    if (choosingDay) {
-        // The date picker works in UTC days, whatever the phone's time zone
-        val state = rememberDatePickerState(meal.day()?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { choosingDay = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    val day = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                    change(meal.copy(date = day?.toString().orEmpty()))
-                    choosingDay = false
-                }) { Text("Choose") }
-            },
-            dismissButton = { TextButton(onClick = { choosingDay = false }) { Text("Cancel") } },
-        ) { DatePicker(state) }
     }
 }
 

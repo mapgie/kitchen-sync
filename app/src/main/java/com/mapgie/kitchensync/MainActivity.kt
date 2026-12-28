@@ -50,6 +50,7 @@ import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
 import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
 import com.mapgie.kitchensync.ui.screens.licenses.LicensesScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
+import com.mapgie.kitchensync.ui.screens.meals.MealViewScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.screens.settings.SettingsScreen
 import com.mapgie.kitchensync.ui.screens.timers.TimersScreen
@@ -175,7 +176,17 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                 val past by app.cookingTimers.past.collectAsState(initial = emptyList())
                 TimersScreen(timers, past, prefs?.timerPresets.orEmpty(), changeTimers)
             }
-            composable(Screen.Meals.route) { MealsScreen(data, planner, onEdit = editMeal, onCook = { openTab(Screen.Cook) }) }
+            composable(Screen.Meals.route) {
+                MealsScreen(
+                    data, planner,
+                    onEdit = editMeal,
+                    onView = { navController.navigate(Screen.ViewMeal.route) },
+                    onCook = { openTab(Screen.Cook) },
+                )
+            }
+            composable(Screen.ViewMeal.route) {
+                MealViewScreen(data, planner, onClose = back, onCook = { back(); openTab(Screen.Cook) })
+            }
             composable(Screen.Foods.route) { FoodsScreen(data, planner, onEdit = editFood) }
             composable(Screen.EditMeal.route) {
                 MealEditScreen(
