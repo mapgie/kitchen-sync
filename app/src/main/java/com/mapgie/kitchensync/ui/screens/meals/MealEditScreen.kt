@@ -3,6 +3,8 @@ package com.mapgie.kitchensync.ui.screens.meals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -47,6 +47,7 @@ import com.mapgie.kitchensync.data.model.RestIn
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.minuteOfDay
 import com.mapgie.kitchensync.engine.portion
+import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.FormScreen
@@ -55,7 +56,7 @@ import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
-import com.mapgie.kitchensync.ui.components.TimeDialog
+import com.mapgie.kitchensync.ui.components.TimeDropdowns
 import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.courseOf
@@ -63,6 +64,7 @@ import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.kind
 import com.mapgie.kitchensync.ui.planner.matches
+import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.Instant
 import java.time.LocalDate
@@ -132,14 +134,21 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
     var choosingDay by rememberSaveable { mutableStateOf(false) }
-    var choosingTime by rememberSaveable { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton({ choosingDay = true }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(dayText(meal.day(), LocalDate.now())) }
-        OutlinedButton({ choosingTime = true }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Serve at ${meal.serve}") }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SoftText("Day")
+            OutlinedButton({ choosingDay = true }, Modifier.heightIn(min = 56.dp), shape = RoundedCornerShape(12.dp)) {
+                Text(dayText(meal.day(), LocalDate.now()))
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SoftText("Serve at")
+            TimeDropdowns(minuteOfDay(meal.serve), { change(meal.copy(serve = clockTime(it, 0))) })
+        }
     }
     if (choosingDay) {
         // The date picker works in UTC days, whatever the phone's time zone
@@ -155,13 +164,6 @@ private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
             },
             dismissButton = { TextButton(onClick = { choosingDay = false }) { Text("Cancel") } },
         ) { DatePicker(state) }
-    }
-    if (choosingTime) {
-        TimeDialog(
-            "Serve at", minuteOfDay(meal.serve),
-            onDone = { change(meal.copy(serve = clockTime(it, 0))); choosingTime = false },
-            onDismiss = { choosingTime = false },
-        )
     }
 }
 
@@ -188,7 +190,7 @@ private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFo
     Section("What are you cooking?") {
         TextInput("Find a food", query, { query = it }, placeholder = "Name or tag")
         Column(
-            Modifier.fillMaxWidth().background(colours.deck, RoundedCornerShape(16.dp)).padding(16.dp)
+            Modifier.fillMaxWidth().background(colours.deck, MaterialTheme.shapes.medium).padding(Dimens.card)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         ) {
             if (chosen.isEmpty()) {
@@ -203,8 +205,8 @@ private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFo
         if (found.isEmpty()) SoftText("No foods match that.")
         Course.entries.forEach { course ->
             val foods = found[course] ?: return@forEach
-            Text(course.title, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Card {
+            Text(course.title, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            AppCard {
                 foods.forEachIndexed { i, food ->
                     if (i > 0) HorizontalDivider()
                     FoodChoice(food, data, meal, change)
@@ -220,7 +222,7 @@ private fun FoodChoice(food: Food, data: PlannerData, meal: Meal, change: (Meal)
     val item = meal.items.find { it.food == food.id }
     val kitchen = data.settings.kitchen
     fun edit(edited: MealItem) = change(meal.copy(items = meal.items.map { if (it.food == food.id) edited else it }))
-    val highlight = if (item != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+    val highlight = if (item != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer
     Column(Modifier.fillMaxWidth().background(highlight)) {
         Row(
             Modifier.fillMaxWidth()

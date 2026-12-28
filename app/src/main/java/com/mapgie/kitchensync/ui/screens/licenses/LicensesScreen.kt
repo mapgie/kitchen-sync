@@ -38,6 +38,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.ui.theme.Dimens
+import com.mapgie.kitchensync.ui.theme.LocalChartColors
 
 private data class Library(val name: String, val copyright: String, val url: String)
 
@@ -67,7 +69,6 @@ private val licenseGroups = listOf(
             Library("AndroidX Compose UI Tooling Preview", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Compose Material3", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Compose Material Icons Extended", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
-            Library("AndroidX Compose UI Text Google Fonts", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Navigation Compose", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Room Runtime", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Room KTX", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
@@ -97,7 +98,7 @@ private val licenseGroups = listOf(
 private data class FontAsset(val name: String, val author: String, val license: String, val url: String)
 
 private val oflFonts = listOf(
-    FontAsset("Comfortaa", "Johan Aakerlund", "SIL Open Font License 1.1", "https://scripts.sil.org/OFL"),
+    FontAsset("Comfortaa", "2011 The Comfortaa Project Authors", "SIL Open Font License 1.1", "https://scripts.sil.org/OFL"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,16 +108,16 @@ fun LicensesScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Open Source Licences") },
+                title = { Text("Open-source licences") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = LocalChartColors.current.deck,
+                    titleContentColor = LocalChartColors.current.onDeck,
+                    navigationIconContentColor = LocalChartColors.current.onDeck
                 )
             )
         }
@@ -126,7 +127,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(Dimens.page),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             licenseGroups.forEach { group ->

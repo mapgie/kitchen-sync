@@ -1,0 +1,14 @@
+{
+  "bump": "minor",
+  "added": [
+    "The app's name and its bowls are at the top of every tab, and on the About page",
+    "Pick a category's colour from swatches"
+  ],
+  "changed": [
+    "Every screen now shares the same text sizes, spacing, cards and buttons",
+    "Your colour theme now reaches the whole app, including the Cook screen, cards and tabs. Ovens keep their own colours",
+    "Meals: Cook stands out, Edit is quieter and Cook again quieter still",
+    "Foods: categories and tags look different from each other, and it's clear which are on",
+    "Settings are grouped into cards, and Appearance says that's where the colour themes are"
+  ]
+}

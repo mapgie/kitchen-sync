@@ -1,20 +1,31 @@
 package com.mapgie.kitchensync.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +50,7 @@ import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.NamedItem
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.planner.PlannerRepository.Companion.newId
+import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.CheckRow
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
@@ -52,6 +65,7 @@ import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.tagCounts
 import com.mapgie.kitchensync.ui.planner.tagFrom
+import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 private val KINDS = listOf(
@@ -158,7 +172,7 @@ private fun <T> ItemList(
         if (items.isEmpty()) {
             SoftText("None yet.")
         } else {
-            Card {
+            AppCard {
                 items.forEachIndexed { i, item ->
                     if (i > 0) HorizontalDivider()
                     Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -232,13 +246,31 @@ private fun CategoryDialog(category: Category?, data: PlannerData, viewModel: Pl
         onClose = onClose,
     ) {
         Picker("Part of the meal", courseOf(draft), Course.entries.map { it to it.title }, { draft = draft.copy(course = it.id) }, Modifier.fillMaxWidth())
-        Picker(
-            "Colour", category?.let { colourOf(draft, settings) } ?: draft.colour,
-            (if (category == null) listOf("" to "Automatic") else emptyList()) +
-                PlannerColors.categories.keys.map { it to it.replaceFirstChar(Char::uppercase) },
-            { draft = draft.copy(colour = it) }, Modifier.fillMaxWidth(),
-        )
+        ColourChoice(category?.let { colourOf(draft, settings) } ?: draft.colour) { draft = draft.copy(colour = it) }
         CheckRow("Raw meat or fish, so prep it last", draft.raw, { draft = draft.copy(raw = it) })
+    }
+}
+
+/** The colours a category can have, as swatches. With none chosen, one is picked automatically. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColourChoice(chosen: String, onChoose: (String) -> Unit) {
+    val name = chosen.ifEmpty { "chosen for you" }
+    Text("Colour: $name", Modifier.padding(top = Dimens.line), style = MaterialTheme.typography.titleSmall)
+    FlowRow(Modifier.fillMaxWidth().selectableGroup(), maxItemsInEachRow = 5) {
+        PlannerColors.categories.forEach { (key, colour) ->
+            val on = key == chosen
+            Box(
+                Modifier.size(48.dp)
+                    .semantics { contentDescription = key }
+                    .selectable(on, role = Role.RadioButton) { onChoose(key) },
+                Alignment.Center,
+            ) {
+                Box(Modifier.size(36.dp).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape), Alignment.Center) {
+                    if (on) Icon(Icons.Default.Check, contentDescription = null, tint = PlannerColors.onColour)
+                }
+            }
+        }
     }
 }
 
