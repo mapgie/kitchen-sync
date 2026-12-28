@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -47,6 +45,7 @@ import com.mapgie.kitchensync.data.model.RestIn
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.minuteOfDay
 import com.mapgie.kitchensync.engine.portion
+import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.FormScreen
@@ -63,6 +62,7 @@ import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.kind
 import com.mapgie.kitchensync.ui.planner.matches
+import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.Instant
 import java.time.LocalDate
@@ -188,7 +188,7 @@ private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFo
     Section("What are you cooking?") {
         TextInput("Find a food", query, { query = it }, placeholder = "Name or tag")
         Column(
-            Modifier.fillMaxWidth().background(colours.deck, RoundedCornerShape(16.dp)).padding(16.dp)
+            Modifier.fillMaxWidth().background(colours.deck, MaterialTheme.shapes.medium).padding(Dimens.card)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         ) {
             if (chosen.isEmpty()) {
@@ -203,8 +203,8 @@ private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFo
         if (found.isEmpty()) SoftText("No foods match that.")
         Course.entries.forEach { course ->
             val foods = found[course] ?: return@forEach
-            Text(course.title, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Card {
+            Text(course.title, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            AppCard {
                 foods.forEachIndexed { i, food ->
                     if (i > 0) HorizontalDivider()
                     FoodChoice(food, data, meal, change)
@@ -220,7 +220,7 @@ private fun FoodChoice(food: Food, data: PlannerData, meal: Meal, change: (Meal)
     val item = meal.items.find { it.food == food.id }
     val kitchen = data.settings.kitchen
     fun edit(edited: MealItem) = change(meal.copy(items = meal.items.map { if (it.food == food.id) edited else it }))
-    val highlight = if (item != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+    val highlight = if (item != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer
     Column(Modifier.fillMaxWidth().background(highlight)) {
         Row(
             Modifier.fillMaxWidth()

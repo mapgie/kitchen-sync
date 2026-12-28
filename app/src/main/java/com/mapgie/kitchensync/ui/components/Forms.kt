@@ -11,7 +11,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,11 +39,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.ui.planner.numberText
+import com.mapgie.kitchensync.ui.theme.Dimens
 
 /** A titled part of a form or screen. */
 @Composable
 fun Section(title: String, modifier: Modifier = Modifier, help: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.related)) {
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         help?.let { SoftText(it) }
         content()
@@ -60,8 +60,8 @@ fun SoftText(text: String, modifier: Modifier = Modifier) {
 /** One repeated row of a form, such as a cooking step, with a button to remove it unless [onRemove] is null. */
 @Composable
 fun RemovableCard(title: String, onRemove: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AppCard {
+        Column(Modifier.padding(Dimens.card), verticalArrangement = Arrangement.spacedBy(Dimens.related)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 onRemove?.let { TextButton(onClick = it) { Text("Remove") } }

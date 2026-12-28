@@ -2,44 +2,40 @@ package com.mapgie.kitchensync.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.sp
 import com.mapgie.kitchensync.R
 
-// ── Google Font provider ──────────────────────────────────────────────────────
-// Uses the system's downloadable-font provider (no bundled binary needed).
-// Falls back to the default system font if Google Play Services is unavailable.
-
-private val provider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage   = "com.google.android.gms",
-    certificates      = R.array.com_google_android_gms_fonts_certs,
-)
-
-// Replace "Comfortaa" with your own brand font name from fonts.google.com.
-// The Bold weight is used for display text, labels, and FABs.
-val BrandFontFamily: FontFamily = FontFamily(
-    Font(
-        googleFont   = GoogleFont("Comfortaa"),
-        fontProvider = provider,
-        weight       = FontWeight.Bold,
-    )
-)
+/** The app's own lettering, for its name and the title of each screen. Everything else uses the phone's font. */
+val BrandFontFamily = FontFamily(Font(R.font.comfortaa_bold, FontWeight.Bold))
 
 // ── App typography ────────────────────────────────────────────────────────────
 // Omit `color` from all TextStyle entries — let MaterialTheme propagate it.
 // Hardcoded colours break contrast in non-default themes.
+//
+// Each size has one job, so the same kind of thing looks the same on every screen:
+//   headlineMedium  the title of a screen
+//   titleLarge      a section of a screen, or the name of a meal
+//   titleMedium     the name of anything smaller: a food, a job, a setting
+//   titleSmall      a label above a group
+//   bodyLarge       things to read and fill in
+//   bodyMedium      details
+//   bodySmall       small print
+//   label*          buttons, chips and tags
 
 val KitchenSyncTypography = Typography(
-    headlineLarge  = TextStyle(fontWeight = FontWeight.Bold,     fontSize = 32.sp, lineHeight = 40.sp),
-    headlineMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp),
-    titleLarge     = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp),
-    titleMedium    = TextStyle(fontWeight = FontWeight.Medium,   fontSize = 16.sp, lineHeight = 24.sp),
+    displayMedium  = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 48.sp),
+    headlineLarge  = TextStyle(fontWeight = FontWeight.Bold,     fontSize = 32.sp, lineHeight = 40.sp, fontFamily = BrandFontFamily),
+    headlineMedium = TextStyle(fontWeight = FontWeight.Bold,     fontSize = 26.sp, lineHeight = 34.sp, fontFamily = BrandFontFamily),
+    titleLarge     = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
+    titleMedium    = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
+    titleSmall     = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
     bodyLarge      = TextStyle(fontWeight = FontWeight.Normal,   fontSize = 16.sp, lineHeight = 24.sp),
     bodyMedium     = TextStyle(fontWeight = FontWeight.Normal,   fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall      = TextStyle(fontWeight = FontWeight.Normal,   fontSize = 13.sp, lineHeight = 18.sp),
     labelLarge     = TextStyle(fontWeight = FontWeight.Medium,   fontSize = 14.sp, lineHeight = 20.sp),
     labelMedium    = TextStyle(fontWeight = FontWeight.Medium,   fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall     = TextStyle(fontWeight = FontWeight.Medium,   fontSize = 12.sp, lineHeight = 16.sp),
 )

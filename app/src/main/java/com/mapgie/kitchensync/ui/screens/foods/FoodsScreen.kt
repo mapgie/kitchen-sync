@@ -1,16 +1,26 @@
 package com.mapgie.kitchensync.ui.screens.foods
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,18 +30,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.FoodSummary
+import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
+import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
+import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.matches
 import com.mapgie.kitchensync.ui.planner.tagCounts
-import com.mapgie.kitchensync.ui.screens.meals.ListHeader
-import com.mapgie.kitchensync.ui.screens.meals.UnsavedCard
+import com.mapgie.kitchensync.ui.theme.Dimens
+import com.mapgie.kitchensync.ui.theme.PillShape
+import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 @Composable
 fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit) {
@@ -42,21 +67,22 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         (category.isEmpty() || it.category == category) && (tag.isEmpty() || tag in it.tags) && it.matches(query, data.settings)
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ListHeader("Foods", "Add a food") { viewModel.newFood(); onEdit() } }
+    val page = Modifier.padding(horizontal = Dimens.page)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page), verticalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
+        item { ScreenTitle("Foods") { Button(onClick = { viewModel.newFood(); onEdit() }) { Text("Add a food") } } }
         viewModel.foodDraft?.let { draft ->
-            item { UnsavedCard("a food", draft.name, onEdit) }
+            item { UnsavedCard("a food", draft.name, onEdit, page) }
         }
-        item { TextInput("Search by name or tag", query, { query = it }) }
+        item { TextInput("Search by name or tag", query, { query = it }, page) }
         item {
             val used = data.settings.categories.filter { c -> data.foods.any { it.category == c.id } }
-            FilterRow(used.map { it.id to it.name }, category) { category = it }
-            FilterRow(tagCounts(data).filter { it.second > 0 }.map { it.first to it.first }, tag) { tag = it }
+            CategoryFilters(used, data.settings, category) { category = it }
+            TagFilters(tagCounts(data).filter { it.second > 0 }.map { it.first }, tag) { tag = it }
         }
-        if (found.isEmpty()) item { SoftText("Nothing here yet. Clear the filters, or add a food.") }
+        if (found.isEmpty()) item { SoftText("Nothing here yet. Clear the filters, or add a food.", page) }
         items(found, key = { it.id }) { food ->
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            AppCard(page) {
+                Row(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp), Alignment.Top) {
                     FoodSummary(food, data.settings, Modifier.weight(1f))
                     OutlinedButton(
                         onClick = { viewModel.editFood(food); onEdit() },
@@ -68,12 +94,81 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
     }
 }
 
-/** Chips of which at most one is on. Tapping the one that's on turns it off. */
+/** What kind of food to show. Filled, with the colour each kind has on its foods. */
 @Composable
-private fun FilterRow(options: List<Pair<String, String>>, chosen: String, onChoose: (String) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(options, key = { it.first }) { (id, name) ->
-            FilterChip(chosen == id, { onChoose(if (chosen == id) "" else id) }, { Text(name) })
-        }
+private fun CategoryFilters(categories: List<Category>, settings: PlannerSettings, chosen: String, onChoose: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    FilterRow(categories, { it.id }) { category ->
+        val on = chosen == category.id
+        FilterChip(
+            on, { onChoose(if (on) "" else category.id) }, { Text(category.name) },
+            leadingIcon = {
+                if (on) {
+                    Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp))
+                } else {
+                    Box(Modifier.size(10.dp).background(PlannerColors.categories.getValue(colourOf(category, settings)), CircleShape).border(1.dp, scheme.onSurfaceVariant, CircleShape))
+                }
+            },
+            shape = PillShape,
+            colors = FilterChipDefaults.filterChipColors(
+                containerColor = scheme.surfaceContainerHigh,
+                labelColor = scheme.onSurface,
+                selectedContainerColor = scheme.primary,
+                selectedLabelColor = scheme.onPrimary,
+                selectedLeadingIconColor = scheme.onPrimary,
+            ),
+            border = null,
+        )
+    }
+}
+
+/** Narrows the list by tag. Plain text until chosen, so it stays in the background. */
+@Composable
+private fun TagFilters(tags: List<String>, chosen: String, onChoose: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    FilterRow(tags, { it }) { tag ->
+        val on = chosen == tag
+        FilterChip(
+            on, { onChoose(if (on) "" else tag) }, { Text(tag, style = MaterialTheme.typography.labelMedium) },
+            leadingIcon = if (on) ({ Icon(Icons.Default.Check, contentDescription = null, Modifier.size(16.dp)) }) else null,
+            shape = PillShape,
+            colors = FilterChipDefaults.filterChipColors(
+                labelColor = scheme.onSurfaceVariant,
+                selectedContainerColor = scheme.primary,
+                selectedLabelColor = scheme.onPrimary,
+                selectedLeadingIconColor = scheme.onPrimary,
+            ),
+            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = on, borderColor = scheme.outline.copy(alpha = .4f)),
+        )
+    }
+}
+
+/** A row that scrolls sideways, fading at an edge while there's more past it. */
+@Composable
+private fun <T> FilterRow(options: List<T>, key: (T) -> Any, chip: @Composable (T) -> Unit) {
+    val state = rememberLazyListState()
+    LazyRow(
+        Modifier
+            // Its own layer, so the fade rubs out the chips and not what's behind them
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fade = 32.dp.toPx()
+                val clear = listOf(Color.Transparent, Color.Black)
+                if (state.canScrollBackward) {
+                    drawRect(Brush.horizontalGradient(clear, 0f, fade), size = Size(fade, size.height), blendMode = BlendMode.DstIn)
+                }
+                if (state.canScrollForward) {
+                    drawRect(
+                        Brush.horizontalGradient(clear.reversed(), size.width - fade, size.width),
+                        Offset(size.width - fade, 0f), Size(fade, size.height), blendMode = BlendMode.DstIn,
+                    )
+                }
+            },
+        state,
+        PaddingValues(horizontal = Dimens.page),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.related),
+    ) {
+        items(options, key) { chip(it) }
     }
 }

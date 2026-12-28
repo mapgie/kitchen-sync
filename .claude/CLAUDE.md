@@ -85,7 +85,9 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 - **Settings screen:** Follow the structure, reusable composables, and "What's New" changelog dialog pattern documented in `docs/SETTINGS_PATTERN.md`. Use it when building or extending the Settings feature so it stays consistent across apps built from this template.
 - **UI layer:** Jetpack Compose + Material 3, MVVM with ViewModels; navigation via Compose Navigation (single Activity)
 - **Data layer:** Room (SQLite) for relational data; DataStore for user preferences — always add a migration for schema changes, never use `fallbackToDestructiveMigration`
-- **Theme:** 19 pre-built palettes (light, dark, system-following) plus WCAG accessibility variants and a custom HSL picker; all in `ui/theme/Color.kt`. Brand font configured in `ui/theme/Type.kt` — replace Comfortaa with your own choice.
+- **Theme:** 19 pre-built palettes (light, dark, system-following) plus WCAG accessibility variants and a custom HSL picker; all in `ui/theme/Color.kt`. Comfortaa, for the app name and screen titles, is bundled in `res/font` and set in `ui/theme/Type.kt`.
+- **Shared look:** sizes, spacing and corners come from `KitchenSyncTypography` (each size's job is listed in `Type.kt`), `Dimens` and `KitchenSyncShapes`. Use `AppCard`, `ScreenTitle` and `AppNameBar` (`ui/components/Screens.kt`) rather than building a new card or header. One filled button per card or screen, outlined for the next thing, text for the rest. "Selected" is always a fill with a tick.
+- **Theme reaches everything:** the top band and the chart's background come from the theme through `chartColorsFor`. Ovens and other bars keep their own hue in every theme.
 - **Privacy defaults:** Cloud backup and device transfer are disabled in the manifest by default — re-enable intentionally if your app's data warrants it.
 - **Permissions:** Only declare permissions your app actually uses. Each permission is a user-visible consent prompt and a Play Store declaration. Document the reason for each one in the manifest.
 
