@@ -53,6 +53,8 @@ data class PlanBar(
     val kind: BarKind,
     val what: String,
     val marks: List<BarMark> = emptyList(),
+    /** The food it belongs to, or null for preheating. */
+    val food: String? = null,
 )
 
 data class PlannedOven(val name: String, val trays: Int, val temp: Double?)
