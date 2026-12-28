@@ -7,164 +7,94 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
-import android.net.Uri
-import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.mapgie.kitchensync.MainActivity
 import com.mapgie.kitchensync.R
-import com.mapgie.kitchensync.alarm.AlarmActionReceiver
 import com.mapgie.kitchensync.alarm.AlarmActivity
+import com.mapgie.kitchensync.alarm.AlarmReceiver
 import com.mapgie.kitchensync.alarm.AlarmRingService
-import com.mapgie.kitchensync.alarm.AlarmStyle
-import com.mapgie.kitchensync.alarm.Alert
-import com.mapgie.kitchensync.alarm.SNOOZE
-import com.mapgie.kitchensync.alarm.putAlert
+import com.mapgie.kitchensync.alarm.CookTimer
+import com.mapgie.kitchensync.alarm.ringingText
+import com.mapgie.kitchensync.alarm.ringingTitle
 
 object NotificationHelper {
-    // One channel for each style. A channel's importance, sound and vibration can't be changed
-    // once it exists on a phone, so changing any of them needs a new channel ID.
-    const val CHANNEL_APP_REMINDERS_ALARM  = "app_reminders_alarm_v1"
-    const val CHANNEL_APP_REMINDERS_NOTIF  = "app_reminders_notif_v1"
-    const val CHANNEL_APP_REMINDERS_SILENT = "app_reminders_silent_v1"
+    // A channel's importance, sound and vibration can't be changed once it exists on a phone,
+    // so changing any of them needs a new channel ID, and the old one added to OLD_CHANNELS.
+    /** Silent on purpose. [AlarmRingService] makes the sound, and a channel's own alarm sound can go on looping after it stops. */
+    private const val CHANNEL_RINGING = "timers_ringing_v1"
 
-    private const val EXTRA_STEP_IDS = "step_ids"
+    /** For when Android won't start the service. One short sound. */
+    private const val CHANNEL_PLAIN = "timers_plain_v1"
+    private val OLD_CHANNELS = listOf("app_reminders_alarm_v1", "app_reminders_notif_v1", "app_reminders_silent_v1")
+
+    /** There's one notification, whatever is ringing, so Dismiss can't be for the wrong one. Never 0: Android ignores that for a service. */
+    const val TIMER_ID = 1
+
     private const val CLEAR_AFTER_MS = 30 * 60_000L
-
-    val snoozeLabel = "Again in ${SNOOZE.toMinutes()} min"
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
-
+        OLD_CHANNELS.forEach(nm::deleteNotificationChannel)
         nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_APP_REMINDERS_ALARM,
-                context.getString(R.string.channel_app_reminders_alarm_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.channel_app_reminders_alarm_desc)
-                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), soundFor(AudioAttributes.USAGE_ALARM))
-                enableVibration(true)
-            }
-        )
-        nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_APP_REMINDERS_NOTIF,
-                context.getString(R.string.channel_app_reminders_notif_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.channel_app_reminders_notif_desc)
-                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), soundFor(AudioAttributes.USAGE_NOTIFICATION))
-                enableVibration(true)
-            }
-        )
-        nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_APP_REMINDERS_SILENT,
-                context.getString(R.string.channel_app_reminders_silent_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = context.getString(R.string.channel_app_reminders_silent_desc)
+            NotificationChannel(CHANNEL_RINGING, context.getString(R.string.channel_timers_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.channel_timers_desc)
                 setSound(null, null)
                 enableVibration(false)
-            }
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_PLAIN, context.getString(R.string.channel_timers_plain_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.channel_timers_plain_desc)
+                enableVibration(true)
+            },
         )
     }
 
-    private fun soundFor(usage: Int) = AudioAttributes.Builder()
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .setUsage(usage)
-        .build()
-
     /**
-     * Shows [alert], and rings if that's the [style]. Only call it as an alarm goes off:
-     * that's what lets the ringing start with the app closed. Returns false if nobody will notice it.
+     * Shows [ringing] and starts the sound. Only call it as an alarm goes off: that's what lets
+     * the sound start with the app closed. Returns false if nobody will notice it.
      */
-    // Without permission Android drops the notification. The Cook and Alarms screens ask for it.
+    // Without permission Android drops the notification. The Timers and Cook screens ask for it.
     @SuppressLint("MissingPermission")
-    fun deliver(context: Context, alert: Alert, style: AlarmStyle): Boolean {
-        val notification = notificationFor(context, alert, style)
-        if (style == AlarmStyle.ALARM && AlarmRingService.start(context, alert.notifyId, notification)) return true
+    fun ring(context: Context, ringing: List<CookTimer>): Boolean {
+        if (AlarmRingService.start(context, notificationFor(context, ringing, CHANNEL_RINGING))) return true
         val notifications = NotificationManagerCompat.from(context)
         if (!notifications.areNotificationsEnabled()) return false
-        notifications.notify(alert.notifyId, notification)
+        notifications.notify(TIMER_ID, notificationFor(context, ringing, CHANNEL_PLAIN))
         return true
     }
 
-    /** Stops the ringing, if it's this alert that's ringing, and takes its notification away. */
-    fun clear(context: Context, notifyId: Int) {
-        // While it rings, the notification belongs to the service and cancel can't remove it
-        AlarmRingService.silence(notifyId, keepNotification = false)
-        NotificationManagerCompat.from(context).cancel(notifyId)
-    }
+    fun clear(context: Context) = NotificationManagerCompat.from(context).cancel(TIMER_ID)
 
-    /** Clears alerts for steps that have since been done. [left] holds the steps that haven't. */
-    fun clearFinished(context: Context, left: Set<String>) {
-        context.getSystemService(NotificationManager::class.java).activeNotifications.forEach { shown ->
-            val ids = shown.notification.extras.getStringArray(EXTRA_STEP_IDS).orEmpty()
-            if (ids.isNotEmpty() && ids.none { it in left }) clear(context, shown.id)
-        }
-    }
-
-    private fun notificationFor(context: Context, alert: Alert, style: AlarmStyle): Notification {
-        val channel = when (style) {
-            AlarmStyle.ALARM -> CHANNEL_APP_REMINDERS_ALARM
-            AlarmStyle.NOTIFICATION -> CHANNEL_APP_REMINDERS_NOTIF
-            AlarmStyle.SILENT -> CHANNEL_APP_REMINDERS_SILENT
-        }
-        fun action(name: String) = PendingIntent.getBroadcast(
+    private fun notificationFor(context: Context, ringing: List<CookTimer>, channel: String): Notification {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val dismiss = PendingIntent.getBroadcast(
             context, 0,
-            Intent(context, AlarmActionReceiver::class.java)
-                .setPackage(context.packageName).setAction(name).setData(uriOf(alert)).putAlert(alert),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            Intent(context, AlarmReceiver::class.java).setPackage(context.packageName).setAction(AlarmReceiver.ACTION_DISMISS),
+            flags,
         )
+        val fullScreen = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, AlarmActivity::class.java).setPackage(context.packageName).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            flags,
+        )
+        val text = ringingText(ringing)
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setContentTitle(alert.title)
-            .setContentText(alert.text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(alert.text))
-            .setWhen(alert.at.toEpochMilli())
+            .setContentTitle(ringingTitle(ringing))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setWhen(ringing.minOf { it.ends }.toEpochMilli())
             .setShowWhen(true)
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    context, 0,
-                    Intent(context, MainActivity::class.java)
-                        .setPackage(context.packageName).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-            )
+            .setContentIntent(fullScreen)
+            .setFullScreenIntent(fullScreen, true)
+            .setDeleteIntent(dismiss)
+            .addAction(0, "Dismiss", dismiss)
             .setAutoCancel(true)
-            // Someone who cooks without ticking things off shouldn't end up with a pile of these
             .setTimeoutAfter(CLEAR_AFTER_MS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addExtras(Bundle().apply { putStringArray(EXTRA_STEP_IDS, alert.ids.toTypedArray()) })
-            .setDeleteIntent(action(AlarmActionReceiver.ACTION_STOP))
-            .apply {
-                if (alert.tickIds.isNotEmpty()) addAction(0, "Done", action(AlarmActionReceiver.ACTION_DONE))
-                if (alert.ids.isNotEmpty()) addAction(0, snoozeLabel, action(AlarmActionReceiver.ACTION_SNOOZE))
-                if (style == AlarmStyle.ALARM) {
-                    addAction(0, "Stop", action(AlarmActionReceiver.ACTION_STOP))
-                    setCategory(NotificationCompat.CATEGORY_ALARM)
-                    setFullScreenIntent(ringScreen(context, alert), true)
-                } else {
-                    setCategory(NotificationCompat.CATEGORY_REMINDER)
-                }
-            }
             .build()
     }
-
-    /** Shown over the lock screen. Clearing the task swaps an older alarm's screen for this one. */
-    private fun ringScreen(context: Context, alert: Alert) = PendingIntent.getActivity(
-        context, 0,
-        Intent(context, AlarmActivity::class.java)
-            .setPackage(context.packageName).setData(uriOf(alert)).putAlert(alert)
-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
-    /** Android tells pending intents apart by address and not by extras, so each alert needs its own. */
-    private fun uriOf(alert: Alert) = Uri.fromParts("kitchensync", "alert/${alert.notifyId}", null)
 }

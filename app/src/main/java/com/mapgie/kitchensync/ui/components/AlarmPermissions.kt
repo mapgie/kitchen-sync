@@ -20,30 +20,30 @@ import com.mapgie.kitchensync.permission.PermissionHelper
 import com.mapgie.kitchensync.ui.screens.settings.PermissionWarningBanner
 
 private enum class Missing(val message: String, val settings: (Context) -> Intent) {
-    NOTIFICATIONS("Allow notifications, so cooking alarms can tell you what to do.", PermissionHelper::notificationSettingsIntent),
-    EXACT_ALARMS("Allow alarms and reminders, so cooking alarms ring on time.", PermissionHelper::exactAlarmSettingsIntent),
-    FULL_SCREEN("Allow full screen notifications, so alarms show on a locked phone.", PermissionHelper::fullScreenIntentSettingsIntent),
+    NOTIFICATIONS("Allow notifications, so timers can tell you when they finish.", PermissionHelper::notificationSettingsIntent),
+    EXACT_ALARMS("Allow alarms and reminders, so timers ring on time.", PermissionHelper::exactAlarmSettingsIntent),
+    FULL_SCREEN("Allow full screen notifications, so timers show on a locked phone.", PermissionHelper::fullScreenIntentSettingsIntent),
 }
 
-private fun firstMissing(context: Context, rings: Boolean) = when {
+private fun firstMissing(context: Context) = when {
     !PermissionHelper.areNotificationsEnabled(context) -> Missing.NOTIFICATIONS
     !PermissionHelper.canScheduleExactAlarms(context) -> Missing.EXACT_ALARMS
-    rings && !PermissionHelper.canUseFullScreenIntent(context) -> Missing.FULL_SCREEN
+    !PermissionHelper.canUseFullScreenIntent(context) -> Missing.FULL_SCREEN
     else -> null
 }
 
-/** Asks for whatever alarms still need, one thing at a time. Shows nothing once they have it all. */
+/** Asks for whatever timers still need, one thing at a time. Shows nothing once they have it all. */
 @Composable
-fun AlarmPermissions(rings: Boolean, modifier: Modifier = Modifier) {
+fun AlarmPermissions(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var missing by remember(rings) { mutableStateOf(firstMissing(context, rings)) }
+    var missing by remember { mutableStateOf(firstMissing(context)) }
     // People come back from the Settings app without this screen starting again
-    LifecycleResumeEffect(rings) {
-        missing = firstMissing(context, rings)
+    LifecycleResumeEffect(Unit) {
+        missing = firstMissing(context)
         onPauseOrDispose {}
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        missing = firstMissing(context, rings)
+        missing = firstMissing(context)
         // Android has stopped showing the question, so the only way left is through Settings
         val refused = !granted && context is Activity && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !ActivityCompat.shouldShowRequestPermissionRationale(context, Manifest.permission.POST_NOTIFICATIONS)

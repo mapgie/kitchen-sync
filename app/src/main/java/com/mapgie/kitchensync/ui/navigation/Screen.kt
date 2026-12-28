@@ -2,6 +2,7 @@ package com.mapgie.kitchensync.ui.navigation
 
 sealed class Screen(val route: String) {
     data object Cook : Screen("cook")
+    data object Timers : Screen("timers")
     data object Meals : Screen("meals")
     data object Foods : Screen("foods")
     data object Settings : Screen("settings")

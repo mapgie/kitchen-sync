@@ -41,12 +41,8 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesStore.setWcagMode(enabled) }
     }
 
-    fun setAlarmsOn(on: Boolean) {
-        viewModelScope.launch { preferencesStore.setAlarmsOn(on) }
-    }
-
-    fun setAlarmStyle(style: String) {
-        viewModelScope.launch { preferencesStore.setAlarmStyle(style) }
+    fun setTimerPresets(minutes: List<Int>) {
+        viewModelScope.launch { preferencesStore.setTimerPresets(minutes) }
     }
 
     fun setCustomHues(primaryHue: Float, secondaryHue: Float, tertiaryHue: Float) {

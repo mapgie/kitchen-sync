@@ -9,42 +9,28 @@ import com.mapgie.kitchensync.MainActivity
 import java.time.Instant
 
 /**
- * Wakes the app for the next step.
+ * Wakes the app for the next timer.
  *
  * Only the next moment is ever set. What to ring is worked out when it arrives
- * ([CookingAlarms.ring]), so there are no alarms left over from an older plan to hunt down.
+ * ([CookingTimers.ring]), so there are no old alarms to hunt down.
  */
 class AlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     /**
      * Uses an alarm clock alarm because Android holds the other kinds back to one every
-     * several minutes on a sleeping phone, and steps can be a minute apart. A time in the
+     * several minutes on a sleeping phone, and timers can be a minute apart. A time in the
      * past goes off straight away.
      */
-    fun ringAt(at: Instant?) = set(AlarmReceiver.ACTION_RING, at) { millis, pending ->
-        alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(millis, openApp()), pending)
-    }
-
-    /** A quiet look for changes from the other phone. Doesn't matter if it's held back a little. */
-    fun checkAt(at: Instant?) = set(AlarmReceiver.ACTION_CHECK, at) { millis, pending ->
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
-    }
-
-    /** A pretend step, for trying the sound out. It goes the same way as a real one. */
-    fun testAt(at: Instant) = set(AlarmReceiver.ACTION_TEST, at) { millis, pending ->
-        alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(millis, openApp()), pending)
-    }
-
-    private fun set(action: String, at: Instant?, exactly: (Long, PendingIntent) -> Unit) {
+    fun wakeAt(at: Instant?) {
         val pending = PendingIntent.getBroadcast(
             context, 0,
-            Intent(context, AlarmReceiver::class.java).setPackage(context.packageName).setAction(action),
+            Intent(context, AlarmReceiver::class.java).setPackage(context.packageName).setAction(AlarmReceiver.ACTION_RING),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         when {
             at == null -> alarmManager.cancel(pending)
-            canBeExact() -> exactly(at.toEpochMilli(), pending)
+            canBeExact() -> alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), openApp()), pending)
             // Late is better than never
             else -> alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
         }

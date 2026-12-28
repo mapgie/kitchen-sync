@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Kitchen
@@ -62,7 +62,7 @@ import com.mapgie.kitchensync.ui.theme.CompactThemePicker
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 
-private enum class SettingsSubScreen { SHARING, ALARMS, KITCHEN, LISTS, DATA, APPEARANCE, ABOUT }
+private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, LISTS, DATA, APPEARANCE, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,11 +85,7 @@ fun SettingsScreen(
     when (subScreen) {
         null -> SettingsMainList(onNavigate = { subScreen = it })
         SettingsSubScreen.SHARING -> SharingSubScreen(sharing, onBack = { subScreen = null })
-        SettingsSubScreen.ALARMS -> AlarmsSubScreen(
-            viewModel = viewModel,
-            onTest = app.cookingAlarms::testIn,
-            onBack = { subScreen = null },
-        )
+        SettingsSubScreen.TIMERS -> TimersSubScreen(viewModel, onBack = { subScreen = null })
         SettingsSubScreen.KITCHEN -> KitchenSubScreen(
             settings = data.settings,
             onSave = planner::saveSettings,
@@ -132,10 +128,10 @@ private fun SettingsMainList(
                     onClick  = { onNavigate(SettingsSubScreen.SHARING) },
                 )
                 SettingsNavItem(
-                    title    = "Alarms",
-                    subtitle = "Ring when each step is due",
-                    icon     = Icons.Filled.Alarm,
-                    onClick  = { onNavigate(SettingsSubScreen.ALARMS) },
+                    title    = "Timers",
+                    subtitle = "Choose your quick timers",
+                    icon     = Icons.Filled.Timer,
+                    onClick  = { onNavigate(SettingsSubScreen.TIMERS) },
                 )
                 SettingsNavItem(
                     title    = "Kitchen",

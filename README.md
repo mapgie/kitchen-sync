@@ -52,17 +52,21 @@ You can add your own methods, food categories and prep jobs in **Settings > List
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an
 oven or a hob ring.
 
-### Alarms
+### Timers
 
-Your phone rings when each step is due, locked or not, if the meal has a date. Allow
-notifications when the Cook screen asks. **Settings > Alarms** turns alarms off, makes them
-quieter, or rings a test one.
+Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after
+it, **Set timer** appears until you tick off the step it's for. Choose the whole wait or the time
+remaining. Steps you stand over don't offer one.
 
-- **Done** ticks the step off. **Again in 2 min** rings again. **Stop** only quietens it.
-- When you tick a step off or enter when you really did it, the alarms after it move too.
-- After a restart, unlock the phone once so the alarms can be set again.
-- Some phones stop apps running in the background to save battery. If the test alarm doesn't
-  ring, let Kitchen Sync use the battery without limits in your phone's own settings.
+The **Timers** tab has quick timers for anything else, and lists what's running. Choose your own
+quick timers in **Settings > Timers**.
+
+- A finished timer rings for up to 2 minutes, or until you choose **Dismiss**. It fills the
+  screen on a locked phone or in the app. If you're using another app, it's a notification.
+- Allow notifications when the app asks. Without them it may not ring.
+- After a restart, unlock the phone once so running timers can be set again.
+- Some phones stop apps running in the background to save battery. If a timer doesn't ring, let
+  Kitchen Sync use the battery without limits in your phone's own settings.
 
 Meals and foods stay on your phone, and Android's own backup is turned off for them. Use
 **Settings > Import and export > Save a copy** now and then.
@@ -72,10 +76,8 @@ Meals and foods stay on your phone, and Android's own backup is turned off for t
 This needs a free Supabase project, set up once. Follow
 [supabase/README.md](supabase/README.md). You can do it any time and keep what's on your phone.
 
-Every phone rings for itself, and has its own switch in **Settings > Alarms**. While the app is
-open, ticks and times from the other phone arrive within seconds. While it's locked or
-the app is closed, it checks every five minutes or so during cooking, and again just before it
-rings. With no internet it rings by the last plan it saw.
+While the app is open, ticks and times from the other phone arrive within seconds. A timer rings
+only on the phone that set it. Ticking off the step it's for ends it, on either phone.
 
 ---
 
@@ -90,7 +92,7 @@ app/src/main/java/com/mapgie/kitchensync/
 │   ├── OvenChooser.kt        #   Which oven and temperature each tray gets
 │   ├── Timing.kt             #   Minutes, clock times and pack portions
 │   └── MealPlan.kt           #   What a plan is made of
-├── alarm/                    # Rings when steps are due. StepAlarms.kt decides when, without Android
+├── alarm/                    # Timers people set. CookTimers.kt says which are offered, without Android
 ├── data/
 │   ├── model/                # Foods, meals and settings, and the web planner's JSON
 │   ├── planner/              # Saving foods and meals, and changes waiting to be shared
