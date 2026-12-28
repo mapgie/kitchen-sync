@@ -6,6 +6,7 @@ import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
@@ -45,6 +46,9 @@ fun numberText(n: Double?): String = when {
     n % 1.0 == 0.0 -> n.toLong().toString()
     else -> n.toString()
 }
+
+/** "18:00, dinner", or only the time for a meal without a label. */
+fun serveText(meal: Meal): String = listOfNotNull(meal.serve, MealLabel.of(meal)?.title?.lowercase()).joinToString(", ")
 
 /** "Over 2 days, to Sun 4 Jan", or blank for a meal eaten in one. */
 fun daysText(meal: Meal, today: LocalDate): String {

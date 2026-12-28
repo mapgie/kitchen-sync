@@ -47,6 +47,8 @@ next time.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
    add the foods. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
    moves to **Past meals** once its day is over.
+   You can label it breakfast, lunch, dinner or snack. The time suggests one: tap another
+   to change it, or tap it again for none.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. To cook before or after the time you planned, choose **Start now** there or in
    **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,

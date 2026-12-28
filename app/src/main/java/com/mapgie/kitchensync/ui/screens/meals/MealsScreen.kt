@@ -69,6 +69,7 @@ import com.mapgie.kitchensync.ui.planner.daysText
 import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.plural
+import com.mapgie.kitchensync.ui.planner.serveText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.LocalDate
@@ -173,7 +174,7 @@ private fun MealCard(
                 DayTile(meal.day(), today)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(Dimens.line)) {
                     Text(meal.name, style = MaterialTheme.typography.titleLarge)
-                    Detail(Icons.Default.Schedule, meal.serve, iconSays = "Serve at")
+                    Detail(Icons.Default.Schedule, serveText(meal), iconSays = "Serve at")
                     Detail(Icons.Default.DateRange, daysText(meal, today))
                     Detail(Icons.Default.Kitchen, extraText(meal, today), weight = FontWeight.Bold)
                     Detail(Icons.AutoMirrored.Default.FormatListBulleted, food, iconSays = "Foods", colour = MaterialTheme.colorScheme.onSurfaceVariant)

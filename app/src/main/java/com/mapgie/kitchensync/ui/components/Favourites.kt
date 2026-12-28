@@ -37,13 +37,13 @@ fun FavouritesChip(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier 
         Icon(Icons.Default.FavoriteBorder, contentDescription = null, Modifier.size(18.dp))
     }
 
-/** A filter with a fill of its own, for the main ways to narrow a list. [icon] gives way to a tick when it's on. */
+/** A chip with a fill of its own, for the main ways to narrow a list and for labels. [icon], if any, gives way to a tick when it's on. */
 @Composable
-fun FilledFilterChip(on: Boolean, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
+fun FilledFilterChip(on: Boolean, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: (@Composable () -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     FilterChip(
         on, onClick, { Text(label) }, modifier,
-        leadingIcon = { if (on) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp)) else icon() },
+        leadingIcon = if (on) ({ Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp)) }) else icon,
         shape = PillShape,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = scheme.surfaceContainerHigh,

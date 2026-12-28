@@ -41,15 +41,18 @@ import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PrepWhen
 import com.mapgie.kitchensync.data.model.RestIn
+import com.mapgie.kitchensync.data.model.servedAt
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.minuteOfDay
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ConfirmButton
+import com.mapgie.kitchensync.ui.components.FilledFilterChip
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.FormScreen
 import com.mapgie.kitchensync.ui.components.NumberInput
@@ -95,6 +98,7 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextInput("Name", meal.name, { change(meal.copy(name = it)) }, placeholder = "Sunday roast", maxLength = 80)
             WhenRow(meal, change)
+            LabelRow(meal, change)
         }
         Section("How much are you making?", help = "More than 1 day means you’re cooking extra to eat as leftovers.") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -147,7 +151,7 @@ private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SoftText("Serve at")
-            TimeDropdowns(minuteOfDay(meal.serve), { change(meal.copy(serve = clockTime(it, 0))) })
+            TimeDropdowns(minuteOfDay(meal.serve), { change(meal.servedAt(clockTime(it, 0))) })
         }
     }
     if (choosingDay) {
@@ -164,6 +168,18 @@ private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
             },
             dismissButton = { TextButton(onClick = { choosingDay = false }) { Text("Cancel") } },
         ) { DatePicker(state) }
+    }
+}
+
+/** Breakfast, lunch and so on. Tapping the chosen one takes it off again. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LabelRow(meal: Meal, change: (Meal) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
+        MealLabel.entries.forEach { label ->
+            val on = meal.label == label.id
+            FilledFilterChip(on, label.title, { change(meal.copy(label = if (on) "" else label.id)) })
+        }
     }
 }
 
