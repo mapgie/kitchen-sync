@@ -44,6 +44,13 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         FOODS, foodId, PendingChange.Patch(buildJsonObject { put("lasts", meals?.let(::JsonPrimitive) ?: JsonPrimitive("")) }),
     )
 
+    /** Shares only the favourite, so it can't undo what the other phone changed in the same food. */
+    suspend fun setFavouriteFood(id: String, favourite: Boolean) = change(FOODS, id, PendingChange.Patch(favouritePatch(favourite)))
+
+    suspend fun setFavouriteMeal(id: String, favourite: Boolean) = change(MEALS, id, PendingChange.Patch(favouritePatch(favourite)))
+
+    private fun favouritePatch(favourite: Boolean) = buildJsonObject { put("favourite", favourite) }
+
     suspend fun addMeal(meal: Meal) = change(MEALS, meal.id, PendingChange.Set(PlannerJson.toJson(meal)))
 
     /** Saves what the meal form edits, leaving ticks and times as they are. */

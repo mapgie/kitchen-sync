@@ -48,6 +48,9 @@ next time.
    off as you go. If you run late, tap a time and enter when you really did it,
    and the rest moves to fit.
 
+Tap the heart on a food or meal to make it a favourite. Favourite foods come first when you
+plan a meal, and **Cook again** on a favourite meal plans it for another day.
+
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an
 oven or a hob ring.

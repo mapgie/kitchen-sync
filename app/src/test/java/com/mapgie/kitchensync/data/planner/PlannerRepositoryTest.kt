@@ -130,4 +130,24 @@ class PlannerRepositoryTest {
         assertEquals(listOf("Chips", "Peas"), data().foods.map { it.name })
         assertEquals(1, data().meals.size)
     }
+
+    @Test
+    fun `making a food or meal a favourite only shares that, and it can be taken away again`() = runBlocking {
+        dao.upsert(
+            listOf(
+                PlannerDoc("foods", "peas", """{"id":"peas","name":"Peas"}"""),
+                PlannerDoc("meals", "tea", """{"id":"tea","name":"Tea"}"""),
+            ),
+        )
+        repository.setFavouriteFood("peas", true)
+        repository.setFavouriteMeal("tea", true)
+        assertEquals(listOf(true, true), listOf(data().foods.single().favourite, data().meals.single().favourite))
+        listOf("peas", "tea").forEach {
+            assertEquals("""{"favourite":true}""", (pending(it) as PendingChange.Patch).data.toString())
+        }
+
+        repository.setFavouriteFood("peas", false)
+        repository.setFavouriteMeal("tea", false)
+        assertEquals(listOf(false, false), listOf(data().foods.single().favourite, data().meals.single().favourite))
+    }
 }

@@ -64,6 +64,7 @@ data class Food(
     val notes: String = "",
     /** Where the times came from: "pack", "mine" or "guess". */
     val basis: String = "pack",
+    val favourite: Boolean = false,
 )
 
 data class MealItem(
@@ -93,6 +94,7 @@ data class Meal(
     val ovens: Map<String, Int> = emptyMap(),
     /** How many more meals the leftovers will make. */
     val extra: Int = 0,
+    val favourite: Boolean = false,
 )
 
 data class Category(
