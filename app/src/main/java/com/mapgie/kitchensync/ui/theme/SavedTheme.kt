@@ -13,6 +13,7 @@ fun SavedTheme(store: AppPreferencesStore, initial: AppPreferences, content: @Co
     KitchenSyncTheme(
         appTheme   = runCatching { AppTheme.valueOf(prefs.theme) }.getOrDefault(AppTheme.PEACH_LILAC),
         wcag       = prefs.wcagMode,
+        timeline   = prefs.timelineLook(),
         customHues = Triple(prefs.customPrimaryHue, prefs.customSecondaryHue, prefs.customTertiaryHue),
         customArgbs = Triple(prefs.customPrimaryArgb, prefs.customSecondaryArgb, prefs.customTertiaryArgb),
         customThemeMode           = prefs.customThemeMode,

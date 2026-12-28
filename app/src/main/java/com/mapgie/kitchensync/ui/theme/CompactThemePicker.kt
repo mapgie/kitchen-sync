@@ -204,15 +204,13 @@ fun CompactThemePicker(
             if (isCustom) onCustomThemeModeChange(it.name) else onThemeSelected((currentPalette ?: StandardPalette.TEAL).inMode(it))
         })
 
-        // ── WCAG toggle (standard palettes only — custom colours are exact) ───
-        if (!isCustom) {
-            SwitchRow(
-                label           = "WCAG accessible colours",
-                supportingText  = "Increases contrast for text and interactive elements",
-                checked         = wcagMode,
-                onCheckedChange = onWcagToggled,
-            )
-        }
+        // ── WCAG toggle (custom themes too) ───
+        SwitchRow(
+            label           = "WCAG accessible colours",
+            supportingText  = "Lifts every text colour to 7:1 on its background, on custom themes too, and adds patterns and names to the timeline",
+            checked         = wcagMode,
+            onCheckedChange = onWcagToggled,
+        )
 
         // ── Palette tiles ─────────────────────────────────────────────────────
         GroupLabel("Colour palette", Modifier.padding(top = Dimens.cardGap))

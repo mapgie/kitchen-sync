@@ -31,15 +31,19 @@ import com.mapgie.kitchensync.ui.planner.iconOf
 import com.mapgie.kitchensync.ui.planner.stageLines
 import com.mapgie.kitchensync.ui.theme.CategoryIcons
 import com.mapgie.kitchensync.ui.theme.Dimens
+import com.mapgie.kitchensync.ui.theme.LocalBeyondColour
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import com.mapgie.kitchensync.ui.theme.LocalTimelineLook
 import com.mapgie.kitchensync.ui.theme.PillShape
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 /** A small rounded label on one of the planner's colours. */
 @Composable
 fun ColourLabel(text: String, colour: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    // Outlined when colour can't be relied on, so it still looks like a label
+    val outline = if (LocalBeyondColour.current) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, PillShape) else Modifier
     Row(
-        modifier.background(colour, PillShape).padding(start = if (icon == null) 10.dp else 7.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+        modifier.background(colour, PillShape).then(outline).padding(start = if (icon == null) 10.dp else 7.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
         Arrangement.spacedBy(4.dp),
         Alignment.CenterVertically,
     ) {
@@ -88,6 +92,19 @@ fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modi
 
 @Composable
 private fun StageDot(kind: MethodKind?) {
+    if (LocalBeyondColour.current || LocalTimelineLook.current.patterns.isNotEmpty()) {
+        BarSwatch(
+            when (kind) {
+                MethodKind.OVEN -> BarKind.OVEN
+                MethodKind.HOB -> BarKind.HOB
+                MethodKind.GRILL -> BarKind.GRILL
+                MethodKind.MICROWAVE -> BarKind.MICROWAVE
+                MethodKind.OTHER, MethodKind.NONE -> BarKind.OTHER
+                null -> BarKind.REST
+            },
+        )
+        return
+    }
     val colours = LocalChartColors.current
     // Outlined, because several of these colours are too pale to see on a light background
     val colour = when (kind) {

@@ -1,6 +1,5 @@
 package com.mapgie.kitchensync.ui.theme
 
-import android.graphics.Color as AndroidColor
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -8,7 +7,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.ColorUtils
 
 // ── Theme groups ─────────────────────────────────────────────────────────────
 
@@ -1396,8 +1394,9 @@ fun ColorScheme.grounds(): List<Pair<String, Color>> = listOf(
  * them gets Material's lilac grey, which belongs to none of them.
  */
 fun ColorScheme.withOwnGrounds(): ColorScheme {
-    val unset = if (background.luminance() < 0.5f) darkColorScheme() else lightColorScheme()
-    if (surfaceContainer != unset.surfaceContainer) return this
+    // Both, as a custom theme can have a dark page in light mode
+    val unset = listOf(lightColorScheme(), darkColorScheme()).map { it.surfaceContainer }
+    if (surfaceContainer !in unset) return this
     fun step(by: Float) = lerp(surface, surfaceVariant, by)
     return copy(
         surfaceContainerLowest = surface,
@@ -1413,19 +1412,28 @@ fun ColorScheme.withOwnGrounds(): ColorScheme {
  * on containers to 7:1 on its container, and outlines to 4.5:1. A colour that
  * already reads well is unchanged, and so are all backgrounds, so this only fills
  * gaps in the hand-tuned variants: roles they leave to Material's defaults, such as
- * error and the card grounds.
+ * error and the card grounds. For a custom theme it does all the work.
  */
 fun ColorScheme.withWcagContrast(): ColorScheme {
-    val dark = background.luminance() < 0.5f
-    val ground = worstGround(grounds().map { it.second }, dark)
-    fun Color.readableOn(on: Color, target: Float = WCAG_TEXT_RATIO) = adjustedForContrast(on, target, darken = !dark)
+    val ground = worstGround(grounds().map { it.second }, background.needsLightText())
+    fun Color.readableOn(on: Color, target: Float = WCAG_TEXT_RATIO) = adjustedForContrast(on, target, darken = !on.needsLightText())
+    // For labels on buttons, whose colour may just have changed underneath them
+    fun Color.orClearerOn(button: Color) =
+        if (contrastRatio(this, button) >= TEXT_RATIO) this else if (button.needsLightText()) Color.White else Color.Black
     val liftedPrimary = primary.readableOn(ground)
+    val liftedSecondary = secondary.readableOn(ground)
+    val liftedTertiary = tertiary.readableOn(ground)
+    val liftedError = error.readableOn(ground)
     return copy(
         primary              = liftedPrimary,
         surfaceTint          = liftedPrimary,
-        secondary            = secondary.readableOn(ground),
-        tertiary             = tertiary.readableOn(ground),
-        error                = error.readableOn(ground),
+        onPrimary            = onPrimary.orClearerOn(liftedPrimary),
+        secondary            = liftedSecondary,
+        onSecondary          = onSecondary.orClearerOn(liftedSecondary),
+        tertiary             = liftedTertiary,
+        onTertiary           = onTertiary.orClearerOn(liftedTertiary),
+        error                = liftedError,
+        onError              = onError.orClearerOn(liftedError),
         onBackground         = onBackground.readableOn(ground),
         onSurface            = onSurface.readableOn(ground),
         onSurfaceVariant     = onSurfaceVariant.readableOn(ground),
@@ -1545,18 +1553,6 @@ private fun standardColorSchemeFor(theme: AppTheme, systemIsDark: Boolean): Colo
 
 // ── Custom colour scheme builder ─────────────────────────────────────────────
 
-private fun Color.hueDegrees(): Float {
-    val hsv = FloatArray(3)
-    AndroidColor.colorToHSV(toArgb(), hsv)
-    return hsv[0]
-}
-
-private fun Color.toHslArray(): FloatArray {
-    val hsl = FloatArray(3)
-    ColorUtils.colorToHSL(toArgb(), hsl)
-    return hsl
-}
-
 /** Near-black on bright colours, white on dark colours — keeps text legible on any pick. */
 private fun contrastingOn(color: Color): Color =
     if (color.luminance() > 0.35f) Color(0xFF1C1B1F) else Color.White
@@ -1596,16 +1592,16 @@ fun buildCustomColorScheme(
 
     // Containers follow the resolved colour's hue (not the raw slider hue) so a
     // hex-picked colour tints its containers too.
-    val pHue = primary.hueDegrees()
-    val sHue = secondary.hueDegrees()
-    val tHue = tertiary.hueDegrees()
+    val pHue = primary.toHsl()[0]
+    val sHue = secondary.toHsl()[0]
+    val tHue = tertiary.toHsl()[0]
 
     val background = when {
         backgroundArgb != 0 -> Color(backgroundArgb)
         isDark              -> Color.hsl(pHue, 0.05f, 0.10f)
         else                -> Color.hsl(pHue, 0.08f, 0.98f)
     }
-    val bg = background.toHslArray()
+    val bg = background.toHsl()
     val bgIsLight = background.luminance() > 0.35f
     val onBackground   = if (bgIsLight) Color.hsl(bg[0], 0.25f, 0.10f) else Color.hsl(bg[0], 0.10f, 0.90f)
     val surface        = if (isDark) Color.hsl(bg[0], bg[1], (bg[2] + 0.02f).coerceIn(0f, 1f)) else background
@@ -1685,6 +1681,24 @@ fun buildCustomColorScheme(
         )
     }
     return scheme.withOwnGrounds()
+}
+
+/**
+ * A custom scheme (from [buildCustomColorScheme]) for "WCAG accessible colours". Every text colour is
+ * lifted as in the built-in palettes. A middling background, which no text can reach
+ * 7:1 on, is also made lighter or darker, by only as much as it takes.
+ */
+fun accessibleCustomColorScheme(build: (backgroundArgb: Int) -> ColorScheme, backgroundArgb: Int): ColorScheme {
+    var scheme = build(backgroundArgb)
+    val dark = scheme.background.needsLightText()
+    val hsl = scheme.background.toHsl()
+    var steps = 0
+    while (scheme.grounds().any { (_, ground) -> ground.needsLightText() != dark || ground.bestTextRatio() < WCAG_TEXT_RATIO } && steps < 50) {
+        hsl[2] = (hsl[2] + if (dark) -0.02f else 0.02f).coerceIn(0f, 1f)
+        scheme = build(Color.hsl(hsl[0], hsl[1], hsl[2]).toArgb())
+        steps++
+    }
+    return scheme.withWcagContrast()
 }
 
 /**

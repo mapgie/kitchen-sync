@@ -14,6 +14,7 @@ import androidx.core.view.WindowCompat
 fun KitchenSyncTheme(
     appTheme:   AppTheme  = AppTheme.PEACH_LILAC,
     wcag:       Boolean   = false,
+    timeline:   TimelineLook = TimelineLook(),
     customHues: Triple<Float, Float, Float>? = null,
     customArgbs: Triple<Int, Int, Int>? = null,
     customThemeMode: String = "SYSTEM",
@@ -28,16 +29,20 @@ fun KitchenSyncTheme(
         else    -> systemDark
     }
     val colorScheme = if (appTheme == AppTheme.CUSTOM && customHues != null) {
-        buildCustomColorScheme(
-            primaryHue     = customHues.first,
-            secondaryHue   = customHues.second,
-            tertiaryHue    = customHues.third,
-            primaryArgb    = customArgbs?.first ?: 0,
-            secondaryArgb  = customArgbs?.second ?: 0,
-            tertiaryArgb   = customArgbs?.third ?: 0,
-            backgroundArgb = if (customIsDark) customDarkBackgroundArgb else customLightBackgroundArgb,
-            isDark         = customIsDark,
-        )
+        val background = if (customIsDark) customDarkBackgroundArgb else customLightBackgroundArgb
+        val build = { backgroundArgb: Int ->
+            buildCustomColorScheme(
+                primaryHue     = customHues.first,
+                secondaryHue   = customHues.second,
+                tertiaryHue    = customHues.third,
+                primaryArgb    = customArgbs?.first ?: 0,
+                secondaryArgb  = customArgbs?.second ?: 0,
+                tertiaryArgb   = customArgbs?.third ?: 0,
+                backgroundArgb = backgroundArgb,
+                isDark         = customIsDark,
+            )
+        }
+        if (wcag) accessibleCustomColorScheme(build, background) else build(background)
     } else {
         colorSchemeFor(appTheme, systemDark, wcag)
     }
@@ -62,6 +67,7 @@ fun KitchenSyncTheme(
 
     val chartColors = chartColorsFor(appTheme, colorScheme)
         .let { if (wcag) it.withWcagContrast() else it }
+        .withLook(timeline)
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -86,6 +92,8 @@ fun KitchenSyncTheme(
     ) {
         CompositionLocalProvider(
             LocalChartColors provides chartColors,
+            LocalBeyondColour provides wcag,
+            LocalTimelineLook provides timeline,
             content = content,
         )
     }

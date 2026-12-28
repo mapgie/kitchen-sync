@@ -61,6 +61,12 @@ fun Color.adjustedForContrast(against: Color, target: Float, darken: Boolean): C
     return current
 }
 
+/** Whether white reads better than black on this colour. */
+fun Color.needsLightText(): Boolean = contrastRatio(Color.White, this) > contrastRatio(Color.Black, this)
+
+/** The best contrast any text could have on this colour. A middling one can't reach [WCAG_TEXT_RATIO] at all. */
+fun Color.bestTextRatio(): Float = maxOf(contrastRatio(Color.White, this), contrastRatio(Color.Black, this))
+
 /**
  * The ground that text in this palette has the hardest time against: the
  * darkest surface tone of a light palette, the lightest of a dark one. Text

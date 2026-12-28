@@ -195,6 +195,9 @@ Floating tags (`@v4`, `@v7`) can be yanked, deprecated, or removed by the action
 **Branch protection blocks force push — use merge, not rebase, for conflict resolution**
 When a branch is protected against force push and upstream has moved on, `git rebase origin/main` rewrites local history that can no longer be pushed. The only forward path is `git merge origin/main`, which creates a merge commit but preserves the existing remote history. If both branches claimed the same version string, resolve by bumping the lower-priority branch's version upward in the same merge commit — don't leave the version collision for the reviewer to spot.
 
+**A colour scheme's defaults depend on how it was built, not on how dark it looks**
+To tell whether a theme had set its own card colours, `withOwnGrounds()` compared them with Material's light or dark defaults, chosen by the background's brightness. A custom theme can put a dark background in a light scheme, so its untouched light cards looked deliberate and stayed. Compare with both sets of defaults, and test custom themes with backgrounds that don't match their mode.
+
 **A parameter present in a function signature but never forwarded at the call site**
 A function may accept a flag (`wcag: Boolean = false`) and correctly wire it through internally, yet if the call site omits it the flag silently takes its default for every caller. Function signature looks correct, internal logic looks correct — only the gap between them is wrong. This is especially common in theming chains, feature flags, and composable parameter cascades where defaults mask the omission. When adding a parameter to a shared function, grep all call sites and verify each one explicitly passes the new argument.
 
