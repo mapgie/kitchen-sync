@@ -1,0 +1,9 @@
+{
+  "bump": "minor",
+  "added": [
+    "Set your household size in Settings > Kitchen, in adults and children. Meals use it unless you change one"
+  ],
+  "changed": [
+    "Planning a meal shows how many people and days it's for in one small line, such as \"4 adults, 3 children\". Tap it to change them for a party or batch cooking"
+  ]
+}

@@ -88,6 +88,11 @@ data class MealItem(
     val oven: Int? = null,
 )
 
+/** Who a meal is for. Children eat as much as anyone when working out how much to make. */
+data class People(val adults: Int = 0, val children: Int = 0) {
+    val total get() = adults + children
+}
+
 data class Meal(
     val id: String,
     val name: String,
@@ -97,7 +102,8 @@ data class Meal(
     val serve: String = "16:00",
     val prep: PrepWhen = PrepWhen.BEFORE,
     val restIn: RestIn? = null,
-    val people: Int? = null,
+    /** Null to use the household size. */
+    val people: People? = null,
     val days: Int = 1,
     val items: List<MealItem> = emptyList(),
     val ticks: Map<String, Boolean> = emptyMap(),
@@ -145,8 +151,8 @@ data class Kitchen(
     /** Minutes to preheat an oven. */
     val preheat: Int = 20,
     val fan: Boolean = true,
-    /** How many people the household usually cooks for. */
-    val people: Int? = null,
+    /** The household size, which meals use unless they say otherwise. Null until someone sets it. */
+    val people: People? = null,
     val restIn: RestIn = RestIn.OVEN,
 )
 

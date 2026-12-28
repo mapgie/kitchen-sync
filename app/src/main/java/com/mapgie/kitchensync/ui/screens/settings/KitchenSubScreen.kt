@@ -2,6 +2,7 @@ package com.mapgie.kitchensync.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,11 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Oven
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.RestIn
 import com.mapgie.kitchensync.ui.components.CheckRow
 import com.mapgie.kitchensync.ui.components.FormScreen
 import com.mapgie.kitchensync.ui.components.NumberInput
+import com.mapgie.kitchensync.ui.components.PeopleSteppers
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.RemovableCard
 import com.mapgie.kitchensync.ui.components.Section
@@ -50,6 +53,9 @@ fun KitchenSubScreen(settings: PlannerSettings, onSave: (PlannerSettings) -> Uni
                 onCancel = onBack,
             ) {
                 SoftText("The plan uses this to share out the ovens and warn you when things won’t fit.")
+                Section("Household size", help = "Meals are for this many unless you change one.") {
+                    Column { PeopleSteppers(kitchen.people ?: People()) { kitchen = kitchen.copy(people = it) } }
+                }
                 Ovens(kitchen) { kitchen = it }
                 Everything(kitchen) { kitchen = it }
             }
@@ -79,7 +85,6 @@ private fun Everything(kitchen: Kitchen, change: (Kitchen) -> Unit) {
             NumberInput("Hob rings", kitchen.rings.toDouble(), { n -> n?.let { change(kitchen.copy(rings = it.toInt().coerceIn(1, 8))) } }, Modifier.weight(1f), whole = true)
             NumberInput("Preheating (min)", kitchen.preheat.toDouble(), { n -> n?.let { change(kitchen.copy(preheat = it.toInt().coerceIn(1, 60))) } }, Modifier.weight(1f), whole = true)
         }
-        NumberInput("People you usually cook for", kitchen.people?.toDouble(), { n -> change(kitchen.copy(people = n?.toInt()?.takeIf { it > 0 }?.coerceAtMost(50))) }, Modifier.fillMaxWidth(), whole = true)
         NumberInput("Slicing and plating (min)", kitchen.plate.toDouble(), { n -> n?.let { change(kitchen.copy(plate = it.toInt().coerceIn(1, 30))) } }, Modifier.fillMaxWidth(), whole = true)
         Picker(
             "Grill", kitchen.grillInOven,
