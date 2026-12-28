@@ -19,13 +19,6 @@ Rules:
 
 ---
 
-## [0.6.2-beta.1] - 2026-12-28
-
-### Changed
-- Cook screen: prep you do alongside now sits in the oven or hob box, on the same line as the food it's for, as an outlined bar that's wide enough to see even for a one-minute job. Food that isn't cooked keeps its own Prep box
-
----
-
 ## [0.6.1-beta.1] - 2026-12-28
 
 ### Added
