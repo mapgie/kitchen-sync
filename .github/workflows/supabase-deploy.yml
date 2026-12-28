@@ -1,0 +1,38 @@
+name: Deploy Supabase schema
+
+# Runs supabase/schema.sql against the database on every merge to main that changes
+# it. The file is safe to run again and goes in as one transaction, so it either all
+# applies or nothing does. Off until the SUPABASE_DB_URL secret is set: without it the
+# job says so and passes. Never runs on pull requests, so they can't reach the secret.
+# See "Applying changes from GitHub" in supabase/README.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/schema.sql"
+      - ".github/workflows/supabase-deploy.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    name: Apply schema
+    # A manual run could otherwise pick a branch that hasn't been merged
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Apply schema.sql to the database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::notice::SUPABASE_DB_URL isn't set, so the database wasn't changed."
+            exit 0
+          fi
+          command -v psql >/dev/null || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+          psql "$SUPABASE_DB_URL" --set ON_ERROR_STOP=1 --single-transaction -f supabase/schema.sql
+          echo "Done."
