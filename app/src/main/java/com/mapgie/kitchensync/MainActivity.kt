@@ -40,6 +40,7 @@ import com.mapgie.kitchensync.alarm.AlarmRingService
 import com.mapgie.kitchensync.ui.AppState
 import com.mapgie.kitchensync.ui.MainViewModel
 import com.mapgie.kitchensync.ui.components.AlarmPermissions
+import com.mapgie.kitchensync.ui.components.AppNameBar
 import com.mapgie.kitchensync.ui.navigation.Screen
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.screens.cook.CookScreen
@@ -123,6 +124,10 @@ private fun MainNavHost(app: KitchenSyncApplication) {
     }
 
     Scaffold(
+        topBar = {
+            // Settings shows its own, as its pages have a back button there instead
+            if (currentRoute in listOf(Screen.Cook.route, Screen.Meals.route, Screen.Foods.route)) AppNameBar()
+        },
         bottomBar = {
             if (TABS.any { it.screen.route == currentRoute }) {
                 NavigationBar {

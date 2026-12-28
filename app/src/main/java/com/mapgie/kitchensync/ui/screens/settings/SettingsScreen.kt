@@ -2,6 +2,7 @@ package com.mapgie.kitchensync.ui.screens.settings
 
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,7 +30,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,18 +38,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mapgie.kitchensync.BuildConfig
 import com.mapgie.kitchensync.KitchenSyncApplication
+import com.mapgie.kitchensync.R
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.sharing.KitchenSharing
+import com.mapgie.kitchensync.ui.components.AppNameBar
+import com.mapgie.kitchensync.ui.components.ScreenTitle
+import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.theme.AppTheme
 import com.mapgie.kitchensync.ui.theme.CompactThemePicker
+import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 
 private enum class SettingsSubScreen { SHARING, ALARMS, KITCHEN, LISTS, DATA, APPEARANCE, ABOUT }
@@ -103,67 +113,66 @@ private fun SettingsMainList(
     onNavigate: (SettingsSubScreen) -> Unit,
 ) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Settings") }) }
+        topBar = { AppNameBar() }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
+                .padding(innerPadding),
+            verticalArrangement = Arrangement.spacedBy(Dimens.section),
         ) {
-            SettingsSectionHeader("Your kitchen")
-            SettingsNavItem(
-                title    = "Sharing",
-                subtitle = "Use the same meals on more than one phone",
-                icon     = Icons.Filled.Sync,
-                onClick  = { onNavigate(SettingsSubScreen.SHARING) },
-            )
-            SettingsNavItem(
-                title    = "Alarms",
-                subtitle = "Ring this phone when each step is due",
-                icon     = Icons.Filled.Alarm,
-                onClick  = { onNavigate(SettingsSubScreen.ALARMS) },
-            )
-            SettingsNavItem(
-                title    = "Kitchen",
-                subtitle = "Ovens, hob, and who you cook for",
-                icon     = Icons.Filled.Kitchen,
-                onClick  = { onNavigate(SettingsSubScreen.KITCHEN) },
-            )
-            SettingsNavItem(
-                title    = "Lists and tags",
-                subtitle = "Categories, methods, prep and finishing jobs",
-                icon     = Icons.AutoMirrored.Filled.List,
-                onClick  = { onNavigate(SettingsSubScreen.LISTS) },
-            )
-            SettingsNavItem(
-                title    = "Import and export",
-                subtitle = "Bring in the web planner, or save a copy",
-                icon     = Icons.Filled.ImportExport,
-                onClick  = { onNavigate(SettingsSubScreen.DATA) },
-            )
+            ScreenTitle("Settings")
+            SettingsGroup("Your kitchen") {
+                SettingsNavItem(
+                    title    = "Sharing",
+                    subtitle = "The same meals on every phone",
+                    icon     = Icons.Filled.Sync,
+                    onClick  = { onNavigate(SettingsSubScreen.SHARING) },
+                )
+                SettingsNavItem(
+                    title    = "Alarms",
+                    subtitle = "Ring when each step is due",
+                    icon     = Icons.Filled.Alarm,
+                    onClick  = { onNavigate(SettingsSubScreen.ALARMS) },
+                )
+                SettingsNavItem(
+                    title    = "Kitchen",
+                    subtitle = "Ovens, hob, and who you cook for",
+                    icon     = Icons.Filled.Kitchen,
+                    onClick  = { onNavigate(SettingsSubScreen.KITCHEN) },
+                )
+                SettingsNavItem(
+                    title    = "Lists and tags",
+                    subtitle = "Categories, methods and jobs",
+                    icon     = Icons.AutoMirrored.Filled.List,
+                    onClick  = { onNavigate(SettingsSubScreen.LISTS) },
+                )
+                SettingsNavItem(
+                    title    = "Import and export",
+                    subtitle = "Bring in the web planner, or save a copy",
+                    icon     = Icons.Filled.ImportExport,
+                    onClick  = { onNavigate(SettingsSubScreen.DATA) },
+                )
+            }
+            SettingsGroup("Look") {
+                SettingsNavItem(
+                    title    = "Appearance",
+                    subtitle = "Colour themes, light and dark",
+                    icon     = Icons.Filled.Palette,
+                    onClick  = { onNavigate(SettingsSubScreen.APPEARANCE) },
+                )
+            }
+            SettingsGroup("The app") {
+                SettingsNavItem(
+                    title    = "About",
+                    subtitle = "Version, what’s new and licences",
+                    icon     = Icons.Filled.Info,
+                    onClick  = { onNavigate(SettingsSubScreen.ABOUT) },
+                )
+            }
 
-            HorizontalDivider()
-
-            SettingsSectionHeader("Personalisation")
-            SettingsNavItem(
-                title    = "Appearance",
-                subtitle = "Light, dark, or system theme",
-                icon     = Icons.Filled.Palette,
-                onClick  = { onNavigate(SettingsSubScreen.APPEARANCE) },
-            )
-
-            HorizontalDivider()
-
-            SettingsSectionHeader("About")
-            SettingsNavItem(
-                title    = "About",
-                subtitle = "Version, what's new, and licenses",
-                icon     = Icons.Filled.Info,
-                onClick  = { onNavigate(SettingsSubScreen.ABOUT) },
-            )
-
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Dimens.page))
         }
     }
 }
@@ -195,7 +204,7 @@ private fun AppearanceSubScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(Dimens.page),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             CompactThemePicker(
@@ -286,9 +295,21 @@ private fun AboutSubScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(Dimens.page),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Row(
+                Modifier.semantics(mergeDescendants = true) { heading() },
+                Arrangement.spacedBy(12.dp),
+                Alignment.CenterVertically,
+            ) {
+                Image(painterResource(R.drawable.ic_bowls), contentDescription = null, Modifier.size(64.dp, 50.dp))
+                Column {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                    SoftText("Version ${BuildConfig.VERSION_NAME}")
+                }
+            }
+
             Text(
                 "Works out when to start each part of a meal, so it’s all ready at the same time.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -308,18 +329,8 @@ private fun AboutSubScreen(
                 onClick  = onNavigateToLicenses,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Open-source licenses")
+                Text("Open-source licences")
             }
-
-            Text(
-                "Version ${BuildConfig.VERSION_NAME}",
-                style     = MaterialTheme.typography.labelSmall,
-                color     = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier  = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-            )
         }
     }
 

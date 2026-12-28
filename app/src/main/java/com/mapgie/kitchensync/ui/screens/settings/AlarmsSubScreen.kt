@@ -19,12 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.alarm.AlarmStyle
 import com.mapgie.kitchensync.ui.components.AlarmPermissions
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.theme.Dimens
 
 /** Long enough to lock the phone first. An alarm tried with the app still open proves little. */
 private const val TEST_SECONDS = 60L
@@ -37,8 +37,8 @@ fun AlarmsSubScreen(viewModel: SettingsViewModel, onTest: (seconds: Long) -> Uni
 
     SettingsSubScreenScaffold("Alarms", onBack) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
-            Arrangement.spacedBy(28.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(Dimens.page),
+            Arrangement.spacedBy(Dimens.section),
         ) {
             SwitchRow(
                 label = "Alarms on this phone",

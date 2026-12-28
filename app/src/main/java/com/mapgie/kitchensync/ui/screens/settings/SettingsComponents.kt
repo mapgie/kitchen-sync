@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.ui.screens.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,6 +25,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.role
@@ -48,18 +51,22 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.theme.Dimens
+import com.mapgie.kitchensync.ui.theme.LocalChartColors
 
-/**
- * Uppercase, semibold, primary-coloured label above a group of settings items.
- */
+/** A card of settings that belong together, with a label above it. */
 @Composable
-fun SettingsSectionHeader(title: String) {
-    Text(
-        text = title.uppercase(),
-        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp, end = 16.dp)
-    )
+fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.padding(horizontal = Dimens.page), Arrangement.spacedBy(Dimens.related)) {
+        Text(
+            title,
+            Modifier.padding(horizontal = Dimens.line).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AppCard(content = content)
+    }
 }
 
 /**
@@ -75,14 +82,14 @@ fun SettingsNavItem(
     modifier: Modifier = Modifier,
 ) {
     ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle) },
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodyMedium) },
         leadingContent = {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconTint ?: MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+                tint = iconTint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(Dimens.icon)
             )
         },
         trailingContent = {
@@ -92,6 +99,7 @@ fun SettingsNavItem(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier
             .semantics { role = Role.Button }
             .clickable(onClick = onClick)
@@ -100,7 +108,7 @@ fun SettingsNavItem(
 
 /**
  * Wraps a settings sub-screen in a Scaffold with a TopAppBar and back arrow,
- * using primaryContainer for the app bar, matching the main list.
+ * using the same coloured band as the top of every tab.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,9 +130,9 @@ fun SettingsSubScreenScaffold(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = LocalChartColors.current.deck,
+                    titleContentColor = LocalChartColors.current.onDeck,
+                    navigationIconContentColor = LocalChartColors.current.onDeck,
                 )
             )
         },
@@ -151,10 +159,10 @@ fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(label, style = MaterialTheme.typography.titleMedium)
             Text(
                 supportingText,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
