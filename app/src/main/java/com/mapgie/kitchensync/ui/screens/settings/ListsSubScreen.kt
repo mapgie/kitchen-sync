@@ -1,31 +1,19 @@
 package com.mapgie.kitchensync.ui.screens.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -38,12 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.MethodKind
@@ -52,21 +38,15 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.planner.PlannerRepository.Companion.newId
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.CheckRow
-import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
-import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
-import com.mapgie.kitchensync.ui.planner.colourOf
-import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.tagCounts
 import com.mapgie.kitchensync.ui.planner.tagFrom
-import com.mapgie.kitchensync.ui.theme.Dimens
-import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 private val KINDS = listOf(
     MethodKind.OVEN to "Oven",
@@ -92,13 +72,6 @@ fun ListsSubScreen(data: PlannerData, viewModel: PlannerViewModel, onBack: () ->
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            item {
-                ItemList("Food categories", settings.categories, { it.name }, { c -> usedBy { it.category == c.id } }, onEdit = { category ->
-                    editing = { close -> CategoryDialog(category, data, viewModel, close) }
-                }, describe = { category ->
-                    ColourLabel(courseOf(category).title, PlannerColors.categories.getValue(colourOf(category, settings)))
-                })
-            }
             item {
                 ItemList("Cooking methods", settings.methods, { it.name }, { m -> usedBy { f -> f.cook.any { it.method == m.id } } }, onEdit = { method ->
                     editing = { close -> MethodDialog(method, data, viewModel, close) }
@@ -230,48 +203,6 @@ private fun ItemDialog(
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
     )
-}
-
-@Composable
-private fun CategoryDialog(category: Category?, data: PlannerData, viewModel: PlannerViewModel, onClose: () -> Unit) {
-    val settings = data.settings
-    var draft by remember { mutableStateOf(category ?: Category("", "")) }
-    ItemDialog(
-        "food category", category?.name, settings.categories.map { it.name }, data.foods.count { it.category == category?.id },
-        onSave = { name ->
-            val saved = draft.copy(id = draft.id.ifEmpty { newId(name) }, name = name)
-            viewModel.saveSettings(settings.copy(categories = category?.let { settings.categories.replace(it, saved) } ?: (settings.categories + saved)))
-        },
-        onDelete = { category?.let { viewModel.saveSettings(settings.copy(categories = settings.categories - it)) } },
-        onClose = onClose,
-    ) {
-        Picker("Part of the meal", courseOf(draft), Course.entries.map { it to it.title }, { draft = draft.copy(course = it.id) }, Modifier.fillMaxWidth())
-        ColourChoice(category?.let { colourOf(draft, settings) } ?: draft.colour) { draft = draft.copy(colour = it) }
-        CheckRow("Raw meat or fish, so prep it last", draft.raw, { draft = draft.copy(raw = it) })
-    }
-}
-
-/** The colours a category can have, as swatches. With none chosen, one is picked automatically. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColourChoice(chosen: String, onChoose: (String) -> Unit) {
-    val name = chosen.ifEmpty { "chosen for you" }
-    Text("Colour: $name", Modifier.padding(top = Dimens.line), style = MaterialTheme.typography.titleSmall)
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), maxItemsInEachRow = 5) {
-        PlannerColors.categories.forEach { (key, colour) ->
-            val on = key == chosen
-            Box(
-                Modifier.size(48.dp)
-                    .semantics { contentDescription = key }
-                    .selectable(on, role = Role.RadioButton) { onChoose(key) },
-                Alignment.Center,
-            ) {
-                Box(Modifier.size(36.dp).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape), Alignment.Center) {
-                    if (on) Icon(Icons.Default.Check, contentDescription = null, tint = PlannerColors.onColour)
-                }
-            }
-        }
-    }
 }
 
 @Composable

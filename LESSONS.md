@@ -149,6 +149,9 @@ A Room DAO query like `AND (:id IS NULL OR col = :id)` evaluates to `AND TRUE` w
 **Non-reactive suspend calls inside a `combine` lambda silently break reactivity**
 Calling a `suspend` DAO function inside a `combine { }` transform reads data once at emission time and never again. If the queried table changes, the outer flow won't re-emit. Fix: promote the query to a `Flow` and include it as an additional `combine` argument so the pipeline re-fires on every table change.
 
+**A default worked out from an item's place in a list changes when the list does**
+Categories without a saved colour took one from their position, which held up until they could be reordered: moving one would have recoloured most of the others. Before the first change to a list's order or length, save what each item is showing (`withCategories()`).
+
 **Design data models for anticipated features before you need the UI**
 For features you know are coming (e.g. user export, audit logging, sharing), design the schema to accommodate them even if the UI isn't built. Retrofitting relational structure after data has accumulated is expensive and risky; an extra nullable column now costs nothing.
 

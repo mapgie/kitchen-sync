@@ -11,19 +11,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.BarKind
 import com.mapgie.kitchensync.ui.planner.colourOf
+import com.mapgie.kitchensync.ui.planner.iconOf
 import com.mapgie.kitchensync.ui.planner.stageLines
+import com.mapgie.kitchensync.ui.theme.CategoryIcons
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.PillShape
@@ -31,13 +37,25 @@ import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 /** A small rounded label on one of the planner's colours. */
 @Composable
-fun ColourLabel(text: String, colour: Color, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier.background(colour, PillShape).padding(horizontal = 10.dp, vertical = 2.dp),
-        style = MaterialTheme.typography.labelMedium,
-        color = PlannerColors.on(colour),
-    )
+fun ColourLabel(text: String, colour: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    Row(
+        modifier.background(colour, PillShape).padding(start = if (icon == null) 10.dp else 7.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+        Arrangement.spacedBy(4.dp),
+        Alignment.CenterVertically,
+    ) {
+        icon?.let { Icon(it, contentDescription = null, Modifier.size(16.dp), tint = PlannerColors.on(colour)) }
+        Text(text, style = MaterialTheme.typography.labelMedium, color = PlannerColors.on(colour))
+    }
+}
+
+/** A category's icon on its colour. Always beside the category's name, so it says nothing to a screen reader. */
+@Composable
+fun CategoryBadge(category: Category, settings: PlannerSettings, size: Dp, modifier: Modifier = Modifier) {
+    val colour = PlannerColors.categories.getValue(colourOf(category, settings))
+    // Outlined, because several of these colours are too pale to see on a light background
+    Box(modifier.size(size).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape), Alignment.Center) {
+        Icon(CategoryIcons[iconOf(category)], contentDescription = null, Modifier.size(size * .68f), tint = PlannerColors.on(colour))
+    }
 }
 
 /** A food's name, category, cooking stages and tags. */
@@ -48,7 +66,7 @@ fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modi
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(food.name, style = MaterialTheme.typography.titleMedium)
             settings.categories.find { it.id == food.category }?.let {
-                ColourLabel(it.name, PlannerColors.categories.getValue(colourOf(it, settings)))
+                ColourLabel(it.name, PlannerColors.categories.getValue(colourOf(it, settings)), icon = CategoryIcons[iconOf(it)])
             }
         }
         stageLines(food, settings).forEach { stage ->

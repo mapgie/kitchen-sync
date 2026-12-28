@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,7 +63,7 @@ import com.mapgie.kitchensync.ui.theme.CompactThemePicker
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 
-private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, LISTS, DATA, APPEARANCE, ABOUT }
+private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, DATA, APPEARANCE, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +92,7 @@ fun SettingsScreen(
             onSave = planner::saveSettings,
             onBack = { subScreen = null },
         )
+        SettingsSubScreen.CATEGORIES -> CategoriesSubScreen(data, planner, onBack = { subScreen = null })
         SettingsSubScreen.LISTS -> ListsSubScreen(data, planner, onBack = { subScreen = null })
         SettingsSubScreen.DATA -> DataSubScreen(planner, onBack = { subScreen = null })
         SettingsSubScreen.APPEARANCE -> AppearanceSubScreen(
@@ -140,8 +142,14 @@ private fun SettingsMainList(
                     onClick  = { onNavigate(SettingsSubScreen.KITCHEN) },
                 )
                 SettingsNavItem(
+                    title    = "Food categories",
+                    subtitle = "Their order, icons and colours",
+                    icon     = Icons.Filled.Restaurant,
+                    onClick  = { onNavigate(SettingsSubScreen.CATEGORIES) },
+                )
+                SettingsNavItem(
                     title    = "Lists and tags",
-                    subtitle = "Categories, methods and jobs",
+                    subtitle = "Cooking methods, jobs and tags",
                     icon     = Icons.AutoMirrored.Filled.List,
                     onClick  = { onNavigate(SettingsSubScreen.LISTS) },
                 )

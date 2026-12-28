@@ -1,0 +1,10 @@
+{
+  "bump": "minor",
+  "added": [
+    "Food categories have icons. Each starts with one that suits its name, and there are 25 to choose from",
+    "Settings has a Food categories page: drag to reorder, or tap one to change its name, icon or colour"
+  ],
+  "changed": [
+    "Food categories have moved out of Lists and tags to their own page"
+  ]
+}

@@ -1,6 +1,7 @@
 package com.mapgie.kitchensync.data.model
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -80,6 +81,20 @@ class PlannerJsonTest {
     fun `an export reads back the same`() {
         val data = PlannerJson.parseExport(export)
         assertEquals(data, PlannerJson.parseExport(PlannerJson.export(data)))
+    }
+
+    @Test
+    fun `a category's icon is saved with it, and left out until one is chosen`() {
+        val settings = PlannerSettings(listOf(Category("veg", "Vegetables", icon = "peas"), Category("fish", "Fish")))
+        val json = PlannerJson.toJson(settings)
+        assertEquals(listOf(true, false), json.getValue("categories").jsonArray.map { "icon" in it.jsonObject })
+        assertEquals(settings.categories, PlannerJson.settings(json).categories)
+    }
+
+    @Test
+    fun `an icon this version doesn't know is kept for the phone that does`() {
+        val settings = PlannerSettings(listOf(Category("veg", "Vegetables", icon = "from-a-newer-version")))
+        assertEquals("from-a-newer-version", PlannerJson.settings(PlannerJson.toJson(settings)).categories.single().icon)
     }
 
     @Test
