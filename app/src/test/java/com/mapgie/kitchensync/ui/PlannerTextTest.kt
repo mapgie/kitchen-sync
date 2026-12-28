@@ -25,6 +25,7 @@ import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.minutesText
 import com.mapgie.kitchensync.ui.planner.moved
 import com.mapgie.kitchensync.ui.planner.nextMeal
+import com.mapgie.kitchensync.ui.planner.shortList
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.planner.stageLines
 import com.mapgie.kitchensync.ui.planner.tagFrom
@@ -54,6 +55,15 @@ class PlannerTextTest {
         assertEquals("20 min", minutesText(20.0))
         assertEquals("For 4 people over 2 days, to Sun 4 Jan", sizeText(dinner.copy(people = 4, days = 2), Kitchen(), today))
         assertEquals("Oven 180°C fan 30 min", stageLines(pie, settings).single().text)
+    }
+
+    @Test
+    fun `a long list of foods says how many more there are`() {
+        val foods = listOf("Beef", "Potatoes", "Gravy", "Sprouts")
+        assertEquals("Beef, Potatoes, Gravy, Sprouts", shortList(foods) { true })
+        assertEquals("Beef, Potatoes and 2 more", shortList(foods) { it.length <= 25 })
+        assertEquals("Beef and 3 more", shortList(foods) { false })
+        assertEquals("Beef", shortList(listOf("Beef")) { false })
     }
 
     @Test

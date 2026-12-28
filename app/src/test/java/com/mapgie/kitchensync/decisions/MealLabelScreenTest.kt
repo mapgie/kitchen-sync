@@ -70,7 +70,7 @@ class MealLabelScreenTest {
             planner.addMeal(Meal("soup", "Soup", today, "12:30"))
         }
         show("Soup") { MealsScreen(it, viewModel, {}, {}, {}) }
-        screen.onNode(hasContentDescription("Serve at") and hasText("18:00, dinner")).assertIsDisplayed()
+        screen.onNode(hasContentDescription("Serve at") and hasText("18:00,") and hasText("dinner")).assertIsDisplayed()
         screen.onAllNodes(hasText("12:30")).assertCountEquals(1)
     }
 
@@ -80,7 +80,8 @@ class MealLabelScreenTest {
         val pie = Meal("pie", "Pie", "2020-01-01", "18:00", label = "dinner")
         viewModel.makeAgain(pie, today, "19:00")
         viewModel.makeAgain(pie, today, "12:30")
-        show("19:00, dinner") { MealsScreen(it, viewModel, {}, {}, {}) }
-        screen.onNodeWithText("12:30, lunch").assertIsDisplayed()
+        show("19:00,") { MealsScreen(it, viewModel, {}, {}, {}) }
+        screen.onNode(hasText("19:00,") and hasText("dinner")).assertIsDisplayed()
+        screen.onNode(hasText("12:30,") and hasText("lunch")).assertIsDisplayed()
     }
 }

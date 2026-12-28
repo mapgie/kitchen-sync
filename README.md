@@ -58,8 +58,8 @@ Tap the heart on a food or meal to make it a favourite. Favourite foods come fir
 plan a meal.
 
 To have a meal again, open the menu on its card and choose **Make again…**, then pick a day and
-time. The first one stays as it was. **View** shows a meal's foods and steps, and what was
-ticked, without changing anything.
+time. The first one stays as it was. **View** shows a meal's foods, Timeline and steps,
+and what was ticked, without changing anything.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an

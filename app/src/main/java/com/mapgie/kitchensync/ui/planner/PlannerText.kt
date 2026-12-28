@@ -83,6 +83,13 @@ fun startNowText(start: StartNow, today: LocalDate): String = listOfNotNull(
 /** Said once a meal to make again is in the list. */
 fun addedText(day: LocalDate, serve: String, today: LocalDate): String = "Added for ${day.inSentence(today)} at $serve."
 
+/** "Peas, Chips and 3 more": as many of [names] as [fits] allows, or all of them if they do. */
+fun shortList(names: List<String>, fits: (String) -> Boolean): String {
+    val all = names.joinToString(", ")
+    if (names.size < 2 || fits(all)) return all
+    return (names.size - 1 downTo 1).map { "${names.take(it).joinToString(", ")} and ${names.size - it} more" }.let { it.find(fits) ?: it.last() }
+}
+
 /** What's left over, for the meals list. */
 fun extraText(meal: Meal, today: LocalDate): String {
     if (meal.extra == 0) return ""

@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,47 +29,59 @@ import com.mapgie.kitchensync.ui.planner.addedText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import java.time.LocalDate
 
+/** Whether someone is choosing when to make a meal again. */
+class MakeAgainState(choosing: MutableState<Boolean>, added: MutableState<String?>) {
+    var choosing by choosing
+        private set
+    internal var added by added
+
+    fun open() {
+        choosing = true
+        added = null
+    }
+
+    fun close() {
+        choosing = false
+    }
+}
+
+@Composable
+fun rememberMakeAgain(meal: Meal): MakeAgainState {
+    val choosing = rememberSaveable(meal.id) { mutableStateOf(false) }
+    val added = rememberSaveable(meal.id) { mutableStateOf<String?>(null) }
+    return remember(choosing, added) { MakeAgainState(choosing, added) }
+}
+
 /**
- * A meal's [buttons], which give way to choosing a day and time once one of them asks to make [meal] again.
+ * Asks for the day and time to make [meal] again, once [state] is opened, then says it's been added.
  * [onAdd] adds the new meal, and opens it if it's for [today].
  */
 @Composable
-fun MakeAgain(
-    meal: Meal,
-    today: LocalDate,
-    onAdd: (LocalDate, String) -> Unit,
-    modifier: Modifier = Modifier,
-    buttons: @Composable (onMakeAgain: () -> Unit) -> Unit,
-) {
-    var choosing by rememberSaveable(meal.id) { mutableStateOf(false) }
-    var added by rememberSaveable(meal.id) { mutableStateOf<String?>(null) }
-    Column(modifier.fillMaxWidth()) {
-        if (choosing) {
-            WhenToMake(
-                meal, today,
-                onAdd = { day, serve ->
-                    onAdd(day, serve)
-                    choosing = false
-                    added = addedText(day, serve, today).takeIf { day != today }
-                },
-                onCancel = { choosing = false },
-            )
-        } else {
-            added?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall) }
-            buttons { choosing = true; added = null }
-        }
+fun MakeAgain(state: MakeAgainState, meal: Meal, today: LocalDate, onAdd: (LocalDate, String) -> Unit, modifier: Modifier = Modifier) {
+    if (state.choosing) {
+        WhenToMake(
+            meal, today,
+            onAdd = { day, serve ->
+                onAdd(day, serve)
+                state.close()
+                state.added = addedText(day, serve, today).takeIf { day != today }
+            },
+            onCancel = state::close,
+            modifier,
+        )
     }
+    state.added?.let { Text(it, modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WhenToMake(meal: Meal, today: LocalDate, onAdd: (LocalDate, String) -> Unit, onCancel: () -> Unit) {
+private fun WhenToMake(meal: Meal, today: LocalDate, onAdd: (LocalDate, String) -> Unit, onCancel: () -> Unit, modifier: Modifier) {
     var date by rememberSaveable { mutableStateOf(today.toString()) }
     var serve by rememberSaveable { mutableStateOf(meal.serve) }
     val day = LocalDate.parse(date)
     val intoView = remember { BringIntoViewRequester() }
     LaunchedEffect(Unit) { intoView.bringIntoView() }
-    Column(Modifier.bringIntoViewRequester(intoView), Arrangement.spacedBy(Dimens.related)) {
+    Column(modifier.fillMaxWidth().bringIntoViewRequester(intoView), Arrangement.spacedBy(Dimens.related)) {
         Text("Make again", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         DayAndTime(day, serve, { date = (it ?: day).toString() }, { serve = it }, from = today)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {

@@ -116,7 +116,7 @@ class WholeAppTest {
             planner.addMeal(meal)
         }
         openTab("Meals")
-        app.waitUntil(10_000) { app.onAllNodesWithText(if (daysAway < 0) "Past meals" else "Edit").fetchSemanticsNodes().size == 1 }
+        app.waitUntil(10_000) { app.onAllNodesWithText(if (daysAway < 0) "Past meals" else "Curry").fetchSemanticsNodes().size == 1 }
         return meal
     }
 
