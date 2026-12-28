@@ -152,9 +152,12 @@ fun ringingText(ringing: List<CookTimer>) =
     ringing.singleOrNull()?.detail ?: ringing.joinToString("\n") { "• ${it.title}" }
 
 /** A plain kitchen timer that belongs to no meal, so nothing but Cancel ends it early. */
-fun quickTimer(minutes: Int, now: Instant) = CookTimer(
-    "", "", emptyList(), "$minutes minute timer", "Time’s up.", now.plus(Duration.ofMinutes(minutes.toLong())), emptyList(),
+fun quickTimer(minutes: Int, now: Instant, name: String = "") = CookTimer(
+    "", "", emptyList(), name.trim().ifEmpty { "$minutes minute timer" }, "Time’s up.", now.plus(Duration.ofMinutes(minutes.toLong())), emptyList(),
 )
+
+/** Longer names wouldn't fit on the alarm. */
+const val MAX_NAME = 40
 
 /** The longest quick timer. */
 const val MAX_MINUTES = 24 * 60

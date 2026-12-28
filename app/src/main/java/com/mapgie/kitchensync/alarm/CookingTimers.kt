@@ -56,6 +56,10 @@ class CookingTimers(
         wakeForNext(tidied())
     }
 
+    suspend fun rename(timer: CookTimer, name: String) = lock.withLock {
+        phone.save(running.first().map { if (it == timer) it.copy(title = name.trim()) else it })
+    }
+
     /** Rings whatever has run out, having first asked whether its step was ticked on the other phone. */
     suspend fun ring() {
         try {

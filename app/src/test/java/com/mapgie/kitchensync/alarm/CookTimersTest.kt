@@ -98,10 +98,12 @@ class CookTimersTest {
     }
 
     @Test
-    fun `a long step you stand over offers no timer`() {
-        val risotto = Food("risotto", "Risotto", cook = listOf(CookStep("hob", 20.0, stay = true)))
-        assertTrue(offers(risotto, "risotto-c0").isEmpty())
-        assertEquals(1, offers(risotto.copy(cook = listOf(CookStep("hob", 20.0))), "risotto-c0").size)
+    @Decision("A long step you stand over still offers a timer, such as boiling pasta.")
+    fun `pasta offers a timer even though you stand over it, but searing before the oven doesn't`() {
+        val pasta = Food("pasta", "Pasta", cook = listOf(CookStep("hob", 9.0, stay = true)))
+        assertEquals(listOf("Pasta ready" to 9), offers(pasta, "pasta-c0").map { it.title to it.minutes })
+        val steak = Food("steak", "Steak", cook = listOf(CookStep("hob", 6.0, label = "Sear", stay = true), CookStep("oven", 12.0, temp = "200")))
+        assertTrue(offers(steak, "steak-c0").isEmpty())
     }
 
     @Test
@@ -187,6 +189,12 @@ class CookTimersTest {
         assertEquals(listOf("Potatoes: turn"), latestOffers(offers(potatoes, "potatoes-c0")).map { it.title })
         val both = listOf(offers(potatoes, "heat0").single(), offers(potatoes, "potatoes-c0").single())
         assertEquals(listOf("Potatoes: turn"), latestOffers(both).map { it.title })
+    }
+
+    @Test
+    fun `a quick timer is called what you name it, or how long it is`() {
+        assertEquals("9 minute timer", quickTimer(9, at("17:00"), " ").title)
+        assertEquals("Pasta", quickTimer(9, at("17:00"), " Pasta ").title)
     }
 
     @Test

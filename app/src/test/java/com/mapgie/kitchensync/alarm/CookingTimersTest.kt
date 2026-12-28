@@ -126,6 +126,21 @@ class CookingTimersTest {
     }
 
     @Test
+    @Decision("Any timer can be named.")
+    fun `naming a running timer changes what it's called when it rings, not when`() = runBlocking {
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.timers.set(quickTimer(5, now))
+        mine.timers.set(offer().full(now))
+        mine.timers.running.first().forEach { mine.timers.rename(it, "Mine, ${it.title} ") }
+        assertEquals(at("17:50"), mine.phone.wake)
+        mine.carryOn("17:50")
+        assertEquals("Mine, 5 minute timer", mine.phone.showing.single().title)
+        mine.timers.dismiss()
+        mine.carryOn("18:00")
+        assertEquals("Mine, Peas done", mine.phone.showing.single().title)
+    }
+
+    @Test
     fun `opening the app long after a timer ran out doesn't set it off`() = runBlocking {
         mine.timers.set(quickTimer(5, now))
         mine.carryOn("18:30")

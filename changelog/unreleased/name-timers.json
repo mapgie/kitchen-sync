@@ -1,0 +1,12 @@
+{
+  "bump": "minor",
+  "added": [
+    "Name a quick timer as you set it, or rename any timer that's running"
+  ],
+  "changed": [
+    "Long steps you stand over, such as boiling pasta, now offer a timer"
+  ],
+  "fixed": [
+    "Ticking off a step no longer moves the turns of food that's already cooking"
+  ]
+}
