@@ -104,3 +104,9 @@ internal val DarkChartColors = ChartColors(
 )
 
 val LocalChartColors = staticCompositionLocalOf { LightChartColors }
+
+/**
+ * True with "WCAG accessible colours" on. Anything a screen says with colour then has to be
+ * said another way too: a pattern, a shape or a word.
+ */
+val LocalBeyondColour = staticCompositionLocalOf { false }

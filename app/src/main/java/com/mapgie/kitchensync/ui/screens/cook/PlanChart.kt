@@ -28,12 +28,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -47,18 +51,25 @@ import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.chartBoxes
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.drawnSpans
+import com.mapgie.kitchensync.ui.components.PatternSwatch
+import com.mapgie.kitchensync.ui.components.drawPatterned
+import com.mapgie.kitchensync.ui.components.pattern
 import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.theme.ChartColors
+import com.mapgie.kitchensync.ui.theme.LocalBeyondColour
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import kotlin.math.max
 
 private val LABEL_WIDTH = 108.dp
 private val ROW_HEIGHT = 40.dp
+private val BAR_HEIGHT = 22.dp
 private val SHORTEST_PREP = 14.dp
 
 /**
  * What's in each oven and on the hob over time. Tapping a coloured section shows its times below.
+ *
+ * With "WCAG accessible colours" on, each kind of section has its own pattern and its name above it.
  *
  * @param now minutes before serving, for the line showing the time now, or null to leave it off.
  */
@@ -85,7 +96,7 @@ fun PlanChart(plan: MealPlan, degrees: String, now: Int?, selected: PlanBar?, on
         }
         TimeAxis(plan)
         Text(
-            selected?.let { bar -> describe(bar, plan) } ?: "Tap a coloured section to see its times.",
+            selected?.let { bar -> describe(bar, plan) } ?: if (LocalBeyondColour.current) "Tap a section to see its times." else "Tap a coloured section to see its times.",
             Modifier.fillMaxWidth()
                 .background(colours.panel, RoundedCornerShape(14.dp))
                 .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -123,7 +134,13 @@ private fun ChartRow(
     onSelect: (PlanBar?) -> Unit,
 ) {
     val colours = LocalChartColors.current
+    val beyondColour = LocalBeyondColour.current
     val grid = gridTimes(plan)
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colours.onDeck)
+    // Room above the bars for their names, which grows with the phone's text size
+    val labelHeight = if (beyondColour) measurer.measure(BarKind.PREP.title, labelStyle).size.height else 0
+    val rowHeight = if (beyondColour) with(LocalDensity.current) { labelHeight.toDp() } + BAR_HEIGHT + 10.dp else ROW_HEIGHT
     Row(
         // Read out as one line, since the sections themselves are only drawn
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = bars.joinToString(" ") { describe(it, plan) } },
@@ -131,7 +148,7 @@ private fun ChartRow(
     ) {
         Text(name, Modifier.width(LABEL_WIDTH).padding(end = 6.dp), style = MaterialTheme.typography.labelMedium)
         Canvas(
-            Modifier.weight(1f).height(ROW_HEIGHT).pointerInput(plan, selected) {
+            Modifier.weight(1f).height(rowHeight).pointerInput(plan, selected) {
                 detectTapGestures { tap ->
                     // Short jobs are only a few pixels wide, so take the nearest one within reach
                     val hit = bars.zip(spans(bars, plan, size.width.toFloat()))
@@ -145,13 +162,15 @@ private fun ChartRow(
                 val x = plan.across(t) * size.width
                 drawLine(colours.onDeck.copy(alpha = .15f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
             }
+            val middle = if (beyondColour) size.height - 4.dp.toPx() - BAR_HEIGHT.toPx() / 2 else size.height / 2
             // Prep goes on top, in case there was no room to widen it without covering something
             bars.zip(spans(bars, plan, size.width)).sortedBy { (bar, _) -> bar.kind == BarKind.PREP }
-                .forEach { (bar, span) -> drawBar(bar, span, plan, bar == selected, colours) }
+                .forEach { (bar, span) -> drawBar(bar, span, plan, bar == selected, colours, middle, beyondColour) }
             if (now != null) {
                 val x = plan.across(now) * size.width
                 drawLine(colours.onDeck, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
             }
+            if (beyondColour) drawLabels(bars, plan, measurer, labelStyle, colours.panel, 4.dp.toPx())
         }
     }
 }
@@ -161,15 +180,43 @@ private fun Density.spans(bars: List<PlanBar>, plan: MealPlan, width: Float): Li
 
 private fun BarSpan.distance(x: Float): Float = max(0f, max(left - x, x - right))
 
-private fun DrawScope.drawBar(bar: PlanBar, span: BarSpan, plan: MealPlan, selected: Boolean, colours: ChartColors) {
+/** Each section's name above it, shortened where the line has no room for the word. */
+private fun DrawScope.drawLabels(bars: List<PlanBar>, plan: MealPlan, measurer: TextMeasurer, style: TextStyle, ground: Color, top: Float) {
+    val sections = spans(bars, plan, size.width)
+    val gap = 5.dp.toPx()
+    val full = bars.map { measurer.measure(it.kind.title, style) }
+    val short = bars.map { measurer.measure(it.kind.shortTitle, style) }
+    fun List<TextLayoutResult>.widths() = map { it.size.width.toFloat() }
+    val shorten = labelsToShorten(sections, full.widths(), short.widths(), size.width, gap)
+    val words = bars.indices.map { if (it in shorten) short[it] else full[it] }
+    words.zip(placeLabels(sections, words.widths(), size.width, gap).lefts).forEach { (word, left) ->
+        // Clears the lines for the time, so they don't run through the letters
+        drawRect(ground, Offset(left, top), Size(word.size.width.toFloat(), word.size.height.toFloat()))
+        drawText(word, topLeft = Offset(left, top))
+    }
+}
+
+private fun DrawScope.drawBar(
+    bar: PlanBar,
+    span: BarSpan,
+    plan: MealPlan,
+    selected: Boolean,
+    colours: ChartColors,
+    middle: Float,
+    beyondColour: Boolean,
+) {
     val left = span.left
     val width = max(3.dp.toPx(), span.right - left)
-    val height = 22.dp.toPx()
-    val origin = Offset(left, (size.height - height) / 2)
+    val height = BAR_HEIGHT.toPx()
+    val origin = Offset(left, middle - height / 2)
     val corner = CornerRadius(6.dp.toPx())
     val colour = colours.bar(bar.kind, bar.oven)
 
-    if (bar.kind == BarKind.HEAT) {
+    if (beyondColour) {
+        // Stops just short of the next one, so two that touch are seen as two
+        val drawn = max(3.dp.toPx(), width - 1.5.dp.toPx())
+        drawPatterned(bar.kind.pattern, colour, colours.panel, origin, Size(drawn, height), corner)
+    } else if (bar.kind == BarKind.HEAT) {
         // Striped, so preheating isn't told apart from cooking by shade alone
         drawRoundRect(colour.copy(alpha = .35f), origin, Size(width, height), corner)
         clipRect(left, origin.y, left + width, origin.y + height) {
@@ -193,7 +240,7 @@ private fun DrawScope.drawBar(bar: PlanBar, span: BarSpan, plan: MealPlan, selec
     }
     if (selected) drawRoundRect(colours.onDeck, origin, Size(width, height), corner, Stroke(3.dp.toPx()))
     bar.marks.forEach { mark ->
-        val centre = Offset(plan.across(mark.before) * size.width, size.height / 2)
+        val centre = Offset(plan.across(mark.before) * size.width, middle)
         drawCircle(colours.deck, 6.dp.toPx(), centre)
         drawCircle(colours.onDeck, 6.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
     }
@@ -226,13 +273,24 @@ private fun TimeAxis(plan: MealPlan) {
 @Composable
 private fun ChartKey(plan: MealPlan) {
     val colours = LocalChartColors.current
-    val names = listOf(
-        BarKind.HEAT to "Preheating", BarKind.HOB to "Hob", BarKind.GRILL to "Grill", BarKind.MICROWAVE to "Microwave",
-        BarKind.OTHER to "Other", BarKind.WAIT to "Waiting", BarKind.REST to "Resting", BarKind.PREP to "Prep",
-    ).filter { (kind, _) -> plan.bars.any { it.kind == kind } }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        names.forEach { (kind, name) ->
-            KeyItem(name) {
+    val beyondColour = LocalBeyondColour.current
+    val kinds = listOf(
+        BarKind.HEAT, BarKind.OVEN, BarKind.HOB, BarKind.GRILL, BarKind.MICROWAVE,
+        BarKind.OTHER, BarKind.WAIT, BarKind.REST, BarKind.PREP,
+    ).filter { kind -> plan.bars.any { it.kind == kind } && (beyondColour || kind != BarKind.OVEN) }
+    // On the same ground as the chart, so its patterns look the same here
+    val ground = if (beyondColour) {
+        Modifier.fillMaxWidth().background(colours.panel, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp)
+    } else {
+        Modifier
+    }
+    FlowRow(ground, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        kinds.forEach { kind ->
+            if (beyondColour) {
+                KeyItem(kind.title) { PatternSwatch(kind) }
+                return@forEach
+            }
+            KeyDot(kind.title) {
                 val colour = colours.bar(kind, 0)
                 val pale = kind == BarKind.HEAT || kind == BarKind.PREP
                 drawCircle(if (pale) colour.copy(alpha = .35f) else colour)
@@ -241,15 +299,18 @@ private fun ChartKey(plan: MealPlan) {
             }
         }
         if (plan.bars.any { it.marks.isNotEmpty() }) {
-            KeyItem("Turn, stir or add") { drawCircle(colours.onDeck, size.minDimension / 2 - 1, style = Stroke(1.5.dp.toPx())) }
+            KeyDot("Turn, stir or add") { drawCircle(colours.onDeck, size.minDimension / 2 - 1, style = Stroke(1.5.dp.toPx())) }
         }
     }
 }
 
 @Composable
-private fun KeyItem(name: String, draw: DrawScope.() -> Unit) {
+private fun KeyDot(name: String, draw: DrawScope.() -> Unit) = KeyItem(name) { Canvas(Modifier.size(12.dp), draw) }
+
+@Composable
+private fun KeyItem(name: String, sample: @Composable () -> Unit) {
     Row(Modifier.heightIn(min = 20.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        Canvas(Modifier.size(12.dp), draw)
+        sample()
         Text(name, style = MaterialTheme.typography.labelMedium)
     }
 }

@@ -25,15 +25,19 @@ import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.BarKind
 import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.stageLines
+import com.mapgie.kitchensync.ui.theme.LocalBeyondColour
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 /** A small rounded label on one of the planner's colours. */
 @Composable
 fun ColourLabel(text: String, colour: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    // Outlined when colour can't be relied on, so it still looks like a label
+    val outline = if (LocalBeyondColour.current) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape) else Modifier
     Text(
         text,
-        modifier.background(colour, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 2.dp),
+        modifier.background(colour, shape).then(outline).padding(horizontal = 10.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelMedium,
         color = PlannerColors.onColour,
     )
@@ -62,6 +66,19 @@ fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modi
 
 @Composable
 private fun StageDot(kind: MethodKind?) {
+    if (LocalBeyondColour.current) {
+        PatternSwatch(
+            when (kind) {
+                MethodKind.OVEN -> BarKind.OVEN
+                MethodKind.HOB -> BarKind.HOB
+                MethodKind.GRILL -> BarKind.GRILL
+                MethodKind.MICROWAVE -> BarKind.MICROWAVE
+                MethodKind.OTHER, MethodKind.NONE -> BarKind.OTHER
+                null -> BarKind.REST
+            },
+        )
+        return
+    }
     val colours = LocalChartColors.current
     // Outlined, because several of these colours are too pale to see on a light background
     val colour = when (kind) {

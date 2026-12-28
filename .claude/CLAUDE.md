@@ -94,6 +94,7 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 
 - `MaterialTheme.colorScheme.error` is reserved for genuine errors and destructive confirmations — do not repurpose for general UI states
 - All colour-coded states must also communicate via shape or label (not colour alone) — the Blue & Orange theme exists for red-green colour blindness (~9% of users)
+- With "WCAG accessible colours" on (`LocalBeyondColour`), nothing may rely on colour at all, even where it's only reinforcing: the cooking chart gives each `BarKind` its own `BarPattern` and its name. A new `BarKind` needs both (`BarLabelsTest` checks). With the setting off, palettes needn't all meet WCAG
 - Minimum tap target: 44x44dp
 - Never use `fallbackToDestructiveMigration` in the Room database config
 - **Never use en dashes (–) or em dashes (—) in user-facing text.** They read as robotic. Use a period, colon, or reword the sentence instead. Hyphens in genuine compound words ("in-app", "4-digit", "built-in") are fine.

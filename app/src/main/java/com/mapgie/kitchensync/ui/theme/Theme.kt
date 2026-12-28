@@ -77,6 +77,7 @@ fun KitchenSyncTheme(
     ) {
         CompositionLocalProvider(
             LocalChartColors provides chartColors,
+            LocalBeyondColour provides wcag,
             content = content,
         )
     }

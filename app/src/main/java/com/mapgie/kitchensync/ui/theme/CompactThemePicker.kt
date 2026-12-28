@@ -275,15 +275,17 @@ fun CompactThemePicker(
             }
         }
 
-        // ── WCAG toggle (standard palettes only — custom colours are exact) ───
-        if (!isCustom) {
-            SwitchRow(
-                label           = "WCAG accessible colours",
-                supportingText  = "Increases contrast for text and interactive elements",
-                checked         = wcagMode,
-                onCheckedChange = onWcagToggled,
-            )
-        }
+        // ── WCAG toggle (custom colours stay exact, but still get the patterns) ───
+        SwitchRow(
+            label           = "WCAG accessible colours",
+            supportingText  = if (isCustom) {
+                "Adds patterns and words to the cooking chart, so nothing relies on colour. Your own colours stay as you picked them"
+            } else {
+                "Increases contrast, and adds patterns and words to the cooking chart so nothing relies on colour"
+            },
+            checked         = wcagMode,
+            onCheckedChange = onWcagToggled,
+        )
 
         // ── Colour grid ───────────────────────────────────────────────────────
         Text(
