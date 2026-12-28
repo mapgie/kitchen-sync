@@ -690,9 +690,21 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
             val going = jobs.filter { it.kind == JobKind.IN && it.oven == heat.oven && it.before < heat.before }
             val first = going.maxOfOrNull { it.before } ?: return@mapNotNull null
             val keys = going.filter { it.before == first }.map { it.key }
-            Countdown(heat.key, keys, heat.before, first, "Oven", overWhen = going.map { it.key })
+            val oven = heat.oven?.takeIf { ovens.size > 1 }?.let { ovens[it].name } ?: "Oven"
+            val names = going.filter { it.key in keys }.mapNotNull { it.dish?.name }.distinct()
+            Countdown(
+                heat.key, keys, heat.before, max(first, heat.before - kitchen.preheat), oven,
+                overWhen = going.map { it.key },
+                // Not the food going in, because the food may need something else doing first
+                title = "$oven hot",
+                detail = "For ${listText(names.map { it.lowerFirst() })}.",
+            )
         }
-        return (heating + cooking).filter { it.starts - it.ends >= LONG_WAIT }
+        val intoNextStage = jobs.filter { it.kind == JobKind.IN }.mapTo(HashSet()) { it.key }
+        return (heating + cooking).filter {
+            val followsOn = it.title == null && it.to.any(intoNextStage::contains) && it.from in intoNextStage
+            it.starts - it.ends >= if (followsOn) LONG_STAGE else LONG_WAIT
+        }
     }
 
     /** The plan can leave a minute to move food on, but it's ready to move before that. */
@@ -802,6 +814,9 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
         val STARTED_KEY = Regex("c\\d+|out|w\\d+")
         val HOT_BOXES = setOf(MethodKind.OVEN, MethodKind.GRILL, MethodKind.MICROWAVE)
         const val LONG_WAIT = 5
+
+        /** For cooking that leads straight on to more, such as searing before the oven. */
+        const val LONG_STAGE = 10
 
         /** Jobs that leave the food to get on with it. */
         val TIMED = setOf(JobKind.WAIT, JobKind.IN, JobKind.TURN)

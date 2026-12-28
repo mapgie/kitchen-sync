@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// The Android that Robolectric runs tests on. Its version goes with Robolectric's own, and with targetSdk.
+val robolectricAndroid: Configuration by configurations.creating { isTransitive = false }
+val robolectricAndroidDir by tasks.registering(Sync::class) {
+    from(robolectricAndroid)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+
 android {
     namespace = "com.mapgie.kitchensync"
     compileSdk = 35
@@ -69,6 +76,10 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "2g"
+                // Otherwise Robolectric downloads Android itself, uncached, in every run
+                it.dependsOn(robolectricAndroidDir)
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
                 it.inputs.file(rootProject.file("supabase/schema.sql"))
             }
         }
@@ -116,6 +127,7 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.ui.test.junit4)
     testImplementation(libs.robolectric)
+    robolectricAndroid(libs.robolectric.android)
     // Runs supabase/schema.sql on a real database in unit tests
     testImplementation(libs.embedded.postgres)
 }

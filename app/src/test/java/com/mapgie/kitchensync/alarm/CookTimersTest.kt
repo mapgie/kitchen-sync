@@ -87,7 +87,7 @@ class CookTimersTest {
     fun `searing a steak before the oven offers no timer, but its time in the oven does`() {
         val steak = Food(
             "steak", "Steak",
-            cook = listOf(CookStep("hob", 4.0, label = "Sear"), CookStep("oven", 12.0, temp = "200")),
+            cook = listOf(CookStep("hob", 6.0, label = "Sear"), CookStep("oven", 12.0, temp = "200")),
             finish = listOf(FinishStep("Rest", 8.0)),
         )
         assertTrue(offers(steak, "steak-c0").isEmpty())
@@ -103,8 +103,18 @@ class CookTimersTest {
     }
 
     @Test
-    fun `heating the oven offers a timer for what goes in first`() {
-        assertEquals("Potatoes into the oven", offers(potatoes, "heat0").single().title)
+    fun `a long first stage does offer one, such as boiling potatoes before roasting them`() {
+        val roast = Food("roast", "Roast potatoes", cook = listOf(CookStep("hob", 10.0, label = "Boil"), CookStep("oven", 40.0, temp = "200")))
+        assertEquals(listOf(10), offers(roast, "roast-c0").map { it.minutes })
+    }
+
+    @Test
+    fun `preheating offers a timer for the oven being hot, not for food that has to be seared first`() {
+        val steak = Food("steak", "Steak", cook = listOf(CookStep("hob", 6.0, label = "Sear"), CookStep("oven", 12.0, temp = "200")))
+        val hot = offers(steak, "heat0").single()
+        assertEquals("Oven hot", hot.title)
+        assertEquals("For steak.", hot.detail)
+        assertEquals(20, hot.minutes)
         assertTrue(offers(potatoes, "heat0", "potatoes-c0").none { "heat0" in it.from })
     }
 

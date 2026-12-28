@@ -1,0 +1,7 @@
+{
+  "bump": "patch",
+  "changed": [
+    "Set timer says what the timer is for. After preheating, that's the oven being hot, not food that has another step first",
+    "Searing and other short cooking that leads straight on to the next stage no longer offers a timer"
+  ]
+}
