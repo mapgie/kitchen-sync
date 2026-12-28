@@ -118,7 +118,7 @@ private class Layout(
     val begin: Int,
 ) {
     val last get() = stages.lastOrNull()
-    /** The longest stage, which special instructions are timed against. */
+    /** The longest stage, for special instructions that don't belong to one. */
     val main get() = stages.maxBy { it.start - it.end }
 }
 
@@ -135,6 +135,8 @@ private class Job(
     val bends: Int = 0,
     val text: String = "",
     val rests: Boolean = false,
+    /** The stage a special instruction is done in. */
+    val stage: Stage? = null,
 ) {
     var logged = false
 }
@@ -501,9 +503,11 @@ private class MealPlanner(
 
     private fun addSpecials(jobs: MutableList<Job>, layout: Layout, last: Stage) {
         val dish = layout.dish
-        val main = layout.main
-        val length = main.start - main.end
         dish.food.special.forEachIndexed { n, special ->
+            val step = special.step?.let(dish.food.cook::getOrNull)
+            val own = layout.stages.find { it.step === step }
+            val stage = own ?: layout.main
+            val length = stage.start - stage.end
             val spread = special.from == SpecialFrom.HALF || special.from == SpecialFrom.TIMES
             val bends = when {
                 spread -> min(4, Math.floorDiv(length, 8))
@@ -513,19 +517,22 @@ private class MealPlanner(
             fun add(before: Int, suffix: String = "") {
                 jobs += Job(
                     "${dish.id}-s$n$suffix", before, "${dish.name}: ${special.text.lowerFirst()}",
-                    kind = JobKind.TURN, dish = dish, oven = ovenOf(dish, main), bends = bends, text = special.text,
+                    detail = if (own != null && layout.stages.size > 1) "During the ${stepName(own.step)} step." else "",
+                    kind = JobKind.TURN, dish = dish, oven = ovenOf(dish, stage), bends = bends, text = special.text, stage = stage,
                 )
             }
             when (special.from) {
-                SpecialFrom.START -> add(max(layout.stages.first().start - special.at, layout.done))
-                SpecialFrom.HALF -> add(main.end + roundHalfUp(length / 2.0))
-                SpecialFrom.END -> add(last.end + special.at)
+                SpecialFrom.START -> add(if (own != null) max(own.start - special.at, own.end) else max(layout.stages.first().start - special.at, layout.done))
+                SpecialFrom.HALF -> add(stage.end + roundHalfUp(length / 2.0))
+                SpecialFrom.END -> add(if (own != null) min(own.end + special.at, own.start) else last.end + special.at)
                 SpecialFrom.TIMES -> for (i in 1..min(12, special.at)) {
-                    add(main.start - roundHalfUp(length * i / (special.at + 1.0)), "-$i")
+                    add(stage.start - roundHalfUp(length * i / (special.at + 1.0)), "-$i")
                 }
             }
         }
     }
+
+    private fun stepName(step: CookStep) = step.label.ifEmpty { methodName(step) }.lowercase()
 
     // Keeping jobs apart
 
@@ -553,11 +560,11 @@ private class MealPlanner(
     private fun bendTurns(jobs: List<Job>, draft: Draft) {
         jobs.forEach { job -> if (!job.logged) settled[job.key]?.let { job.before = it } }
         jobs.filter { it.bends > 0 && !it.logged && it.key !in settled }.forEach { job ->
-            val main = draft.layouts.getValue(checkNotNull(job.dish).id).main
+            val stage = checkNotNull(job.stage)
             val others = draft.placed.filter { it !== job }
             (-job.bends..job.bends)
                 .map { job.before + it }
-                .filter { it < main.start - 3 && it > main.end + 2 }
+                .filter { it < stage.start - 3 && it > stage.end + 2 }
                 .minByOrNull { at -> others.sumOf { clash(job, it, at) } + abs(at - job.before) * .2 }
                 ?.let { job.before = it }
         }

@@ -97,6 +97,14 @@ fun stageLines(food: Food, settings: PlannerSettings): List<StageLine> {
     return (cooking + resting).ifEmpty { listOf(StageLine(MethodKind.NONE, "No cooking")) }
 }
 
+/** The cooking steps an instruction can belong to, by place: "Step 1: Microwave", "Step 2: Sear, hob". */
+fun stepChoices(food: Food, settings: PlannerSettings): List<Pair<Int, String>> =
+    food.cook.withIndex().filter { (_, step) -> step.method.isNotEmpty() && step.kind(settings) != MethodKind.NONE }
+        .map { (i, step) ->
+            val method = settings.methods.find { it.id == step.method }?.name ?: "No method"
+            i to "Step ${i + 1}: " + if (step.label.isNotEmpty()) "${step.label}, ${method.lowercase()}" else method
+        }
+
 fun degrees(kitchen: Kitchen) = if (kitchen.fan) "°C fan" else "°C"
 
 fun CookStep.kind(settings: PlannerSettings) =

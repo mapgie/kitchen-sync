@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "added": [
+    "A special instruction can belong to one cooking step. When a food has more than one step, choose it under Cooking step: its time is then counted within that step, and the Cook screen says which step it's for. Instructions you've already saved keep the times they had"
+  ]
+}

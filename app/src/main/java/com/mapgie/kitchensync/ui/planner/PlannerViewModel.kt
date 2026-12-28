@@ -195,11 +195,12 @@ internal fun foodProblem(food: Food, settings: PlannerSettings): String? {
 }
 
 /** Drops rows that were added but never filled in. */
-internal fun tidied(food: Food): Food = food.copy(
-    name = food.name.trim(),
-    prep = food.prep.filter { it.what.isNotEmpty() },
-    cook = food.cook.filter { it.method.isNotEmpty() }
-        .map { step -> step.copy(also = step.also.filter { it.temp > 0 && it.minutes > 0 }) },
-    special = food.special.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim()) },
-    finish = food.finish.filter { it.what.isNotEmpty() },
-)
+internal fun tidied(food: Food): Food = food.withCookSteps { food.cook[it].method.isNotEmpty() }.run {
+    copy(
+        name = name.trim(),
+        prep = prep.filter { it.what.isNotEmpty() },
+        cook = cook.map { step -> step.copy(also = step.also.filter { it.temp > 0 && it.minutes > 0 }) },
+        special = special.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim()) },
+        finish = finish.filter { it.what.isNotEmpty() },
+    )
+}
