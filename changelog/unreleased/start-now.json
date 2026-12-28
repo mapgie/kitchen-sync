@@ -1,0 +1,10 @@
+{
+  "bump": "minor",
+  "added": [
+    "Start now: choose a meal in Meals or Cook and begin this minute. Every step and the serving time move to match, with time for any prep to do first",
+    "Starting a meal you've already cooked makes a new one, so the last time stays in your meals"
+  ],
+  "fixed": [
+    "A meal served after midnight shows what to do now when it starts the evening before"
+  ]
+}

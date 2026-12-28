@@ -110,6 +110,9 @@ data class Meal(
     /** How many more meals the leftovers will make. */
     val extra: Int = 0,
 ) {
+    /** The same plan with nothing done yet, for cooking it from the beginning. */
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+
     fun isDone(key: String) = ticks[key] == true
     /** A tick wins, in case one phone skips a step as the other does it. */
     fun isSkipped(key: String) = skips[key] == true && !isDone(key)

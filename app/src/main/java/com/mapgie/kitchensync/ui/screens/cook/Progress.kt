@@ -4,10 +4,11 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanJob
 import com.mapgie.kitchensync.engine.clockTime
-import com.mapgie.kitchensync.engine.nearest
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
+import java.time.Duration
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 /** Jobs that start together, and when, such as "Now" or "Next, in 5 min". */
 internal data class Moment(
@@ -36,7 +37,10 @@ internal data class Progress(
 internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress {
     val today = now.toLocalDate()
     val minute = now.hour * 60 + now.minute
-    val left = nearest(plan.serve - minute).takeIf { meal.day() == today && it in plan.end..plan.start }
+    // By date as well as time, because a late dinner can start the day before it's served
+    val serve = meal.day()?.atStartOfDay()?.plusMinutes(plan.serve.toLong())
+    val left = serve?.let { Duration.between(now.truncatedTo(ChronoUnit.MINUTES), it).toMinutes().toInt() }
+        ?.takeIf { it in plan.end..plan.start }
     fun at(before: Int) = clockTime(plan.serve, before)
     fun undone(job: PlanJob) = !job.keys.all(meal::isDone)
     val jobs = plan.jobs.filterNot(meal::hasSkipped)
@@ -47,7 +51,8 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
         if (meal.day() == today && minute > plan.serve) return Progress(null, note = "Serving time was ${meal.serve}.")
         val coming = together(jobs)
         if (coming.isEmpty()) return Progress(null, note = "Every step is skipped.")
-        val day = if (meal.day() == today) "First" else "First, ${dayText(meal.day(), today)}"
+        val starts = serve?.minusMinutes(coming[0].first.toLong())?.toLocalDate()
+        val day = if (starts == today) "First" else "First, ${dayText(starts, today)}"
         return Progress(
             left = null,
             main = coming[0].let { (before, jobs) -> Moment("$day at ${at(before)}", jobs) },

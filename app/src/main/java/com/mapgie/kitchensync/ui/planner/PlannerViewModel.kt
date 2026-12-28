@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** Shared by the planner's screens, so a half-finished food or meal survives moving between them. */
 class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() {
@@ -53,6 +54,12 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     fun setPackLasts(foodId: String, meals: Int?) = save { setPackLasts(foodId, meals) }
     fun restart(meal: Meal) = save { restart(meal) }
 
+    /** Begins [meal] this minute and opens it on the Cook screen. */
+    fun startNow(meal: Meal) {
+        cookingId = meal.id
+        save { startNow(meal.id, LocalDateTime.now())?.let { cookingId = it } }
+    }
+
     // Meals
 
     fun newMeal() {
@@ -64,7 +71,7 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     }
 
     fun cookAgain(meal: Meal) {
-        mealDraft = meal.copy(id = "", date = LocalDate.now().toString(), ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+        mealDraft = meal.uncooked().copy(id = "", date = LocalDate.now().toString())
     }
 
     /** Returns what's missing, or null once saved. */

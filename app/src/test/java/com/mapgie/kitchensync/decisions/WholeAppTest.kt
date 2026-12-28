@@ -6,13 +6,24 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.MainActivity
+import com.mapgie.kitchensync.data.model.CookMethod
+import com.mapgie.kitchensync.data.model.CookStep
+import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.ui.theme.AppTheme
 import com.mapgie.kitchensync.ui.theme.ChartColors
 import com.mapgie.kitchensync.ui.theme.buildCustomColorScheme
@@ -29,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 /** Opens the app itself, as someone who has just installed it. */
 @RunWith(RobolectricTestRunner::class)
@@ -86,6 +98,27 @@ class WholeAppTest {
             primary, secondary, tertiary, background, isDark = false,
         )
         assertTabsUse("the custom theme", AppTheme.CUSTOM, scheme)
+    }
+
+    @Test
+    @Decision("Start now makes the first step this minute, and all the other times shift with it.")
+    fun `starting a planned meal from Meals opens it on Cook with its first step due`() {
+        val planner = (app.activity.application as KitchenSyncApplication).plannerRepository
+        runBlocking {
+            planner.saveSettings(PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB))))
+            planner.saveFood(Food("rice", "Rice", cook = listOf(CookStep("hob", 12.0))))
+            planner.addMeal(Meal("curry", "Curry", LocalDate.now().plusDays(3).toString(), "18:00", items = listOf(MealItem("rice"))))
+        }
+        openTab("Meals")
+        app.waitUntil(10_000) { app.onAllNodesWithText("Start now").fetchSemanticsNodes().isNotEmpty() }
+        app.onNodeWithText("Start now").performClick()
+        app.onNodeWithText("Start Curry now?").assertIsDisplayed()
+        app.onNode(hasText("Start now") and hasAnyAncestor(isDialog())).performClick()
+
+        app.waitUntil(10_000) { app.onAllNodesWithText("Now", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        app.onNodeWithText("Curry").assertIsDisplayed()
+        app.onNodeWithText("Done").assertIsDisplayed()
+        app.onAllNodesWithText("Rice onto the hob").onFirst().assertIsDisplayed()
     }
 
     /** Anything that fills a good part of a tab has to be one of the theme's own colours. */

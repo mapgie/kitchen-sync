@@ -48,7 +48,8 @@ next time.
    add the foods. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
    moves to **Past meals** once its day is over.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
-   off as you go. If you run late, tap a time and enter when you really did it,
+   off as you go. To cook before or after the time you planned, choose **Start now** there or in
+   **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,
    and the rest moves to fit.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
