@@ -59,14 +59,20 @@ import com.mapgie.kitchensync.ui.theme.LocalChartColors
 @Composable
 fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(horizontal = Dimens.page), Arrangement.spacedBy(Dimens.related)) {
-        Text(
-            title,
-            Modifier.padding(horizontal = Dimens.line).semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        GroupLabel(title)
         AppCard(content = content)
     }
+}
+
+/** The label above a group of settings. */
+@Composable
+fun GroupLabel(title: String, modifier: Modifier = Modifier) {
+    Text(
+        title,
+        modifier.padding(horizontal = Dimens.line).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /**
@@ -120,7 +126,7 @@ fun SettingsSubScreenScaffold(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { Text(title, style = MaterialTheme.typography.headlineMedium) },
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,

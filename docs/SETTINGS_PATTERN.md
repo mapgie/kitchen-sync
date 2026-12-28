@@ -1,7 +1,7 @@
 # Settings screen pattern
 
-This is the reference structure for the Settings feature, modelled on GoFlo's
-implementation. New apps built from this template should follow this pattern
+This is the reference structure for the Settings feature, modelled on GoFlo's and choreDash-Android's
+implementations. New apps built from this template should follow this pattern
 rather than inventing a one-off layout, so Settings looks and behaves the same
 across apps.
 
