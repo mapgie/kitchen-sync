@@ -2,6 +2,7 @@ package com.mapgie.kitchensync.decisions
 
 import android.app.Application
 import android.content.ComponentName
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
@@ -78,6 +79,13 @@ class TimeEntryTest {
 
     private fun savedMeal() = runBlocking { planner.data.first().meals.single() }
 
+    /** Saving finishes on the main thread, which only runs here when it's told to. */
+    private fun waitForSave(done: (Meal) -> Boolean) = screen.waitUntil(5_000) {
+        screen.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        done(savedMeal())
+    }
+
     private fun assertNothingOverTheScreen() = screen.onAllNodes(isDialog()).assertCountEquals(0)
 
     @Test
@@ -97,7 +105,7 @@ class TimeEntryTest {
         assertTrue("the entry is ${entry.top - stepBox.bottom} below its step", (entry.top - stepBox.bottom).value < 80)
 
         screen.onNodeWithText("Save").performScrollTo().performClick()
-        screen.waitUntil(5_000) { savedMeal().log.isNotEmpty() }
+        waitForSave { it.log.isNotEmpty() }
         assertEquals(17 * 60 + 15, savedMeal().log["potatoes-c0"])
     }
 
@@ -112,7 +120,7 @@ class TimeEntryTest {
         assertNothingOverTheScreen()
         pick("Hour", from = "18", to = "19")
         screen.onNodeWithText("Save").performScrollTo().performClick()
-        screen.waitUntil(5_000) { savedMeal().serve == "19:00" }
+        waitForSave { it.serve == "19:00" }
     }
 
     @Test
