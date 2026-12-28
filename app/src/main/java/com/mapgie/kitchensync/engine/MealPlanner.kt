@@ -698,7 +698,7 @@ private class MealPlanner(
     /** Only for food that's left alone for a while. Steps you stand over, or that lead straight on, need no timer. */
     private fun countdowns(jobs: List<Job>, layouts: Map<String, Layout>): List<Countdown> {
         val cooking = dishes.flatMap { dish ->
-            val own = jobs.filter { it.dish === dish && it.kind != JobKind.PREP }
+            val own = jobs.filter { it.dish === dish && it.kind != JobKind.PREP && !meal.isSkipped(it.key) }
             own.filter { it.kind in TIMED || it.rests }.map { job ->
                 val later = own.filter { it.before < job.before }
                 val next = later.maxOfOrNull { it.before }

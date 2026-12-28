@@ -1,7 +1,8 @@
 {
   "bump": "minor",
   "added": [
-    "Name a quick timer as you set it, or rename any timer that's running"
+    "Name a quick timer as you set it, or rename any timer that's running",
+    "Skip a step you're not going to do, such as a turn. It stays in the list marked Skipped, its timer stops, nothing else moves, and you can undo it"
   ],
   "changed": [
     "Long steps you stand over, such as boiling pasta, now offer a timer"

@@ -52,7 +52,17 @@ data class PlanJob(
     val oven: Int?,
     /** It has happened, so its time is fixed. */
     val logged: Boolean,
-)
+) {
+    /** Food can do without these. Putting it in to cook, taking it out and heating the oven can't be left out. */
+    val canSkip get() = kind in SKIPPABLE && keys.none(COOKS::containsMatchIn)
+
+    private companion object {
+        val SKIPPABLE = setOf(JobKind.WAIT, JobKind.TURN, JobKind.DO, JobKind.PREP)
+
+        /** Food with nothing to do but serve it is a [JobKind.DO]. */
+        val COOKS = Regex("-c\\d+$")
+    }
+}
 
 enum class BarGroup { PREP, SIDE, OVEN, TOP }
 

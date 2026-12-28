@@ -7,6 +7,8 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.SpecialFrom
+import com.mapgie.kitchensync.data.model.SpecialStep
 import com.mapgie.kitchensync.data.planner.FakeDao
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.decisions.Decision
@@ -138,6 +140,44 @@ class CookingTimersTest {
         mine.timers.dismiss()
         mine.carryOn("18:00")
         assertEquals("Mine, Peas done", mine.phone.showing.single().title)
+    }
+
+    @Test
+    @Decision("Skipping a step stops its timer on both phones, moves nothing else, and can be undone.")
+    fun `skipping a step stops its timer, and the next one counts to the step after`() = runBlocking {
+        val turned = Food("peas", "Peas", cook = listOf(CookStep("hob", 30.0)), special = listOf(SpecialStep("Stir", 2, SpecialFrom.TIMES)))
+        repository.saveFood(turned)
+        suspend fun plan() = repository.data.first().let { planMeal(it.meals.single(), mapOf("peas" to turned), it.settings) }
+        repository.tick("tea", listOf("peas-c0"), true)
+        val before = plan()
+        now = at("17:30")
+        mine.timers.set(offer().rest())
+        theirs.timers.set(offer().full(now))
+        assertEquals(listOf("peas-s0-1"), offer().to)
+
+        // Not the step these are for
+        repository.skip("tea", listOf("peas-s0-2"), true)
+        mine.timers.refresh()
+        assertEquals(1, mine.timers.running.first().size)
+
+        repository.skip("tea", listOf("peas-s0-1"), true)
+        mine.timers.refresh()
+        theirs.timers.refresh()
+        assertTrue(mine.timers.running.first().isEmpty() && theirs.timers.running.first().isEmpty())
+        assertNull(mine.phone.wake)
+        assertEquals("Peas done", offer().title)
+        assertEquals(30, offer().minutes)
+        assertEquals(before.jobs, plan().jobs)
+
+        repository.skip("tea", listOf("peas-s0-1"), false)
+        assertEquals(listOf("peas-s0-1"), offer().to)
+
+        // Doing a skipped step after all is just doing it
+        repository.skip("tea", listOf("peas-s0-1"), true)
+        repository.tick("tea", listOf("peas-s0-1"), true)
+        repository.data.first().meals.single().let { assertTrue(it.isDone("peas-s0-1") && !it.isSkipped("peas-s0-1")) }
+        repository.tick("tea", listOf("peas-s0-1"), false)
+        assertTrue(!repository.data.first().meals.single().isSkipped("peas-s0-1"))
     }
 
     @Test
