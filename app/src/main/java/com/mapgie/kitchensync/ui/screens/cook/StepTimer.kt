@@ -35,7 +35,7 @@ internal fun StepTimer(
     onCancel: (CookTimer) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var choosing by rememberSaveable(offer.mealId, offer.from.joinToString()) { mutableStateOf(false) }
+    var choosing by rememberSaveable(offer.mealId, offer.from.joinToString(), offer.to.joinToString()) { mutableStateOf(false) }
     val running = timers.find { it.isFor(offer) }
     fun set(timer: CookTimer) { onSet(timer); choosing = false }
 

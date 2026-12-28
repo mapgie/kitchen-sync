@@ -89,6 +89,20 @@ class StartNowTest {
     }
 
     @Test
+    fun `a skipped step takes no time, so the first one still to do is now`() {
+        val heat = plan(meal).jobs.first()
+        val skipped = start(meal.copy(skips = heat.keys.associateWith { true }))!!
+        val next = plan(meal).jobs.filter { it.before < heat.before }.maxOf { it.before }
+        assertEquals(noon.withSecond(0).plusMinutes(next.toLong()), skipped.serve)
+        assertEquals("Now", progress(plan(skipped.meal), skipped.meal, noon).main?.label)
+
+        val unpeeled = meal.copy(skips = mapOf("potatoes-p0" to true))
+        assertEquals(0, start(unpeeled, first = peeled)!!.prep)
+        // Cooking it another day starts with nothing skipped
+        assertEquals(emptyMap<String, Boolean>(), start(unpeeled.copy(date = "2025-12-27"))!!.meal.skips)
+    }
+
+    @Test
     fun `starting late in the evening serves tomorrow, and says what to do now`() {
         val late = saturday.atTime(23, 30)
         val start = start(now = late)!!

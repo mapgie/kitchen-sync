@@ -87,6 +87,8 @@ data class Meal(
     val days: Int = 1,
     val items: List<MealItem> = emptyList(),
     val ticks: Map<String, Boolean> = emptyMap(),
+    /** Jobs nobody is going to do. They keep their place, and nothing else moves. */
+    val skips: Map<String, Boolean> = emptyMap(),
     /** Job key to the minute of the day it happened: the time entered, or the planned one when it was just ticked. */
     val log: Map<String, Int> = emptyMap(),
     /** Job key to the oven, counting from 0, it was done in. The plan keeps that food there. */
@@ -95,7 +97,11 @@ data class Meal(
     val extra: Int = 0,
 ) {
     /** The same plan with nothing done yet, for cooking it from the beginning. */
-    fun uncooked() = copy(ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+
+    fun isDone(key: String) = ticks[key] == true
+    /** A tick wins, in case one phone skips a step as the other does it. */
+    fun isSkipped(key: String) = skips[key] == true && !isDone(key)
 }
 
 data class Category(

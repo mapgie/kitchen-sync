@@ -1,0 +1,15 @@
+{
+  "bump": "minor",
+  "added": [
+    "Name a quick timer as you set it, or rename any timer that's running",
+    "Skip a step you're not going to do, such as a turn. It stays in the list marked Skipped, its timer stops, nothing else moves, and you can undo it",
+    "Food with something to do part-way through its cooking also offers a timer for the whole cooking time, which runs beside the one for the next step",
+    "Recent timers. The Timers tab lists the last 20 that ended on this phone, how long each was and how it ended, and can start one again with the same name and length"
+  ],
+  "changed": [
+    "Long steps you stand over, such as boiling pasta, now offer a timer"
+  ],
+  "fixed": [
+    "Ticking off a step no longer moves the turns of food that's already cooking"
+  ]
+}

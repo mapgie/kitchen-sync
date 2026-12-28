@@ -32,6 +32,7 @@ class CookingTimers(
     private val ringingNow = MutableStateFlow(emptyList<CookTimer>())
 
     val running = phone.timers
+    val past = phone.past
 
     /**
      * What's ringing. The sound and the full screen both follow this and nothing else, so
@@ -47,14 +48,22 @@ class CookingTimers(
 
     /** Replaces any timer already running for the same wait. */
     suspend fun set(timer: CookTimer) = lock.withLock {
-        phone.save(running.first().filterNot { it.isSameWait(timer.mealId, timer.from) } + timer)
+        phone.save(running.first().filterNot { it.isSameWait(timer.mealId, timer.from, timer.to) } + timer.copy(started = clock()))
         wakeForNext(tidied())
     }
 
     suspend fun cancel(timer: CookTimer) = lock.withLock {
-        phone.save(running.first() - timer)
+        val before = running.first()
+        phone.save(before - timer)
+        if (timer in before) remember(listOf(timer.past(Ending.CANCELLED, clock())))
         wakeForNext(tidied())
     }
+
+    suspend fun rename(timer: CookTimer, name: String) = lock.withLock {
+        phone.save(running.first().map { if (it == timer) it.copy(title = name.trim()) else it })
+    }
+
+    suspend fun forgetPast() = lock.withLock { phone.savePast(emptyList()) }
 
     /** Rings whatever has run out, having first asked whether its step was ticked on the other phone. */
     suspend fun ring() {
@@ -74,6 +83,7 @@ class CookingTimers(
             if (phone.ring(ringing.value)) {
                 // Forgotten once it has rung, so there's nothing left that could ring again
                 phone.save(left - due.toSet())
+                remember(due.map { it.past(Ending.RANG, clock()) })
                 wakeForNext(left - due.toSet())
             } else {
                 ringingNow.update { it - due.toSet() }
@@ -101,10 +111,15 @@ class CookingTimers(
         }
         val saved = running.first()
         val now = clock()
-        val left = saved.map { it.following(data, now, ZoneId.systemDefault()) }
-            .filter { !it.isOver(data) && it.ends >= now.minus(TOO_LATE) }
+        val (over, going) = saved.map { it.following(data, now, ZoneId.systemDefault()) }.partition { it.isOver(data) }
+        val (missed, left) = going.partition { it.ends < now.minus(TOO_LATE) }
         if (left != saved) phone.save(left)
+        remember(missed.map { it.past(Ending.MISSED, it.ends) } + over.map { it.past(it.endingIn(data), now) })
         return left
+    }
+
+    private suspend fun remember(ended: List<PastTimer>) {
+        if (ended.isNotEmpty()) phone.savePast(past.first().adding(ended))
     }
 
     private fun wakeForNext(timers: List<CookTimer>) = phone.wakeAt(timers.minOfOrNull { it.ends })

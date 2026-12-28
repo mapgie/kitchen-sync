@@ -6,6 +6,9 @@ import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.ui.planner.day
 import java.time.LocalDateTime
 
+/** When the first step that isn't skipped is, in minutes before serving. Null when there's none. */
+fun MealPlan.begins(meal: Meal): Int? = jobs.filterNot { it.keys.all(meal::isSkipped) }.maxOfOrNull { it.before }
+
 /** What starting a meal this minute would do to it. */
 data class StartNow(
     /** The meal with its new date and serving time. A new cook of it when [again] is set, still with the old id. */
@@ -20,21 +23,22 @@ data class StartNow(
 
 /**
  * Moves [meal] so that it begins at [now], keeping every step as far from serving as it was.
- * Any prep to do first and not yet ticked comes before the first timed step.
+ * Any prep to do first comes before the first timed step. Steps that are skipped take no time,
+ * and prep that's ticked has been done.
  *
  * Null when there's nothing to time, or when it's already being cooked: a ticked step has
  * happened, so the rest is moved by logging times or changing the serving time.
  */
 fun startNow(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings, now: LocalDateTime): StartNow? {
-    val again = meal.day()?.let { it < now.toLocalDate() } == true || meal.ticks[SERVE_KEY] == true
+    val again = meal.day()?.let { it < now.toLocalDate() } == true || meal.isDone(SERVE_KEY)
     val fresh = if (again) meal.uncooked() else meal
     val plan = planMeal(fresh, foods, settings)
-    if (plan.jobs.isEmpty()) return null
-    if (fresh.log.isNotEmpty() || plan.jobs.any { job -> job.keys.any { fresh.ticks[it] == true } }) return null
+    val begins = plan.begins(fresh) ?: return null
+    if (fresh.log.isNotEmpty() || plan.jobs.any { job -> job.keys.any(fresh::isDone) }) return null
 
-    val prep = plan.before.filter { fresh.ticks[it.key] != true }.sumOf { it.minutes }
+    val prep = plan.before.filterNot { fresh.isDone(it.key) || fresh.isSkipped(it.key) }.sumOf { it.minutes }
     val firstStep = now.withSecond(0).withNano(0).plusMinutes(prep.toLong())
-    val serve = firstStep.plusMinutes(plan.start.toLong())
+    val serve = firstStep.plusMinutes(begins.toLong())
     return StartNow(
         // The date is the day it's served, which late in the evening is tomorrow
         meal = fresh.copy(date = serve.toLocalDate().toString(), serve = clockTime(serve.hour * 60 + serve.minute, 0)),
