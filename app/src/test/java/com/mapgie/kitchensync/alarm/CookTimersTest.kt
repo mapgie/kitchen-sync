@@ -59,17 +59,37 @@ class CookTimersTest {
     @Test
     @Decision("Set timer stays until the step it's for is ticked off.")
     fun `each step offers a timer for the next one, until that one is ticked`() {
-        assertEquals(listOf("Potatoes: turn"), offers(potatoes, "potatoes-c0").map { it.title })
-        assertEquals(listOf("Potatoes out"), offers(potatoes, "potatoes-c0", "potatoes-s0").map { it.title })
+        fun next(vararg ticked: String) = offers(potatoes, *ticked).filter { it.from == listOf(ticked.last()) }.map { it.title }
+        // The second is for the whole time in the oven
+        assertEquals(listOf("Potatoes: turn", "Potatoes out"), next("potatoes-c0"))
+        assertEquals(listOf("Potatoes out"), next("potatoes-c0", "potatoes-s0"))
         assertTrue(offers(potatoes, "potatoes-c0", "potatoes-s0", "potatoes-out").isEmpty())
         // The turn was skipped, but the potatoes are out
         assertTrue(offers(potatoes, "potatoes-c0", "potatoes-out").isEmpty())
     }
 
     @Test
+    @Decision("Food with steps part-way through its cooking also offers a timer for the whole cooking time.")
+    fun `carrots that need a sachet after 8 minutes offer both 8 and 30 minutes`() {
+        val carrots = Food(
+            "carrots", "Carrots", cook = listOf(CookStep("oven", 30.0, temp = "200")),
+            special = listOf(SpecialStep("Pour sachet", 8, SpecialFrom.START)),
+        )
+        fun fromStart(vararg ticked: String) =
+            offers(carrots, *ticked).filter { it.from == listOf("carrots-c0") }.map { it.title to it.minutes }
+        val whole = "Carrots out" to 30
+        assertEquals(listOf("Carrots: pour sachet", "Carrots out"), fromStart("carrots-c0").map { it.first })
+        assertEquals(whole, fromStart("carrots-c0").last())
+        assertEquals(listOf(whole), fromStart("carrots-c0", "carrots-s0"))
+        assertTrue(fromStart("carrots-c0", "carrots-s0", "carrots-out").isEmpty())
+        // Without a step part-way there's only the one
+        assertEquals(1, offers(carrots.copy(special = emptyList()), "carrots-c0").size)
+    }
+
+    @Test
     @Decision("A timer can be the whole wait, or the time remaining as if it had been set straight away.")
     fun `a timer set late can run the whole wait or only what remains`() {
-        val turn = offers(potatoes, "potatoes-c0").single()
+        val turn = offers(potatoes, "potatoes-c0").first()
         val late = at("17:19")
         assertEquals(20, turn.minutes)
         assertEquals(at("17:39"), turn.full(late).ends)
@@ -79,7 +99,7 @@ class CookTimersTest {
 
     @Test
     fun `time remaining isn't offered when it's the same as the whole wait, or gone`() {
-        val turn = offers(potatoes, "potatoes-c0").single()
+        val turn = offers(potatoes, "potatoes-c0").first()
         assertNull(turn.remaining(at("17:15")))
         assertNull(turn.remaining(at("17:40")))
     }
@@ -186,8 +206,8 @@ class CookTimersTest {
 
     @Test
     fun `the top of the Cook screen shows only the timers for what was done last`() {
-        assertEquals(listOf("Potatoes: turn"), latestOffers(offers(potatoes, "potatoes-c0")).map { it.title })
-        val both = listOf(offers(potatoes, "heat0").single(), offers(potatoes, "potatoes-c0").single())
+        assertEquals(listOf("Potatoes: turn", "Potatoes out"), latestOffers(offers(potatoes, "potatoes-c0")).map { it.title })
+        val both = listOf(offers(potatoes, "heat0").single(), offers(potatoes, "potatoes-c0").first())
         assertEquals(listOf("Potatoes: turn"), latestOffers(both).map { it.title })
     }
 
@@ -199,7 +219,7 @@ class CookTimersTest {
 
     @Test
     fun `running timers survive being saved, and damaged ones are left out rather than crashing`() {
-        val potatoTimer = offers(potatoes, "potatoes-c0").single()
+        val potatoTimer = offers(potatoes, "potatoes-c0").first()
         val timers = listOf(potatoTimer.full(at("17:15")), potatoTimer.rest(), quickTimer(5, at("17:15")))
         assertEquals(timers, decodeTimers(timers.encode()))
         assertEquals(emptyList<CookTimer>(), decodeTimers("not json"))

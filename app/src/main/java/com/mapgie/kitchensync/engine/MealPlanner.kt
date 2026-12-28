@@ -699,14 +699,14 @@ private class MealPlanner(
     private fun countdowns(jobs: List<Job>, layouts: Map<String, Layout>): List<Countdown> {
         val cooking = dishes.flatMap { dish ->
             val own = jobs.filter { it.dish === dish && it.kind != JobKind.PREP && !meal.isSkipped(it.key) }
-            own.filter { it.kind in TIMED || it.rests }.map { job ->
+            own.filter { it.kind in TIMED || it.rests }.flatMap { job ->
                 val later = own.filter { it.before < job.before }
                 val next = later.maxOfOrNull { it.before }
                 val layout = layouts.getValue(dish.id)
                 val wait = layout.waits.find { it.key == job.key }
                 // Started early, so it's done before there's anything to do with it
                 val early = wait != null && next != null && wait.enough > next
-                Countdown(
+                val step = Countdown(
                     from = job.key,
                     to = later.filter { it.before == next }.map { it.key },
                     starts = job.before,
@@ -717,6 +717,8 @@ private class MealPlanner(
                     title = if (early) "${job.title} for ${minutesText(job.before - wait.enough)}" else null,
                     detail = if (early) "Next: ${later.first { it.before == next }.title}." else "",
                 )
+                val isInterrupted = job.kind == JobKind.IN && later.any { it.before == next && it.kind == JobKind.TURN }
+                listOfNotNull(step, if (isInterrupted) wholeCook(job, later, layout) else null)
             }
         }
         val heating = jobs.filter { it.kind == JobKind.HEAT }.mapNotNull { heat ->
@@ -741,6 +743,20 @@ private class MealPlanner(
             val followsOn = it.title == null && it.to.any(intoNextStage::contains) && it.from in intoNextStage
             it.starts - it.ends >= if (followsOn) LONG_STAGE else LONG_WAIT
         }
+    }
+
+    /** From putting food in to the end of that cooking, whatever is done to it on the way. */
+    private fun wholeCook(job: Job, later: List<Job>, layout: Layout): Countdown {
+        val after = later.filter { it.kind != JobKind.TURN }
+        val next = after.maxOfOrNull { it.before }
+        return Countdown(
+            from = job.key,
+            to = after.filter { it.before == next }.map { it.key },
+            starts = job.before,
+            ends = max(next ?: Int.MIN_VALUE, layout.endOf(job)),
+            food = layout.dish.name,
+            overWhen = after.map { it.key },
+        )
     }
 
     /** The plan can leave a minute to move food on, but it's ready to move before that. */

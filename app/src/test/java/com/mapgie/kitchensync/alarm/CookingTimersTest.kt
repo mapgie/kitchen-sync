@@ -75,11 +75,13 @@ class CookingTimersTest {
         repository.addMeal(Meal("tea", "Tea", date = "$today", serve = "18:00", items = listOf(MealItem("peas"))))
     }
 
-    private suspend fun offer(): TimerOffer {
+    private suspend fun offers(): List<TimerOffer> {
         val data = repository.data.first()
         val meal = data.meals.single()
-        return timerOffers(planMeal(meal, data.foods.associateBy { it.id }, data.settings), meal, today, zone).single()
+        return timerOffers(planMeal(meal, data.foods.associateBy { it.id }, data.settings), meal, today, zone)
     }
+
+    private suspend fun offer() = offers().first()
 
     /** Opens the app and wakes it at each of [times]. */
     private suspend fun Cook.carryOn(vararg times: String) = times.forEach {
@@ -143,6 +145,29 @@ class CookingTimersTest {
     }
 
     @Test
+    @Decision("The whole cooking timer runs beside the one for the next step, and only the end of cooking ends it.")
+    fun `doing or skipping a step part-way leaves the whole cooking timer running`() = runBlocking {
+        repository.saveFood(Food("peas", "Peas", cook = listOf(CookStep("hob", 30.0)), special = listOf(SpecialStep("Stir", 2, SpecialFrom.TIMES))))
+        repository.tick("tea", listOf("peas-c0"), true)
+        now = at("17:25")
+        val (stir, whole) = offers()
+        mine.timers.set(stir.rest())
+        mine.timers.set(whole.rest())
+        suspend fun left(): List<String> { mine.timers.refresh(); return mine.timers.running.first().map { it.title } }
+        assertEquals(listOf("Peas: stir", "Peas done"), left())
+        // Setting it again replaces it, and not the other one
+        mine.timers.set(whole.full(now))
+        assertEquals(2, left().size)
+
+        repository.skip("tea", listOf("peas-s0-1"), true)
+        assertEquals(listOf("Peas done"), left())
+        repository.tick("tea", listOf("peas-s0-2"), true)
+        assertEquals(listOf("Peas done"), left())
+        repository.tick("tea", listOf("peas-out"), true)
+        assertTrue(left().isEmpty())
+    }
+
+    @Test
     @Decision("Skipping a step stops its timer on both phones, moves nothing else, and can be undone.")
     fun `skipping a step stops its timer, and the next one counts to the step after`() = runBlocking {
         val turned = Food("peas", "Peas", cook = listOf(CookStep("hob", 30.0)), special = listOf(SpecialStep("Stir", 2, SpecialFrom.TIMES)))
@@ -165,7 +190,7 @@ class CookingTimersTest {
         theirs.timers.refresh()
         assertTrue(mine.timers.running.first().isEmpty() && theirs.timers.running.first().isEmpty())
         assertNull(mine.phone.wake)
-        assertEquals("Peas done", offer().title)
+        assertEquals(listOf("Peas done"), offers().map { it.title })
         assertEquals(30, offer().minutes)
         assertEquals(before.jobs, plan().jobs)
 

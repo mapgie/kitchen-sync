@@ -47,7 +47,7 @@ class CookingTimers(
 
     /** Replaces any timer already running for the same wait. */
     suspend fun set(timer: CookTimer) = lock.withLock {
-        phone.save(running.first().filterNot { it.isSameWait(timer.mealId, timer.from) } + timer)
+        phone.save(running.first().filterNot { it.isSameWait(timer.mealId, timer.from, timer.to) } + timer)
         wakeForNext(tidied())
     }
 

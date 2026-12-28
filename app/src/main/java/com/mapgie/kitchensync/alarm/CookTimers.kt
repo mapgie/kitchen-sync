@@ -71,11 +71,12 @@ data class CookTimer(
     /** The jobs it's for. Skipping them stops it. */
     val to: List<String> = emptyList(),
 ) {
-    /** The same wait, whichever length was chosen. */
-    fun isSameWait(meal: String, jobs: List<String>) = mealId == meal && jobs.any { it in from }
+    /** The same wait, whichever length was chosen. One step can start two: to the next step, and to the end of cooking. */
+    fun isSameWait(meal: String, from: List<String>, to: List<String>) =
+        mealId == meal && from.any { it in this.from } && (to.any { it in this.to } || to.isEmpty() && this.to.isEmpty())
 }
 
-fun CookTimer.isFor(offer: TimerOffer) = isSameWait(offer.mealId, offer.from)
+fun CookTimer.isFor(offer: TimerOffer) = isSameWait(offer.mealId, offer.from, offer.to)
 
 /** Steps that are ticked, whose next step isn't. Each stays until the step it's for is ticked off. */
 fun timerOffers(plan: MealPlan, meal: Meal, today: LocalDate, zone: ZoneId): List<TimerOffer> {
