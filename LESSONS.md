@@ -56,6 +56,24 @@ Hardcoded colours in `TextStyle` entries override Material3's `LocalContentColor
 **Set one alarm for the next moment and work out what to ring when it goes off**
 One alarm per item means finding and cancelling the old ones whenever the plan changes, and any that's missed rings for something already done. Instead keep a single alarm for the earliest moment, recompute from the data when it fires, ring what's due, and set the next. Remember what rang and when, so that an item moved later can ring again and one that hasn't moved can't.
 
+**Each phone remembers its own ringing. Never write it to the shared data**
+In choreDash, one phone's alarm marked a shared reminder as done, which silenced every other device. Ringing isn't doing. Only a person pressing Done may change what others see. What has rung stays on the phone that rang. When taking such a write out, find everything that reads it first: choreDash's restart pass relied on the shared mark, and without it would have rung every past reminder again.
+
+**An alert counts as sent only once it has been delivered**
+choreDash marked an alert as sent even when sending failed, so it was never tried again. Record it after delivery succeeds and try again if it doesn't, with a pause so that a lasting failure can't loop. Setting the next alarm mustn't depend on this one working. Android drops a notification without an error when notifications are off, so check for that rather than wait for an exception.
+
+**Remember when something rang, not just that it did**
+A yes or no "has fired" flag stays set when the time is changed, so choreDash didn't ring again at the new time. Compare the time it rang with the time it's due now: moved later means ring again. Something ticked off never rings, whatever its time does. Compare times, not text, because Supabase returns the same time written differently, and compare in milliseconds, because that's what alarms are set in.
+
+**A new or restarted phone doesn't know what it missed, so limit how late an alarm may ring**
+With no record of past rings, everything overdue looks due. choreDash allows 7 days. A cooking step is no use after 10 minutes (`TOO_LATE`).
+
+**Editing something mustn't lose the record of its alarm**
+choreDash rebuilt the record on every edit, so renaming a task made its old alarm ring again. Update records in place. Here the record is kept by meal and step id, which a rename leaves alone.
+
+**Save first, then silence the alarm**
+The other way round, a failed save leaves something that isn't done and no longer rings. Done and Again in 2 min both save before they clear the alarm.
+
 **supabase-kt puts the sign-in down when the app leaves the screen, so background syncs aren't signed in**
 Its lifecycle callbacks set the session to `LoadingFromStorage` on stop and only reload it on start. Until then `awaitInitialization()` never returns and requests go out without a user. Work that runs in the background has to call `loadFromStorage(autoRefresh = false)` itself, and renew the session if it has expired. A freshly started process does load it, so testing with the app force-closed hides this.
 

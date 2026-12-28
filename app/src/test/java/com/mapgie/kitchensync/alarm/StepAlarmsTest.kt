@@ -125,6 +125,22 @@ class StepAlarmsTest {
     }
 
     @Test
+    fun `a ticked step never rings again, even if serving moves later`() {
+        val rung = AlarmMemory().afterRinging(plan("17:35").due, at("17:35"))
+        val later = dinner.copy(serve = "18:30", ticks = mapOf("potatoes-s0" to true))
+        assertFalse(steps(later).any { "potatoes-s0" in it.keys })
+        assertFalse("potatoes-s0" in plan("18:05", later, rung).dueKeys())
+    }
+
+    @Test
+    fun `an alarm that couldn't be delivered is tried again a minute later`() {
+        val plan = plan("17:35")
+        assertEquals("17:36", time(plan.ringAt(at("17:35"), failed = true)))
+        assertEquals("17:35", time(plan.ringAt(at("17:35"))))
+        assertEquals(listOf("potatoes-s0"), plan("17:36").dueKeys())
+    }
+
+    @Test
     fun `a step brought forward past now rings straight away`() {
         val early = dinner.copy(log = mapOf("potatoes-c0" to 16 * 60 + 50), ticks = mapOf("potatoes-c0" to true, "potatoes-s0" to true))
         assertEquals(listOf("potatoes-out"), plan("17:32", early).dueKeys())

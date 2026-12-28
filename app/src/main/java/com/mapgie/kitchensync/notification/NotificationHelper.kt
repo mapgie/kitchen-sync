@@ -80,14 +80,17 @@ object NotificationHelper {
 
     /**
      * Shows [alert], and rings if that's the [style]. Only call it as an alarm goes off:
-     * that's what lets the ringing start with the app closed.
+     * that's what lets the ringing start with the app closed. Returns false if nobody will notice it.
      */
     // Without permission Android drops the notification. The Cook and Alarms screens ask for it.
     @SuppressLint("MissingPermission")
-    fun deliver(context: Context, alert: Alert, style: AlarmStyle) {
+    fun deliver(context: Context, alert: Alert, style: AlarmStyle): Boolean {
         val notification = notificationFor(context, alert, style)
-        if (style == AlarmStyle.ALARM && AlarmRingService.start(context, alert.notifyId, notification)) return
-        NotificationManagerCompat.from(context).notify(alert.notifyId, notification)
+        if (style == AlarmStyle.ALARM && AlarmRingService.start(context, alert.notifyId, notification)) return true
+        val notifications = NotificationManagerCompat.from(context)
+        if (!notifications.areNotificationsEnabled()) return false
+        notifications.notify(alert.notifyId, notification)
+        return true
     }
 
     /** Stops the ringing, if it's this alert that's ringing, and takes its notification away. */

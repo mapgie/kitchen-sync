@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.alarm
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -48,15 +49,21 @@ class AlarmActivity : ComponentActivity() {
         setContent {
             SavedTheme(app.preferencesStore, prefs) {
                 alert?.let { shown ->
-                    fun answer(how: suspend CookingAlarms.(Alert) -> Unit) {
-                        // In the app's scope, because this screen is closing
-                        app.appScope.launch { app.cookingAlarms.how(shown) }
-                        finish()
+                    fun answer(how: suspend CookingAlarms.(Alert, onSaved: () -> Unit) -> Unit) {
+                        // In the app's scope, because this screen closes once it's saved. If it
+                        // can't be saved, the screen stays and goes on ringing.
+                        app.appScope.launch {
+                            try {
+                                app.cookingAlarms.how(shown) { runOnUiThread { finish() } }
+                            } catch (e: Exception) {
+                                Log.e("CookingAlarms", "Answer not saved", e)
+                            }
+                        }
                     }
                     AlarmScreen(
                         alert = shown,
-                        onDone = { answer { done(it) } },
-                        onSnooze = { answer { snooze(it) } },
+                        onDone = { answer { alert, saved -> done(alert, saved) } },
+                        onSnooze = { answer { alert, saved -> snooze(alert, saved) } },
                         onStop = { NotificationHelper.clear(this, shown.notifyId); finish() },
                     )
                 }

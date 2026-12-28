@@ -1,6 +1,7 @@
 package com.mapgie.kitchensync.alarm
 
 import android.content.Context
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
@@ -62,11 +63,16 @@ class CookingAlarms(
         lock.withLock {
             val now = situation.first()
             val due = alarmPlan(steps(now), memory.read(), Instant.now()).due
-            if (due.isNotEmpty()) {
+            // Only what really rang counts as rung. Anything else is tried again, and a failure
+            // must never stop the next alarm being set.
+            val rang = due.isNotEmpty() && try {
                 NotificationHelper.deliver(context, alertFor(due), style())
-                memory.write(memory.read().afterRinging(due, Instant.now()))
+            } catch (e: Exception) {
+                Log.e("CookingAlarms", "Alarm not delivered", e)
+                false
             }
-            set(now)
+            if (rang) memory.write(memory.read().afterRinging(due, Instant.now()))
+            set(now, failed = due.isNotEmpty() && !rang)
         }
     }
 
@@ -77,26 +83,27 @@ class CookingAlarms(
         lock.withLock { set(situation.first()) }
     }
 
-    /** Ticks the steps off, here and on the other phone. */
-    suspend fun done(alert: Alert) {
-        NotificationHelper.clear(context, alert.notifyId)
+    /** Ticks the steps off, here and on the other phone. Saved first: if that fails, it goes on ringing. */
+    suspend fun done(alert: Alert, onSaved: () -> Unit = {}) {
         keysByMeal(alert.tickIds).forEach { (meal, keys) -> repository.tick(meal, keys, true) }
+        NotificationHelper.clear(context, alert.notifyId)
+        onSaved()
         withTimeoutOrNull(ASK_FOR_MS) { sharing.syncOnce() }
     }
 
-    suspend fun snooze(alert: Alert) {
-        NotificationHelper.clear(context, alert.notifyId)
+    suspend fun snooze(alert: Alert, onSaved: () -> Unit = {}) {
         lock.withLock {
             memory.write(memory.read().snooze(alert.ids, Instant.now().plus(SNOOZE)))
             set(situation.first())
         }
+        NotificationHelper.clear(context, alert.notifyId)
+        onSaved()
     }
 
-    suspend fun ringTest() = NotificationHelper.deliver(
-        context,
-        Alert(emptyList(), emptyList(), "Test alarm", "This is how a cooking step will sound.", Instant.now()),
-        style(),
-    )
+    suspend fun ringTest() {
+        val alert = Alert(emptyList(), emptyList(), "Test alarm", "This is how a cooking step will sound.", Instant.now())
+        NotificationHelper.deliver(context, alert, style())
+    }
 
     fun testIn(seconds: Long) = scheduler.testAt(Instant.now().plusSeconds(seconds))
 
@@ -105,10 +112,10 @@ class CookingAlarms(
     private fun steps(now: Situation) =
         if (now.on) stepAlarms(now.data, LocalDate.now(), ZoneId.systemDefault()) else emptyList()
 
-    private suspend fun set(now: Situation) {
+    private suspend fun set(now: Situation, failed: Boolean = false) {
         val steps = steps(now)
         val plan = alarmPlan(steps, memory.read(), Instant.now())
-        scheduler.ringAt(plan.nextRing)
+        scheduler.ringAt(plan.ringAt(Instant.now(), failed))
         scheduler.checkAt(plan.nextCheck.takeIf { now.shared })
         NotificationHelper.clearFinished(context, steps.flatMapTo(HashSet()) { it.ids })
     }

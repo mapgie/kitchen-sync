@@ -134,7 +134,11 @@ data class AlarmPlan(
     val nextRing: Instant?,
     /** When to look for changes from the other phone, if this one is asleep. */
     val nextCheck: Instant?,
-)
+) {
+    /** When to wake up and ring. After a ring that [failed], it waits a moment before trying again. */
+    fun ringAt(now: Instant, failed: Boolean = false): Instant? =
+        nextRing?.let { if (failed) maxOf(it, now.plus(RETRY)) else it }
+}
 
 fun alarmPlan(steps: List<StepAlarm>, memory: AlarmMemory, now: Instant): AlarmPlan {
     val rings = steps.mapNotNull { step -> step.nextRing(memory)?.let { step to it } }
@@ -159,6 +163,8 @@ private fun StepAlarm.nextRing(memory: AlarmMemory): Instant? {
 
 /** Steps missed by more than this, say with the phone switched off, are left alone. */
 private val TOO_LATE = Duration.ofMinutes(10)
+
+private val RETRY = Duration.ofMinutes(1)
 
 /** The plan shuffles steps by a minute to keep them apart. That isn't worth ringing twice for. */
 private val NUDGE = Duration.ofSeconds(90)
