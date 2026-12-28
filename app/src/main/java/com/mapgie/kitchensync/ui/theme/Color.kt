@@ -40,10 +40,12 @@ enum class AppTheme(
 ) {
     // ── Classic palettes ──────────────────────────────────────────────────────
     // Light
+    PEACH_LILAC("Peach & Lilac", ThemeGroup.LIGHT,   0xFF7A3B78L),
     CORAL("Coral",         ThemeGroup.LIGHT,         0xFFC35040L),
     TURQUOISE("Teal",      ThemeGroup.LIGHT,         0xFF00747CL),
     GREEN("Sage",          ThemeGroup.LIGHT,         0xFF4F7D2BL),
     // Dark
+    PEACH_LILAC_DARK("Peach & Lilac", ThemeGroup.DARK, 0xFFF2B0EAL, isDark = true),
     CORAL_DARK("Coral",       ThemeGroup.DARK,       0xFFFFB4A4L, isDark = true),
     TURQUOISE_DARK("Teal",    ThemeGroup.DARK,       0xFF80D5DBL, isDark = true),
     GREEN_DARK("Sage",        ThemeGroup.DARK,       0xFFACD888L, isDark = true),
@@ -79,6 +81,7 @@ enum class AppTheme(
 
     // ── System auto (palette-matched, follows device light/dark preference) ───
     SYSTEM("Follow system",                  ThemeGroup.SYSTEM, 0xFF80D5DBL),
+    PEACH_LILAC_SYSTEM("Follow system",      ThemeGroup.SYSTEM, 0xFFF2B0EAL),
     CORAL_SYSTEM("Follow system",            ThemeGroup.SYSTEM, 0xFFFFB4A4L),
     GREEN_SYSTEM("Follow system",            ThemeGroup.SYSTEM, 0xFFACD888L),
     SUMMER_CANDY_SYSTEM("Follow system",     ThemeGroup.SYSTEM, 0xFFFFB1CAL),
@@ -101,6 +104,61 @@ enum class AppTheme(
 }
 
 // ── Classic light color schemes ───────────────────────────────────────────────
+
+// Peach & Lilac: the app's own colours, from the icon's two bowls and the plum where they overlap
+private val PeachLilacLight = lightColorScheme(
+    primary             = Color(0xFF7A3B78),
+    onPrimary           = Color(0xFFFFFFFF),
+    primaryContainer    = Color(0xFFFFD6F8),
+    onPrimaryContainer  = Color(0xFF34002F),
+    secondary           = Color(0xFF6650A8),
+    onSecondary         = Color(0xFFFFFFFF),
+    secondaryContainer  = Color(0xFFE9DEFF),
+    onSecondaryContainer= Color(0xFF21005C),
+    tertiary            = Color(0xFFA5501F),
+    onTertiary          = Color(0xFFFFFFFF),
+    tertiaryContainer   = Color(0xFFFFDBC9),
+    onTertiaryContainer = Color(0xFF351000),
+    background          = Color(0xFFFFFBF7),
+    onBackground        = Color(0xFF241A22),
+    surface             = Color(0xFFFFFBF7),
+    onSurface           = Color(0xFF241A22),
+    surfaceVariant      = Color(0xFFF1DFE6),
+    onSurfaceVariant    = Color(0xFF51434D),
+    outline             = Color(0xFF83737E),
+    surfaceContainerLowest= Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFF5EE),
+    surfaceContainer    = Color(0xFFFCEEE8),
+    surfaceContainerHigh= Color(0xFFF9E9E8),
+    surfaceContainerHighest= Color(0xFFF5E4E8),
+)
+
+private val PeachLilacDark = darkColorScheme(
+    primary             = Color(0xFFF2B0EA),
+    onPrimary           = Color(0xFF4B0B49),
+    primaryContainer    = Color(0xFF632561),
+    onPrimaryContainer  = Color(0xFFFFD6F8),
+    secondary           = Color(0xFFCDBDFF),
+    onSecondary         = Color(0xFF36207A),
+    secondaryContainer  = Color(0xFF4D388F),
+    onSecondaryContainer= Color(0xFFE9DEFF),
+    tertiary            = Color(0xFFFFB68F),
+    onTertiary          = Color(0xFF562000),
+    tertiaryContainer   = Color(0xFF7A3305),
+    onTertiaryContainer = Color(0xFFFFDBC9),
+    background          = Color(0xFF1A1119),
+    onBackground        = Color(0xFFEEDFE8),
+    surface             = Color(0xFF1A1119),
+    onSurface           = Color(0xFFEEDFE8),
+    surfaceVariant      = Color(0xFF50434D),
+    onSurfaceVariant    = Color(0xFFD3C2CE),
+    outline             = Color(0xFF9C8D98),
+    surfaceContainerLowest= Color(0xFF140C13),
+    surfaceContainerLow = Color(0xFF231922),
+    surfaceContainer    = Color(0xFF271D26),
+    surfaceContainerHigh= Color(0xFF322730),
+    surfaceContainerHighest= Color(0xFF3D323B),
+)
 
 // Coral: vivid coral reef — coral red · lagoon teal · vivid rose-magenta
 private val CoralLight = lightColorScheme(
@@ -956,6 +1014,60 @@ private val BeachVibesDarkWcag = darkColorScheme(
 )
 
 // ── Peach Melba WCAG ──────────────────────────────────────────────────────────
+private val PeachLilacLightWcag = lightColorScheme(
+    primary             = Color(0xFF59205A),
+    onPrimary           = Color(0xFFFFFFFF),
+    primaryContainer    = Color(0xFFFFD6F8),
+    onPrimaryContainer  = Color(0xFF2A0026),
+    secondary           = Color(0xFF46318A),
+    onSecondary         = Color(0xFFFFFFFF),
+    secondaryContainer  = Color(0xFFE9DEFF),
+    onSecondaryContainer= Color(0xFF1A0049),
+    tertiary            = Color(0xFF713000),
+    onTertiary          = Color(0xFFFFFFFF),
+    tertiaryContainer   = Color(0xFFFFDBC9),
+    onTertiaryContainer = Color(0xFF2B0C00),
+    background          = Color(0xFFFFFBF7),
+    onBackground        = Color(0xFF170E15),
+    surface             = Color(0xFFFFFBF7),
+    onSurface           = Color(0xFF170E15),
+    surfaceVariant      = Color(0xFFF1DFE6),
+    onSurfaceVariant    = Color(0xFF392C35),
+    outline             = Color(0xFF66565F),
+    surfaceContainerLowest= Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFF5EE),
+    surfaceContainer    = Color(0xFFFCEEE8),
+    surfaceContainerHigh= Color(0xFFF9E9E8),
+    surfaceContainerHighest= Color(0xFFF5E4E8),
+)
+
+private val PeachLilacDarkWcag = darkColorScheme(
+    primary             = Color(0xFFFFD9F9),
+    onPrimary           = Color(0xFF3D003B),
+    primaryContainer    = Color(0xFF551A54),
+    onPrimaryContainer  = Color(0xFFFFEBFA),
+    secondary           = Color(0xFFE6DCFF),
+    onSecondary         = Color(0xFF27106B),
+    secondaryContainer  = Color(0xFF412B82),
+    onSecondaryContainer= Color(0xFFF3EDFF),
+    tertiary            = Color(0xFFFFDCCB),
+    onTertiary          = Color(0xFF451800),
+    tertiaryContainer   = Color(0xFF672800),
+    onTertiaryContainer = Color(0xFFFFEDE5),
+    background          = Color(0xFF130B12),
+    onBackground        = Color(0xFFFFFFFF),
+    surface             = Color(0xFF130B12),
+    onSurface           = Color(0xFFFFFFFF),
+    surfaceVariant      = Color(0xFF50434D),
+    onSurfaceVariant    = Color(0xFFEBDDE6),
+    outline             = Color(0xFFBCACB7),
+    surfaceContainerLowest= Color(0xFF0D060C),
+    surfaceContainerLow = Color(0xFF1C131B),
+    surfaceContainer    = Color(0xFF211720),
+    surfaceContainerHigh= Color(0xFF2B212A),
+    surfaceContainerHighest= Color(0xFF372C35),
+)
+
 private val PeachMelbaLightWcag = lightColorScheme(
     primary             = Color(0xFF7A2800),
     onPrimary           = Color(0xFFFFFFFF),
@@ -1282,6 +1394,9 @@ fun colorSchemeFor(theme: AppTheme, systemIsDark: Boolean = false, wcag: Boolean
     }
     // WCAG AAA variants for standard palettes
     return when (theme) {
+        AppTheme.PEACH_LILAC         -> PeachLilacLightWcag
+        AppTheme.PEACH_LILAC_DARK    -> PeachLilacDarkWcag
+        AppTheme.PEACH_LILAC_SYSTEM  -> if (systemIsDark) PeachLilacDarkWcag   else PeachLilacLightWcag
         AppTheme.CORAL               -> CoralLightWcag
         AppTheme.CORAL_DARK          -> CoralDarkWcag
         AppTheme.CORAL_SYSTEM        -> if (systemIsDark) CoralDarkWcag        else CoralLightWcag
@@ -1324,6 +1439,8 @@ fun colorSchemeFor(theme: AppTheme, systemIsDark: Boolean = false, wcag: Boolean
 
 private fun standardColorSchemeFor(theme: AppTheme, systemIsDark: Boolean): ColorScheme = when (theme) {
     // Classic
+    AppTheme.PEACH_LILAC        -> PeachLilacLight
+    AppTheme.PEACH_LILAC_DARK   -> PeachLilacDark
     AppTheme.CORAL              -> CoralLight
     AppTheme.TURQUOISE          -> TurquoiseLight
     AppTheme.GREEN              -> GreenLight
@@ -1347,6 +1464,7 @@ private fun standardColorSchemeFor(theme: AppTheme, systemIsDark: Boolean): Colo
     AppTheme.COLOUR_HAPPY_DARK  -> ColourHappyDark
     // System (each follows light/dark preference using its palette's own schemes)
     AppTheme.SYSTEM                -> if (systemIsDark) TurquoiseDark    else TurquoiseLight
+    AppTheme.PEACH_LILAC_SYSTEM    -> if (systemIsDark) PeachLilacDark   else PeachLilacLight
     AppTheme.CORAL_SYSTEM          -> if (systemIsDark) CoralDark        else CoralLight
     AppTheme.GREEN_SYSTEM          -> if (systemIsDark) GreenDark        else GreenLight
     AppTheme.SUMMER_CANDY_SYSTEM   -> if (systemIsDark) SummerCandyDark  else SummerCandyLight
@@ -1366,7 +1484,7 @@ private fun standardColorSchemeFor(theme: AppTheme, systemIsDark: Boolean): Colo
     AppTheme.HIGH_CONTRAST_LIGHT -> HighContrastLight
     AppTheme.HIGH_CONTRAST_DARK  -> HighContrastDark
     AppTheme.BLUE_ORANGE         -> BlueOrange
-    AppTheme.CUSTOM              -> CoralLight  // Fallback; KitchenSyncTheme builds the real scheme dynamically
+    AppTheme.CUSTOM              -> PeachLilacLight  // Fallback; KitchenSyncTheme builds the real scheme dynamically
 }
 
 // ── Custom colour scheme builder ─────────────────────────────────────────────

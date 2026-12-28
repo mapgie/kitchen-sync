@@ -25,6 +25,7 @@ import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.BarKind
 import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.stageLines
+import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 /** A small rounded label on one of the planner's colours. */
@@ -61,12 +62,13 @@ fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modi
 
 @Composable
 private fun StageDot(kind: MethodKind?) {
+    val colours = LocalChartColors.current
     // Outlined, because several of these colours are too pale to see on a light background
     val colour = when (kind) {
-        MethodKind.OVEN -> PlannerColors.oven(0)
-        MethodKind.HOB -> PlannerColors.bar(BarKind.HOB, null)
-        MethodKind.GRILL -> PlannerColors.bar(BarKind.GRILL, null)
-        MethodKind.MICROWAVE -> PlannerColors.bar(BarKind.MICROWAVE, null)
+        MethodKind.OVEN -> colours.oven(0)
+        MethodKind.HOB -> colours.bar(BarKind.HOB, null)
+        MethodKind.GRILL -> colours.bar(BarKind.GRILL, null)
+        MethodKind.MICROWAVE -> colours.bar(BarKind.MICROWAVE, null)
         else -> Color.Transparent
     }
     Box(Modifier.size(10.dp).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))

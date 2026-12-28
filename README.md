@@ -78,9 +78,9 @@ Without them you can't make an update that installs over the app.
 
 ## Theme System
 
-The app has 19 pre-built colour palettes, each with light + dark + system-following variants:
+Built-in colour palettes, each with light + dark + system-following variants:
 
-**Classic:** Coral, Teal, Sage  
+**Classic:** Peach & Lilac (the standard one, matching the icon), Coral, Teal, Sage  
 **Fun:** Summer Candy, Beach Vibes, Peach Melba, All-Night Disco Party, Metal Chic, Whimsy Whispers, Colour Me Happy  
 **Bold:** Dragon Fire, Midnight Neon  
 **Accessibility:** High Contrast (light + dark), Blue & Orange (deuteranopia/protanopia safe)  
@@ -88,7 +88,7 @@ The app has 19 pre-built colour palettes, each with light + dark + system-follow
 
 To use a palette in code:
 ```kotlin
-AppTheme(appTheme = AppTheme.CORAL) { … }
+AppTheme(appTheme = AppTheme.PEACH_LILAC) { … }
 ```
 
 To add a new palette:

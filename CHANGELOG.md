@@ -25,6 +25,8 @@ Rules:
 - Sharing: sign in on each phone to use the same foods, meals and ticks, live. It works offline and catches up later
 - Sign-in: paste buttons for the password and key, a button to show the password, and password managers can fill it in
 - Change your own password from Settings, under Sharing
+- An app icon: two mixing bowls, with clock hands where they overlap. It also follows themed icons on phones that have them
+- Peach & Lilac theme in light, dark and automatic, now the app's standard colours. The cooking chart has a light background in light themes
 - Cook screen: start time, a chart of each oven, hob ring and grill, and a list to tick off as you go, with the times you actually did things
 - Meals screen: plan a meal from your foods, cook it again, and keep track of leftovers
 - Foods screen: every food with its prep, cooking steps, instructions and finishing, searchable by name or tag

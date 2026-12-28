@@ -66,7 +66,7 @@ import com.mapgie.kitchensync.ui.planner.leftoversText
 import com.mapgie.kitchensync.ui.planner.nextMeal
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
-import com.mapgie.kitchensync.ui.theme.PlannerColors
+import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -244,8 +244,9 @@ private fun Deck(
     viewModel: PlannerViewModel,
     onSelect: (PlanBar?) -> Unit,
 ) {
+    val colours = LocalChartColors.current
     var choosingServe by rememberSaveable { mutableStateOf(false) }
-    Surface(color = PlannerColors.deck, contentColor = PlannerColors.onDeck) {
+    Surface(color = colours.deck, contentColor = colours.onDeck) {
         Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
             Card {
                 Picker(
@@ -259,7 +260,7 @@ private fun Deck(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 BigTime("Start at", clockTime(plan.serve, plan.start), highlight = true)
                 BigTime("Serve at", clockTime(plan.serve, 0), highlight = false)
-                TextButton(onClick = { choosingServe = true }) { Text("Change", color = PlannerColors.accent) }
+                TextButton(onClick = { choosingServe = true }) { Text("Change", color = colours.accent) }
             }
             Text(
                 progress.text,
@@ -282,13 +283,14 @@ private fun Deck(
 
 @Composable
 private fun BigTime(label: String, time: String, highlight: Boolean) {
+    val colours = LocalChartColors.current
     Column {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Text(
             time,
             style = MaterialTheme.typography.displayMedium,
             fontWeight = FontWeight.Bold,
-            color = if (highlight) PlannerColors.accent else PlannerColors.onDeck,
+            color = if (highlight) colours.accent else colours.onDeck,
         )
     }
 }
@@ -351,6 +353,7 @@ private fun StepRow(
     status: String? = null,
     oven: Pair<Int, String>? = null,
 ) {
+    val colours = LocalChartColors.current
     val highlight = if (status != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
     Column {
         Row(
@@ -380,7 +383,7 @@ private fun StepRow(
                 )
                 if (logged) Text("Your time", style = MaterialTheme.typography.labelLarge)
                 if (detail.isNotEmpty()) SoftText(detail)
-                oven?.let { (index, name) -> ColourLabel(name, PlannerColors.oven(index)) }
+                oven?.let { (index, name) -> ColourLabel(name, colours.oven(index)) }
             }
         }
         HorizontalDivider()

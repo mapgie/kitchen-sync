@@ -45,7 +45,8 @@ import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.planner.plural
-import com.mapgie.kitchensync.ui.theme.PlannerColors
+import com.mapgie.kitchensync.ui.theme.ChartColors
+import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import kotlin.math.max
 
 private val LABEL_WIDTH = 108.dp
@@ -58,6 +59,7 @@ private val ROW_HEIGHT = 40.dp
  */
 @Composable
 fun PlanChart(plan: MealPlan, degrees: String, now: Int?, selected: PlanBar?, onSelect: (PlanBar?) -> Unit) {
+    val colours = LocalChartColors.current
     val groups = plan.bars.groupBy { it.group to it.oven }.toList()
         .sortedWith(compareBy({ it.first.first.ordinal }, { it.first.second ?: 0 }))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -65,7 +67,7 @@ fun PlanChart(plan: MealPlan, degrees: String, now: Int?, selected: PlanBar?, on
             val (group, oven) = key
             Column(
                 Modifier.fillMaxWidth()
-                    .background(Color.Black.copy(alpha = .25f), RoundedCornerShape(16.dp))
+                    .background(colours.panel, RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 val title = when (group) {
@@ -88,7 +90,7 @@ fun PlanChart(plan: MealPlan, degrees: String, now: Int?, selected: PlanBar?, on
         Text(
             selected?.let { bar -> describe(bar, plan) } ?: "Tap a coloured section to see its times.",
             Modifier.fillMaxWidth()
-                .background(Color.Black.copy(alpha = .25f), RoundedCornerShape(14.dp))
+                .background(colours.panel, RoundedCornerShape(14.dp))
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
@@ -123,6 +125,7 @@ private fun ChartRow(
     selected: PlanBar?,
     onSelect: (PlanBar?) -> Unit,
 ) {
+    val colours = LocalChartColors.current
     val grid = gridTimes(plan)
     Row(
         // Read out as one line, since the sections themselves are only drawn
@@ -142,12 +145,12 @@ private fun ChartRow(
         ) {
             grid.forEach { t ->
                 val x = plan.across(t) * size.width
-                drawLine(Color.White.copy(alpha = .15f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                drawLine(colours.onDeck.copy(alpha = .15f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
             }
-            bars.forEach { drawBar(it, plan, it == selected) }
+            bars.forEach { drawBar(it, plan, it == selected, colours) }
             if (now != null) {
                 val x = plan.across(now) * size.width
-                drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+                drawLine(colours.onDeck, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
             }
         }
     }
@@ -156,13 +159,13 @@ private fun ChartRow(
 private fun distance(bar: PlanBar, plan: MealPlan, x: Float, width: Int): Float =
     max(0f, max(plan.across(bar.from) * width - x, x - plan.across(bar.to) * width))
 
-private fun DrawScope.drawBar(bar: PlanBar, plan: MealPlan, selected: Boolean) {
+private fun DrawScope.drawBar(bar: PlanBar, plan: MealPlan, selected: Boolean, colours: ChartColors) {
     val left = plan.across(bar.from) * size.width
     val width = max(3.dp.toPx(), plan.across(bar.to) * size.width - left)
     val height = 22.dp.toPx()
     val origin = Offset(left, (size.height - height) / 2)
     val corner = CornerRadius(6.dp.toPx())
-    val colour = PlannerColors.bar(bar.kind, bar.oven)
+    val colour = colours.bar(bar.kind, bar.oven)
 
     if (bar.kind == BarKind.HEAT) {
         // Striped, so preheating isn't told apart from cooking by shade alone
@@ -177,18 +180,19 @@ private fun DrawScope.drawBar(bar: PlanBar, plan: MealPlan, selected: Boolean) {
     } else {
         drawRoundRect(colour, origin, Size(width, height), corner)
     }
-    if (selected) drawRoundRect(Color.White, origin, Size(width, height), corner, Stroke(3.dp.toPx()))
+    if (selected) drawRoundRect(colours.onDeck, origin, Size(width, height), corner, Stroke(3.dp.toPx()))
     bar.marks.forEach { mark ->
         val centre = Offset(plan.across(mark.before) * size.width, size.height / 2)
-        drawCircle(PlannerColors.deck, 6.dp.toPx(), centre)
-        drawCircle(Color.White, 6.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
+        drawCircle(colours.deck, 6.dp.toPx(), centre)
+        drawCircle(colours.onDeck, 6.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
     }
 }
 
 @Composable
 private fun TimeAxis(plan: MealPlan) {
+    val colours = LocalChartColors.current
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelMedium.copy(color = PlannerColors.onDeck)
+    val style = MaterialTheme.typography.labelMedium.copy(color = colours.onDeck)
     // Every time is spoken with its job, so the axis is only for looking at
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clearAndSetSemantics { }) {
         Text("", Modifier.width(LABEL_WIDTH))
@@ -210,6 +214,7 @@ private fun TimeAxis(plan: MealPlan) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChartKey(plan: MealPlan) {
+    val colours = LocalChartColors.current
     val names = listOf(
         BarKind.HEAT to "Preheating", BarKind.HOB to "Hob", BarKind.GRILL to "Grill", BarKind.MICROWAVE to "Microwave",
         BarKind.OTHER to "Other", BarKind.WAIT to "Waiting", BarKind.REST to "Resting", BarKind.PREP to "Prep",
@@ -217,13 +222,13 @@ private fun ChartKey(plan: MealPlan) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         names.forEach { (kind, name) ->
             KeyItem(name) {
-                val colour = PlannerColors.bar(kind, 0)
+                val colour = colours.bar(kind, 0)
                 drawCircle(if (kind == BarKind.HEAT) colour.copy(alpha = .35f) else colour)
                 if (kind == BarKind.HEAT) drawLine(colour, Offset(0f, size.height), Offset(size.width, 0f), 4.dp.toPx())
             }
         }
         if (plan.bars.any { it.marks.isNotEmpty() }) {
-            KeyItem("Turn, stir or add") { drawCircle(Color.White, size.minDimension / 2 - 1, style = Stroke(1.5.dp.toPx())) }
+            KeyItem("Turn, stir or add") { drawCircle(colours.onDeck, size.minDimension / 2 - 1, style = Stroke(1.5.dp.toPx())) }
         }
     }
 }

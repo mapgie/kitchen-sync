@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 private val Context.prefsDataStore by preferencesDataStore(name = "kitchensync_prefs")
 
 data class AppPreferences(
-    val theme: String = "CORAL",
+    val theme: String = "PEACH_LILAC",
     val wcagMode: Boolean = false,
     val deliveryMode: String = "NOTIFICATION",
     val reminderEnabled: Boolean = false,
@@ -71,7 +71,7 @@ class AppPreferencesStore(private val context: Context) {
 
     val preferences: Flow<AppPreferences> = context.prefsDataStore.data.map { prefs ->
         AppPreferences(
-            theme                     = prefs[Keys.THEME] ?: "CORAL",
+            theme                     = prefs[Keys.THEME] ?: "PEACH_LILAC",
             wcagMode                  = prefs[Keys.WCAG_MODE] ?: false,
             deliveryMode              = prefs[Keys.DELIVERY_MODE] ?: "NOTIFICATION",
             reminderEnabled           = prefs[Keys.REMINDER_ENABLED] ?: false,

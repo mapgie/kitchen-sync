@@ -162,7 +162,7 @@ private fun AppearanceSubScreen(
     viewModel: SettingsViewModel,
 ) {
     val prefs by viewModel.preferences.collectAsState()
-    val currentTheme = runCatching { AppTheme.valueOf(prefs.theme) }.getOrDefault(AppTheme.CORAL)
+    val currentTheme = runCatching { AppTheme.valueOf(prefs.theme) }.getOrDefault(AppTheme.PEACH_LILAC)
     val savedThemes  by viewModel.customColorThemes.collectAsState()
     val activeProfileId = prefs.customActiveProfileId
 

@@ -63,7 +63,7 @@ import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.kind
 import com.mapgie.kitchensync.ui.planner.matches
-import com.mapgie.kitchensync.ui.theme.PlannerColors
+import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -182,19 +182,20 @@ private fun PrepChoice(label: String, help: String, chosen: Boolean, onChoose: (
 
 @Composable
 private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFood: () -> Unit) {
+    val colours = LocalChartColors.current
     var query by rememberSaveable { mutableStateOf("") }
     val chosen = meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }
     Section("What are you cooking?") {
         TextInput("Find a food", query, { query = it }, placeholder = "Name or tag")
         Column(
-            Modifier.fillMaxWidth().background(PlannerColors.deck, RoundedCornerShape(16.dp)).padding(16.dp)
+            Modifier.fillMaxWidth().background(colours.deck, RoundedCornerShape(16.dp)).padding(16.dp)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         ) {
             if (chosen.isEmpty()) {
-                Text("Nothing chosen yet.", color = PlannerColors.onDeck)
+                Text("Nothing chosen yet.", color = colours.onDeck)
             } else {
-                Text("${chosen.size} chosen", color = PlannerColors.accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(chosen.joinToString(", "), color = PlannerColors.onDeck)
+                Text("${chosen.size} chosen", color = colours.accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(chosen.joinToString(", "), color = colours.onDeck)
             }
         }
         val found = data.foods.filter { it.matches(query, data.settings) }
