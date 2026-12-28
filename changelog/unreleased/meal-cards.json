@@ -1,12 +1,14 @@
 {
   "bump": "minor",
   "added": [
-    "Make again: open the menu on a meal's card, then pick a day and time. It's added as a new meal, and the first one stays as it was",
-    "View: see a meal's foods, Timeline, steps and what was ticked, without changing anything. It's the main button on past meals, and in the menu on the others"
+    "Swipe a meal or food to the right to make it a favourite. Swipe a meal to the left for Edit and Make again, or a food to edit it",
+    "Settings > Swipe actions: choose what each swipe does on Meals and on Foods, for this phone",
+    "Make again: pick a day and time for a meal you've had. It's added as a new meal, and the first one stays as it was",
+    "View: tap a meal to see its foods, Timeline, steps and what was ticked. Its heart, Edit and Make again are there too"
   ],
   "changed": [
     "Cards on Meals and Foods are shorter. A long list of foods stops at two lines and says how many more there are",
-    "Edit is now a pen in the top corner of every card on Meals and Foods, beside the heart",
+    "Meal cards have one button: Cook, or View for past meals. The heart on a card only marks a favourite now, and tapping a food opens it to edit",
     "Today's meals have their own heading",
     "Meal cards no longer say how many people the meal is for. It's still on the Cook screen and in the meal itself",
     "Start now is only on the Cook screen. Tap Cook on a meal to open it there",

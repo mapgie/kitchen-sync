@@ -9,12 +9,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isOff
-import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
@@ -90,25 +89,25 @@ class FavouritesTest {
 
     @Test
     @Decision("Foods and meals can be made favourites.")
-    fun `the heart on a food makes it a favourite, and Favourites shows only those`() {
+    fun `swiping a food right makes it a favourite, and Favourites shows only those`() {
         show(foods = true)
         screen.onNodeWithText("Favourites").performClick()
-        screen.onNodeWithText("No favourites yet. Tap the heart on a food to add it.").assertIsDisplayed()
+        screen.onNodeWithText("No favourites yet. Swipe a food to the right to add it.").assertIsDisplayed()
         screen.onNodeWithText("Favourites").performClick()
 
-        screen.onNodeWithContentDescription("Favourite Peas").assert(isOff()).performClick()
+        screen.onNodeWithText("Peas").performTouchInput { swipeRight() }
         waitFor { saved.foods.single { it.id == "peas" }.favourite }
         screen.onNodeWithText("Favourites").performClick()
         waitFor { count("Chips") == 0 }
-        screen.onNodeWithContentDescription("Favourite Peas").assert(isOn())
+        screen.onNodeWithText("Peas").assert(hasContentDescription("Favourite"))
     }
 
     @Test
     @Decision("Foods and meals can be made favourites.")
-    fun `the heart on a meal makes it a favourite, and Favourites shows only those, however old`() {
+    fun `swiping a meal right makes it a favourite, and Favourites shows only those, however old`() {
         show(foods = false)
         screen.onNodeWithText("Past meals").performClick()
-        screen.onNodeWithContentDescription("Favourite Tea").performClick()
+        screen.onNodeWithText("Tea").performTouchInput { swipeRight() }
         waitFor { saved.meals.single { it.id == "tea" }.favourite }
         screen.onNodeWithText("Past meals").performClick()
         waitFor { count("Tea") == 0 }

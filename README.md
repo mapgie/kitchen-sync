@@ -52,12 +52,17 @@ next time.
    **Start now** there, and every time moves so that the first step is now. If you run
    late, tap a time and enter when you really did it, and the rest moves to fit.
 
-Tap the heart on a food or meal to make it a favourite. Favourite foods come first when you
-plan a meal.
+Swipe a food or meal to the right to make it a favourite, and again to take it off. Favourite
+foods come first when you plan a meal.
 
-To have a meal again, open the menu on its card and choose **Make again…**, then pick a day and
-time. The first one stays as it was. **View** shows a meal's foods, Timeline and steps,
-and what was ticked, without changing anything.
+Swipe a meal to the left for **Edit** and **Make again**, or a food to edit it. Make again asks for
+a day and time, and the first meal stays as it was. Start a swipe a little way in from the side of
+the screen, as Android uses the very edge to go back. Choose what each swipe does on your phone in
+**Settings > Swipe actions**.
+
+If you'd rather not swipe, tap the card. A meal opens in **View**, which shows its foods, Timeline
+and steps, and what was ticked, with a heart, a pen to edit it and **Make again…**. A food opens
+to be edited, with its heart at the top.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an

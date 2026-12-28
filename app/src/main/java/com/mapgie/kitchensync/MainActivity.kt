@@ -39,6 +39,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.mapgie.kitchensync.alarm.AlarmActivity
 import com.mapgie.kitchensync.alarm.CookingTimers
+import com.mapgie.kitchensync.data.model.SwipeList
+import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.ui.AppState
 import com.mapgie.kitchensync.ui.MainViewModel
 import com.mapgie.kitchensync.ui.components.AlarmPermissions
@@ -177,17 +179,22 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                 TimersScreen(timers, past, prefs?.timerPresets.orEmpty(), changeTimers)
             }
             composable(Screen.Meals.route) {
+                val prefs by app.preferencesStore.preferences.collectAsState(initial = AppPreferences())
                 MealsScreen(
                     data, planner,
                     onEdit = editMeal,
                     onView = { navController.navigate(Screen.ViewMeal.route) },
                     onCook = { openTab(Screen.Cook) },
+                    swipes = prefs.swipes.getValue(SwipeList.MEALS),
                 )
             }
             composable(Screen.ViewMeal.route) {
-                MealViewScreen(data, planner, onClose = back, onCook = { back(); openTab(Screen.Cook) })
+                MealViewScreen(data, planner, onClose = back, onEdit = { back(); editMeal() }, onCook = { back(); openTab(Screen.Cook) })
             }
-            composable(Screen.Foods.route) { FoodsScreen(data, planner, onEdit = editFood) }
+            composable(Screen.Foods.route) {
+                val prefs by app.preferencesStore.preferences.collectAsState(initial = AppPreferences())
+                FoodsScreen(data, planner, onEdit = editFood, swipes = prefs.swipes.getValue(SwipeList.FOODS))
+            }
             composable(Screen.EditMeal.route) {
                 MealEditScreen(
                     data, planner,

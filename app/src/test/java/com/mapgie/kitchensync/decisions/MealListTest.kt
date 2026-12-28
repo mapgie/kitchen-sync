@@ -9,14 +9,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -29,7 +29,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
@@ -41,7 +42,6 @@ import com.mapgie.kitchensync.data.planner.FakeDao
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
-import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealViewScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
@@ -106,70 +106,30 @@ class MealListTest {
         assertEquals(names, names.sortedBy { screen.onNodeWithText(it).getUnclippedBoundsInRoot().top })
     }
 
-    @Test
-    @Config(qualifiers = "w360dp-h800dp")
-    @Decision("All the buttons on a meal's card fit on one line.")
-    fun `a meal's buttons share one line, even on a narrow phone`() {
-        runBlocking { planner.saveFood(Food("pie", "Pie", cook = listOf(CookStep("oven", 30.0, temp = "180")))) }
-        showMeals(meal("Pie", 1).copy(items = listOf(MealItem("pie"))))
-        val middles = listOf(screen.onNodeWithText("Cook"), screen.onNodeWithContentDescription("More for Pie"))
-            .map { it.getUnclippedBoundsInRoot().run { (top + bottom) / 2 } }
-        assertEquals(middles.toString(), 1, middles.toSet().size)
-    }
-
-    private fun openMenu(name: String) = screen.onNodeWithContentDescription("More for $name").performClick()
+    /** What can be tapped on the only card there is, apart from the card. */
+    private fun buttons() = screen.onAllNodes(hasClickAction() and hasAnyAncestor(hasText("Pie"))).fetchSemanticsNodes()
+        .map { it.config[SemanticsProperties.Text].joinToString("") }
 
     @Test
-    @Decision("Cook is the main button on today's and upcoming meals, and View on past ones. The menu has the rest.")
-    fun `a planned meal's card has Cook, with View in its menu`() {
-        showMeals(meal("Pie", 1))
-        screen.onNodeWithText("Cook").assertIsDisplayed()
-        screen.onAllNodesWithText("View").assertCountEquals(0)
-        openMenu("Pie")
-        screen.onNodeWithText("View").performClick()
-        assertEquals("Pie", viewModel.viewingId)
+    @Decision("A meal's card has one button: Cook if it's for today or later, and View if it's past.")
+    fun `today's and upcoming meals have only Cook`() {
+        showMeals(meal("Pie", 0))
+        assertEquals(listOf("Cook"), buttons())
+        runBlocking { planner.addMeal(meal("Pie", 3)) }
+        screen.waitUntil(5_000) { viewModel.data.value!!.meals.single().date == meal("Pie", 3).date }
+        assertEquals(listOf("Cook"), buttons())
+        screen.onNodeWithText("Cook").performClick()
+        assertEquals("Pie", viewModel.cookingId)
     }
 
     @Test
-    @Decision("Cook is the main button on today's and upcoming meals, and View on past ones. The menu has the rest.")
-    fun `a past meal's card has View, and no Cook`() {
+    @Decision("A meal's card has one button: Cook if it's for today or later, and View if it's past.")
+    fun `past meals have only View`() {
         showMeals(meal("Pie", -1))
         screen.onNode(header).performClick()
-        screen.onAllNodesWithText("Cook").assertCountEquals(0)
+        assertEquals(listOf("View"), buttons())
         screen.onNodeWithText("View").performClick()
         assertEquals("Pie", viewModel.viewingId)
-    }
-
-    @Test
-    @Decision("Edit is a pen in the same spot on every card, on Foods and Meals, past meals too.")
-    fun `the pen is in the same spot on a planned meal, a past meal and a food`() {
-        runBlocking {
-            planner.saveFood(Food("peas", "Peas"))
-            planner.addMeal(meal("Pie", 1).copy(name = "A long name for a pie that takes up two lines"))
-            planner.addMeal(meal("Stew", -1))
-        }
-        var foods by mutableStateOf(false)
-        screen.setContent {
-            KitchenSyncTheme {
-                Surface {
-                    viewModel.data.collectAsState().value?.let { if (foods) FoodsScreen(it, viewModel, {}) else MealsScreen(it, viewModel, {}, {}, {}) }
-                }
-            }
-        }
-        /** How far the pen is from the right of the screen, and below the top of the name. */
-        fun pen(name: String): Pair<Dp, Dp> {
-            screen.waitUntil(5_000) { screen.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
-            val pen = screen.onNodeWithContentDescription("Edit $name").getUnclippedBoundsInRoot()
-            return pen.right to (pen.top + pen.bottom) / 2 - screen.onNodeWithText(name).getUnclippedBoundsInRoot().top
-        }
-        val planned = pen("A long name for a pie that takes up two lines")
-        screen.onNode(header).performClick()
-        assertEquals(planned, pen("Stew"))
-        foods = true
-        val food = pen("Peas")
-        assertEquals(planned.first, food.first)
-        // A food's name is in smaller letters, so the middle of its first line is a little higher
-        assertEquals(planned.second.value, food.second.value, 2f)
     }
 
     @Test
@@ -200,8 +160,8 @@ class MealListTest {
         val old = meal("Pie", -1).copy(serve = "18:30", ticks = mapOf("pie-c0" to true))
         showMeals(old)
         screen.onNode(header).performClick()
-        openMenu("Pie")
-        screen.onNodeWithText("Make again…").performClick()
+        screen.onNodeWithText("Pie").performTouchInput { swipeLeft() }
+        screen.onNodeWithText("Make again").performClick()
         screen.onNodeWithText("Day").assertIsDisplayed()
         screen.onNodeWithContentDescription("Hour, 18").performClick()
         screen.onNodeWithText("19").performClick()
@@ -224,7 +184,7 @@ class MealListTest {
     }
 
     @Test
-    @Decision("View shows a meal's foods, Timeline, steps and what was ticked, and nothing there can be changed.")
+    @Decision("View shows a meal's foods, Timeline, steps and what was ticked, and none of those can be changed there.")
     fun `viewing a meal shows its Timeline and what was done, with nothing to tick or change`() {
         runBlocking {
             planner.saveSettings(PlannerSettings(methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN))))
@@ -233,17 +193,18 @@ class MealListTest {
         }
         viewModel.viewingId = "Friday tea"
         screen.setContent {
-            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealViewScreen(it, viewModel, {}, {}) } } }
+            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealViewScreen(it, viewModel, {}, {}, {}) } } }
         }
         screen.waitUntil(5_000) { screen.onAllNodesWithText("Foods").fetchSemanticsNodes().isNotEmpty() }
         screen.onNodeWithText("Fish pie").assertExists()
         screen.onNodeWithText("Timeline").assertExists()
         screen.onNode(hasContentDescription("Fish pie", substring = true) and hasContentDescription("30 minutes", substring = true)).assertExists()
         screen.onNode(hasText("Serve up") and hasText("Done")).assertExists()
-        screen.onAllNodes(isToggleable()).assertCountEquals(0)
+        screen.onAllNodes(isToggleable() and !hasContentDescription("Favourite Friday tea")).assertCountEquals(0)
         screen.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        val buttons = screen.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].joinToString("") }
-        assertEquals(listOf("Make again…", "Close"), buttons)
+        val buttons = screen.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+            .map { (it.config.getOrNull(SemanticsProperties.Text) ?: it.config[SemanticsProperties.ContentDescription]).joinToString("") }
+        assertEquals(listOf("Favourite Friday tea", "Edit Friday tea", "Make again…", "Close"), buttons)
     }
 
     @Test
