@@ -43,6 +43,7 @@ import com.mapgie.kitchensync.data.model.SpecialStep
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.ui.components.CheckRow
 import com.mapgie.kitchensync.ui.components.ConfirmButton
+import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.FormScreen
 import com.mapgie.kitchensync.ui.components.NameDialog
 import com.mapgie.kitchensync.ui.components.NumberInput
@@ -82,6 +83,12 @@ fun FoodEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
             if (food.id.isNotEmpty()) {
                 TextButton(onClick = viewModel::copyFood) { Text("Duplicate") }
                 ConfirmButton("Delete", "Delete this food?", { viewModel.deleteFood(food.id); onClose() })
+            }
+        },
+        beside = {
+            // The saved food's, as it changes straight away and not on Save
+            data.foods.find { it.id == food.id }?.let { saved ->
+                FavouriteButton(saved.name, saved.favourite, { viewModel.setFavouriteFood(saved.id, it) })
             }
         },
     ) {

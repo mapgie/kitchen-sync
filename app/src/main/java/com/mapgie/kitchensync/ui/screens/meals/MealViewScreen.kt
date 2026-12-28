@@ -14,9 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +40,7 @@ import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.Section
@@ -56,9 +59,9 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.LocalDate
 
-/** A meal to look at: when it was or will be, its foods, Timeline and steps. Nothing about it can be changed here. */
+/** A meal to look at: when it was or will be, its foods, Timeline and steps. To change those, there's Edit. */
 @Composable
-fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -> Unit, onCook: () -> Unit) {
+fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -> Unit, onEdit: () -> Unit, onCook: () -> Unit) {
     val meal = data.meals.find { it.id == viewModel.viewingId }
     if (meal == null) {
         // Deleted on the other phone, or the app was closed for a while
@@ -70,7 +73,12 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
     val makeAgain = rememberMakeAgain(meal)
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            ScreenTitle(meal.name, underName = false)
+            ScreenTitle(meal.name, underName = false) {
+                Row {
+                    FavouriteButton(meal.name, meal.favourite, { viewModel.setFavouriteMeal(meal.id, it) })
+                    IconButton({ viewModel.editMeal(meal); onEdit() }) { Icon(Icons.Outlined.Edit, contentDescription = "Edit ${meal.name}") }
+                }
+            }
             Column(Modifier.padding(Dimens.page), Arrangement.spacedBy(Dimens.section)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
                     Text("${dayText(meal.day(), today)}, serve at ${serveText(meal)}", style = MaterialTheme.typography.titleMedium)

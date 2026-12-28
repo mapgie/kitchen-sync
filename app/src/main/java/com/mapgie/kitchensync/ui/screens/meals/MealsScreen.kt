@@ -3,7 +3,6 @@ package com.mapgie.kitchensync.ui.screens.meals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,13 +23,9 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Kitchen
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,14 +52,17 @@ import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.PlannerData
-import com.mapgie.kitchensync.ui.components.AppCard
-import com.mapgie.kitchensync.ui.components.CardActions
+import com.mapgie.kitchensync.data.model.SwipeList
+import com.mapgie.kitchensync.data.model.SwipePair
+import com.mapgie.kitchensync.ui.components.CardDeeds
+import com.mapgie.kitchensync.ui.components.FavouriteMark
 import com.mapgie.kitchensync.ui.components.FavouritesChip
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.SwipeCard
+import com.mapgie.kitchensync.ui.components.SwipedCards
 import com.mapgie.kitchensync.ui.components.UnsavedCard
-import com.mapgie.kitchensync.ui.components.iconInset
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
@@ -83,15 +80,24 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, onView: () -> Unit, onCook: () -> Unit) {
+fun MealsScreen(
+    data: PlannerData,
+    viewModel: PlannerViewModel,
+    onEdit: () -> Unit,
+    onView: () -> Unit,
+    onCook: () -> Unit,
+    swipes: SwipePair = SwipeList.MEALS.usual,
+) {
     val today = LocalDate.now()
     var favourites by rememberSaveable { mutableStateOf(false) }
     val sections = remember(data.meals, today) { mealSections(data.meals, today) }
     var showPast by rememberSaveable { mutableStateOf(false) }
 
+    val cards = remember { SwipedCards() }
+
     @Composable
     fun Card(meal: Meal) = MealCard(
-        data, meal, today,
+        data, meal, today, swipes, cards,
         onFavourite = { viewModel.setFavouriteMeal(meal.id, it) },
         onCook = { viewModel.cookingId = meal.id; onCook() },
         onEdit = { viewModel.editMeal(meal); onEdit() },
@@ -112,7 +118,7 @@ fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         if (favourites) {
             // In one list, however old, as a favourite is often a past meal to make again
             val shown = data.meals.filter { it.favourite }
-            if (shown.isEmpty()) item { SoftText("No favourites yet. Tap the heart on a meal to add it.", Modifier.padding(horizontal = Dimens.page)) }
+            if (shown.isEmpty()) item { SoftText(swipes.noFavourites("a meal"), Modifier.padding(horizontal = Dimens.page)) }
             items(shown, key = { it.id }) { Card(it) }
             return@LazyColumn
         }
@@ -157,15 +163,14 @@ private fun PastMealsHeader(count: Int, open: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * A meal in brief. What changes the meal itself is in the top corner, as on a food's card, and what to do with
- * it is underneath. A past meal is there to look at, so its main button is View.
- */
+/** A meal in brief. A past meal is there to look at, so its button is View. Everything else is a swipe away, or on View. */
 @Composable
 private fun MealCard(
     data: PlannerData,
     meal: Meal,
     today: LocalDate,
+    swipes: SwipePair,
+    cards: SwipedCards,
     onFavourite: (Boolean) -> Unit,
     onCook: () -> Unit,
     onEdit: () -> Unit,
@@ -175,44 +180,30 @@ private fun MealCard(
     val past = meal.isPast(today)
     val makeAgain = rememberMakeAgain(meal)
     val nameStyle = MaterialTheme.typography.titleLarge
-    AppCard(Modifier.padding(horizontal = Dimens.page)) {
+    SwipeCard(
+        meal.id, swipes, CardDeeds(meal.favourite, onFavourite, onEdit, makeAgain::open), cards, "View", onView,
+        Modifier.padding(horizontal = Dimens.page),
+        swipeable = !makeAgain.choosing,
+        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.cardGap)) },
+    ) {
         Column(Modifier.padding(horizontal = Dimens.card, vertical = Dimens.cardGap), Arrangement.spacedBy(Dimens.line)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DayTile(meal.day(), today)
                 Column(Modifier.weight(1f)) {
                     Row {
                         Text(meal.name, Modifier.weight(1f), style = nameStyle)
-                        CardActions(meal.name, meal.favourite, onFavourite, onEdit, nameStyle)
+                        FavouriteMark(meal.favourite, nameStyle)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ServeDetail(meal, Modifier.weight(1f).padding(end = Dimens.related))
                         // Choosing when to make it again has a main button of its own
                         if (!makeAgain.choosing) Button(if (past) onView else onCook) { Text(if (past) "View" else "Cook") }
-                        More(meal.name, onView.takeIf { !past }, makeAgain::open)
                     }
                 }
             }
             Detail(Icons.Default.DateRange, daysText(meal, today))
             Detail(Icons.Default.Kitchen, extraText(meal, today), weight = FontWeight.Bold)
             FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
-            MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(top = Dimens.related))
-        }
-    }
-}
-
-/** The menu of other things to do with a meal. [onView] is null where View has a button already. */
-@Composable
-private fun More(name: String, onView: (() -> Unit)?, onMakeAgain: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-
-    @Composable
-    fun Item(label: String, onClick: () -> Unit) = DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onClick() })
-
-    Box(Modifier.offset(x = iconInset)) {
-        IconButton(onClick = { open = true }, Modifier.size(44.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "More for $name", Modifier.size(20.dp)) }
-        DropdownMenu(open, { open = false }) {
-            onView?.let { Item("View", it) }
-            Item("Make again…", onMakeAgain)
         }
     }
 }

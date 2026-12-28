@@ -9,6 +9,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.mapgie.kitchensync.data.model.SwipeAction
+import com.mapgie.kitchensync.data.model.SwipeDirection
+import com.mapgie.kitchensync.data.model.SwipeList
+import com.mapgie.kitchensync.data.model.SwipePair
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -41,6 +45,8 @@ data class AppPreferences(
     val timelinePatternsOn: Set<String> = setOf("PREHEATING", "WAITING", "RESTING"),
     // Timeline: bars whose pattern was turned off, used while wcagMode is on
     val timelinePatternsOff: Set<String> = emptySet(),
+    /** What swiping a card does. */
+    val swipes: Map<SwipeList, SwipePair> = SwipeList.entries.associateWith { it.usual },
     // Add more user-configurable preferences here
 ) {
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
@@ -80,6 +86,7 @@ class AppPreferencesStore(private val context: Context) {
         val SESSION_URL              = stringPreferencesKey("sharing_session_url")
         val SHARED_WITH              = stringPreferencesKey("shared_with")
         val CUSTOM_ACTIVE_PROFILE_ID = longPreferencesKey("custom_active_profile_id")
+        fun swipe(list: SwipeList, direction: SwipeDirection) = stringPreferencesKey("swipe_${list.name}_${direction.name}".lowercase())
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
         val TIMELINE_PATTERNS_OFF    = stringSetPreferencesKey("timeline_patterns_off")
@@ -103,6 +110,7 @@ class AppPreferencesStore(private val context: Context) {
             timelineColours           = prefs[Keys.TIMELINE_COLOURS].orEmpty().associate { it.substringBefore('=') to it.substringAfter('=') },
             timelinePatternsOn        = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
             timelinePatternsOff       = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
+            swipes                    = SwipeList.entries.associateWith { it.saved(prefs[Keys.swipe(it, SwipeDirection.LEFT)], prefs[Keys.swipe(it, SwipeDirection.RIGHT)]) },
         )
     }
 
@@ -176,6 +184,10 @@ class AppPreferencesStore(private val context: Context) {
             prefs[Keys.TIMELINE_PATTERNS_ON] = picked.timelinePatternsOn
             prefs[Keys.TIMELINE_PATTERNS_OFF] = picked.timelinePatternsOff
         }
+    }
+
+    suspend fun setSwipe(list: SwipeList, direction: SwipeDirection, action: SwipeAction) {
+        context.prefsDataStore.edit { it[Keys.swipe(list, direction)] = action.name }
     }
 
     suspend fun setTimerPresets(minutes: List<Int>) {
