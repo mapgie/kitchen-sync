@@ -1,11 +1,12 @@
--- Kitchen Sync: the shared foods, meals and kitchen settings.
+-- Kitchen Sync: the shared foods, meals and kitchen settings. The one source of
+-- truth for the database: change this file, not the live database.
 --
 -- Safe to run again at any time, and safe in a project other apps use: it only
 -- creates and changes things named kitchen_*, and never deletes a row.
 --
 -- Who gets in: only signed-in people listed in kitchen_members. The project's
 -- address and publishable key are not enough on their own. See README.md here
--- for adding the two of you. Never put real email addresses in this file: the
+-- for adding people. Never put real email addresses in this file: the
 -- repository is public.
 
 -- ── Members ──────────────────────────────────────────────────────────────

@@ -4,10 +4,64 @@ An Android app for planning a meal and cooking it on time. Tell it what you're
 cooking and when you want to eat, and it works out when each thing goes in,
 gets turned, comes out and rests, across the ovens and hob you have.
 
-It is built from a web meal planner, and can import everything saved there. Two
-or more phones can share the same foods, meals and ticks through a Supabase
-project of your own: see [supabase/README.md](supabase/README.md). Without one,
-everything stays on the phone.
+Everything stays on your phone. If you want, two or more phones can share the same
+foods, meals and ticks through a free database of your own.
+
+- [Install the app](#install-the-app)
+- [Cook your first meal](#cook-your-first-meal)
+- [Share it with another phone](#share-it-with-another-phone)
+- [Working on the code](#working-on-the-code)
+
+## Install the app
+
+You need a phone or tablet with Android 8 or newer.
+
+**From a release.** Open [Releases](https://github.com/mapgie/kitchen-sync/releases)
+on your phone, download the newest `.apk` and open it. Android asks you to allow
+installs from your browser the first time.
+
+**If there's no release there yet,** build it on a computer:
+
+1. Install [Android Studio](https://developer.android.com/studio).
+2. Choose **Clone Repository** and enter `https://github.com/mapgie/kitchen-sync.git`.
+3. Wait for it to finish loading the project.
+4. [Connect your phone](https://developer.android.com/studio/run/device) and press **Run**.
+
+A copy you built can't be updated by a release, because they're signed with different
+keys. To move over, use **Settings > Import and export > Save a copy**, uninstall it,
+install the release, and choose that file there.
+
+## Cook your first meal
+
+The app starts empty, so the first meal takes the longest. Foods are saved for next time.
+
+1. **Describe your kitchen.** In **Settings > Kitchen**, set your ovens, how many trays
+   each holds, and your hob rings. Choose whether your temperatures are for a fan oven.
+2. **Add your cooking methods.** In **Settings > Lists and tags**, under **Cooking
+   methods**, add the ones you use, such as Roast, Boil or Grill. For each, set **What it
+   uses** (oven, hob, grill or microwave). The app plans the ovens and rings from
+   this. A method you add while filling in a food counts as Other until you set it here.
+3. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
+   temperature on the pack are enough to begin with.
+4. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
+   add the foods.
+5. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
+   off as you go. If you run late, tap a time and enter when you really did it,
+   and the rest moves to fit.
+
+The app doesn't sound an alarm or send notifications, so keep an eye on the Cook screen.
+
+Meals and foods stay on your phone, and Android's own backup is turned off for them. Use
+**Settings > Import and export > Save a copy** now and then.
+
+## Share it with another phone
+
+This needs a free Supabase project, set up once. Follow
+[supabase/README.md](supabase/README.md). You can do it any time and keep what's on your phone.
+
+---
+
+# Working on the code
 
 ## How it fits together
 
@@ -30,9 +84,13 @@ app/src/main/java/com/mapgie/kitchensync/
     └── screens/              # cook, meals, foods, settings, licenses
 ```
 
-The engine has to give the same plan as the web planner. `MealPlannerParityTest`
+The app grew out of an earlier web meal planner. It uses the same file format, and
+the engine has to give the same plans. `MealPlannerParityTest`
 checks it against plans the web planner made for the made-up meals in
 `app/src/test/resources/engine/cases.json`.
+
+The shared database is described in [supabase/README.md](supabase/README.md), which
+also covers changing it.
 
 This repository is public. Keep real meals, database addresses, keys and
 signing keys out of it.
@@ -137,6 +195,7 @@ See `CLAUDE.md` for the full accessibility rules.
 | `build.yml` | PR or manual | a11y check → build → version check → tests → lint → optional release |
 | `changelog-check.yml` | PR | Fails if code changed but no changelog fragment was added |
 | `release.yml` | Manual | Turns the fragments into the next version and publishes it as a signed APK |
+| `supabase-deploy.yml` | Merge that changes `schema.sql`, or manual | Applies `schema.sql` to your database. Off until its secret is set |
 | `codeql.yml` | Push/PR/weekly | GitHub CodeQL security scan |
 | `license-sync.yml` | PR (deps changed) | Fails if `libs.versions.toml` changed but `LicensesScreen.kt` wasn't updated |
 
