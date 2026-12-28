@@ -1,0 +1,7 @@
+{
+  "bump": "patch",
+  "fixed": [
+    "WCAG accessible colours now also covers error messages, text on cards, outlines and the start time on the Cook screen, in every built-in palette",
+    "WCAG accessible colours now works with the Blue & Orange palette, which used to ignore it"
+  ]
+}

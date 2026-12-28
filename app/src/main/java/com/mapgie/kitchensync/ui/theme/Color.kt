@@ -1377,6 +1377,47 @@ private val MidnightNeonDarkWcag = darkColorScheme(
 
 // ── Scheme selector ───────────────────────────────────────────────────────────
 
+/** Every ground that text can sit on, with its name. */
+fun ColorScheme.grounds(): List<Pair<String, Color>> = listOf(
+    "background" to background,
+    "surface" to surface,
+    "surfaceVariant" to surfaceVariant,
+    "surfaceContainerLowest" to surfaceContainerLowest,
+    "surfaceContainerLow" to surfaceContainerLow,
+    "surfaceContainer" to surfaceContainer,
+    "surfaceContainerHigh" to surfaceContainerHigh,
+    "surfaceContainerHighest" to surfaceContainerHighest,
+)
+
+/**
+ * Lifts every text role to at least 7:1 against the palette's hardest ground, text
+ * on containers to 7:1 on its container, and outlines to 4.5:1. A colour that
+ * already reads well is unchanged, and so are all backgrounds, so this only fills
+ * gaps in the hand-tuned variants: roles they leave to Material's defaults, such as
+ * error and the card grounds.
+ */
+fun ColorScheme.withWcagContrast(): ColorScheme {
+    val dark = background.luminance() < 0.5f
+    val ground = worstGround(grounds().map { it.second }, dark)
+    fun Color.readableOn(on: Color, target: Float = WCAG_TEXT_RATIO) = adjustedForContrast(on, target, darken = !dark)
+    val liftedPrimary = primary.readableOn(ground)
+    return copy(
+        primary              = liftedPrimary,
+        surfaceTint          = liftedPrimary,
+        secondary            = secondary.readableOn(ground),
+        tertiary             = tertiary.readableOn(ground),
+        error                = error.readableOn(ground),
+        onBackground         = onBackground.readableOn(ground),
+        onSurface            = onSurface.readableOn(ground),
+        onSurfaceVariant     = onSurfaceVariant.readableOn(ground),
+        outline              = outline.readableOn(ground, 4.5f),
+        onPrimaryContainer   = onPrimaryContainer.readableOn(primaryContainer),
+        onSecondaryContainer = onSecondaryContainer.readableOn(secondaryContainer),
+        onTertiaryContainer  = onTertiaryContainer.readableOn(tertiaryContainer),
+        onErrorContainer     = onErrorContainer.readableOn(errorContainer),
+    )
+}
+
 /**
  * Returns the [ColorScheme] for [theme].
  *
@@ -1384,15 +1425,11 @@ private val MidnightNeonDarkWcag = darkColorScheme(
  * result of `isSystemInDarkTheme()` at the call site.
  *
  * [wcag] — when true the WCAG AAA accessible variant is returned for standard
- * palettes. HIGH_CONTRAST and BLUE_ORANGE are unaffected (already maximum-contrast).
+ * palettes, and [withWcagContrast] lifts anything in it that still falls short.
  */
 fun colorSchemeFor(theme: AppTheme, systemIsDark: Boolean = false, wcag: Boolean = false): ColorScheme {
-    // HIGH_CONTRAST and BLUE_ORANGE are already maximum-contrast; wcag flag ignored.
-    if (!wcag || theme == AppTheme.HIGH_CONTRAST_LIGHT || theme == AppTheme.HIGH_CONTRAST_DARK
-        || theme == AppTheme.BLUE_ORANGE) {
-        return standardColorSchemeFor(theme, systemIsDark)
-    }
-    // WCAG AAA variants for standard palettes
+    if (!wcag) return standardColorSchemeFor(theme, systemIsDark)
+    // The hand-tuned variant where a palette has one. HIGH_CONTRAST and BLUE_ORANGE don't.
     return when (theme) {
         AppTheme.PEACH_LILAC         -> PeachLilacLightWcag
         AppTheme.PEACH_LILAC_DARK    -> PeachLilacDarkWcag
@@ -1434,7 +1471,7 @@ fun colorSchemeFor(theme: AppTheme, systemIsDark: Boolean = false, wcag: Boolean
         AppTheme.MIDNIGHT_NEON_DARK  -> MidnightNeonDarkWcag
         AppTheme.MIDNIGHT_NEON_SYSTEM-> if (systemIsDark) MidnightNeonDarkWcag else MidnightNeonLightWcag
         else -> standardColorSchemeFor(theme, systemIsDark)
-    }
+    }.withWcagContrast()
 }
 
 private fun standardColorSchemeFor(theme: AppTheme, systemIsDark: Boolean): ColorScheme = when (theme) {

@@ -59,6 +59,9 @@ fun KitchenSyncTheme(
         else                  -> appTheme.isDark
     }
 
+    val chartColors = (if (effectivelyDark) DarkChartColors else LightChartColors)
+        .let { if (wcag) it.withWcagContrast() else it }
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -73,7 +76,7 @@ fun KitchenSyncTheme(
         typography  = KitchenSyncTypography,
     ) {
         CompositionLocalProvider(
-            LocalChartColors provides if (effectivelyDark) DarkChartColors else LightChartColors,
+            LocalChartColors provides chartColors,
             content = content,
         )
     }
