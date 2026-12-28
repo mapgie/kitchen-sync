@@ -122,7 +122,7 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                 }
             }
         }
-        Section("The chart") {
+        Section("Timeline") {
             Picker(
                 "Show waiting and resting", meal.restIn,
                 listOf(null to "As set in Kitchen", RestIn.OVEN to "Next to the oven time", RestIn.OWN to "In a box of its own"),
