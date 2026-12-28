@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.mapgie.kitchensync.alarm.CookTimer
 import com.mapgie.kitchensync.alarm.CookingTimers
+import com.mapgie.kitchensync.alarm.PastTimer
 import com.mapgie.kitchensync.alarm.TimerPhone
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
@@ -66,6 +67,8 @@ class SkipStepTest {
     private val phone = object : TimerPhone {
         override val timers = MutableStateFlow(emptyList<CookTimer>())
         override suspend fun save(timers: List<CookTimer>) { this.timers.value = timers }
+        override val past = MutableStateFlow(emptyList<PastTimer>())
+        override suspend fun savePast(past: List<PastTimer>) { this.past.value = past }
         override fun wakeAt(at: Instant?) = Unit
         override fun ring(ringing: List<CookTimer>) = true
         override fun clear() = Unit

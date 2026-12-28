@@ -63,7 +63,8 @@ Not going to do a step, such as a turn? Choose **Skip**. It stays in the list, m
 timer stops and nothing else moves. **Undo** brings it back. Putting food in, taking it out and
 heating the oven can't be skipped.
 
-The **Timers** tab has quick timers for anything else, which you can name, and lists what's running. Choose your own
+The **Timers** tab has quick timers for anything else, which you can name, and lists what's running. Under **Recent** are the last 20 that ended on
+this phone, and whether each rang, was cancelled or stopped. **Start again** sets a new one with the same name and length. Choose your own
 quick timers in **Settings > Timers**.
 
 - A finished timer rings for up to 2 minutes, or until you choose **Dismiss**. It fills the

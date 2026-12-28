@@ -70,6 +70,8 @@ data class CookTimer(
     val due: Instant? = null,
     /** The jobs it's for. Skipping them stops it. */
     val to: List<String> = emptyList(),
+    /** When it was set. Null for one set by an older version. */
+    val started: Instant? = null,
 ) {
     /** The same wait, whichever length was chosen. One step can start two: to the next step, and to the end of cooking. */
     fun isSameWait(meal: String, from: List<String>, to: List<String>) =
@@ -182,6 +184,7 @@ fun List<CookTimer>.encode(): String = buildJsonArray {
                 put("detail", timer.detail)
                 put("ends", timer.ends.toEpochMilli())
                 put("to", buildJsonArray { timer.to.forEach { add(it) } })
+                timer.started?.let { put("started", it.toEpochMilli()) }
                 timer.due?.let { put("due", it.toEpochMilli()) }
                 put("overWhen", buildJsonArray { timer.overWhen.forEach { add(it) } })
             },
@@ -198,6 +201,7 @@ fun decodeTimers(text: String?): List<CookTimer> = runCatching {
             Instant.ofEpochMilli(saved.getValue("ends").jsonPrimitive.long), texts("overWhen"),
             saved["due"]?.let { Instant.ofEpochMilli(it.jsonPrimitive.long) },
             if ("to" in saved) texts("to") else emptyList(),
+            saved["started"]?.let { Instant.ofEpochMilli(it.jsonPrimitive.long) },
         )
     }
 }.getOrDefault(emptyList())

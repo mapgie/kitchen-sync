@@ -42,6 +42,8 @@ class CookingTimersTest {
         var showing = emptyList<CookTimer>()
 
         override suspend fun save(timers: List<CookTimer>) { this.timers.value = timers }
+        override val past = MutableStateFlow(emptyList<PastTimer>())
+        override suspend fun savePast(past: List<PastTimer>) { this.past.value = past }
         override fun wakeAt(at: Instant?) { wake = at }
         override fun ring(ringing: List<CookTimer>): Boolean {
             if (working) { rings++; showing = ringing }
@@ -203,6 +205,70 @@ class CookingTimersTest {
         repository.data.first().meals.single().let { assertTrue(it.isDone("peas-s0-1") && !it.isSkipped("peas-s0-1")) }
         repository.tick("tea", listOf("peas-s0-1"), false)
         assertTrue(!repository.data.first().meals.single().isSkipped("peas-s0-1"))
+    }
+
+    @Test
+    @Decision("Timers that have ended can still be seen, saying how and when each ended.")
+    fun `recent timers say whether they rang, were cancelled, stopped or were missed`() = runBlocking {
+        suspend fun recent() = mine.timers.past.first().map { "${it.title}: ${it.text(today, zone)}" }
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.timers.set(quickTimer(5, now, "Eggs"))
+        mine.timers.set(quickTimer(6, now, "Toast"))
+        mine.timers.set(offer().full(now))
+        assertTrue(recent().isEmpty())
+
+        mine.carryOn("17:47")
+        mine.timers.cancel(mine.timers.running.first().single { it.title == "Toast" })
+        mine.carryOn("17:50", "17:55")
+        repository.tick("tea", listOf("peas-out"), true)
+        mine.carryOn("17:56", "17:57")
+        mine.timers.set(quickTimer(3, now, "Tea"))
+        mine.carryOn("19:00")
+        assertEquals(
+            listOf(
+                "Tea: Didn’t ring. It was due at 18:00",
+                "Peas done: Stopped at 17:56, when the step was done",
+                "Eggs: Rang at 17:50",
+                "Toast: Cancelled at 17:47",
+            ),
+            recent(),
+        )
+        assertTrue(theirs.timers.past.first().isEmpty())
+        val saved = mine.timers.past.first()
+        assertEquals(saved, decodePast(saved.encodePast()))
+        assertEquals("Rang on Wed 10 Jun at 17:50", saved[2].text(today.plusDays(1), zone))
+
+        mine.timers.forgetPast()
+        assertTrue(recent().isEmpty())
+    }
+
+    @Test
+    @Decision("A recent timer can be started again with the same name and length.")
+    fun `starting a recent timer again keeps its name and length`() = runBlocking {
+        mine.timers.set(quickTimer(9, now))
+        mine.timers.rename(mine.timers.running.first().single(), "Pasta")
+        mine.carryOn("17:54")
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.timers.set(offer().full(now))
+        mine.timers.cancel(mine.timers.running.first().single())
+        assertEquals(listOf("Peas done" to 15, "Pasta" to 9), mine.timers.past.first().map { it.title to it.minutes })
+
+        now = at("18:10")
+        mine.timers.past.first().forEach { mine.timers.set(it.again(now)!!) }
+        assertEquals(listOf("Peas done" to at("18:25"), "Pasta" to at("18:19")), mine.timers.running.first().map { it.title to it.ends })
+        // A timer of its own, so ticking the peas doesn't stop it
+        repository.tick("tea", listOf("peas-out"), true)
+        mine.timers.refresh()
+        assertEquals(2, mine.timers.running.first().size)
+        // An older version didn't save when a timer was set
+        assertNull(quickTimer(9, now).past(Ending.RANG, now).again(now))
+    }
+
+    @Test
+    fun `only the latest timers are remembered`() = runBlocking {
+        repeat(MAX_PAST + 5) { mine.timers.set(quickTimer(5, now, "Timer $it")); mine.timers.cancel(mine.timers.running.first().single()) }
+        assertEquals(MAX_PAST, mine.timers.past.first().size)
+        assertEquals("Timer ${MAX_PAST + 4}", mine.timers.past.first().first().title)
     }
 
     @Test
