@@ -50,19 +50,14 @@ If a sub-screen itself has a deeper drill-down (e.g. an "Export" screen under
 Put these in `ui/components/SettingsComponents.kt` (or similar) so every
 sub-screen and the main list share them.
 
-### `SettingsSectionHeader`
+### `SettingsGroup`
 
-Uppercase, semibold, primary-coloured label above a group of items:
+A card of settings that belong together, with a quiet sentence-case label above it.
+The gap between groups does the separating, so there are no dividers:
 
 ```kotlin
-@Composable
-fun SettingsSectionHeader(title: String) {
-    Text(
-        text = title.uppercase(),
-        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp, end = 16.dp)
-    )
+SettingsGroup("Your kitchen") {
+    SettingsNavItem(title = "Sharing", subtitle = "...", icon = Icons.Filled.Sync, onClick = { ... })
 }
 ```
 
@@ -108,7 +103,7 @@ fun SettingsNavItem(
 ### `SettingsSubScreenScaffold`
 
 Every sub-screen is wrapped in the same `Scaffold` with a `TopAppBar` and back
-arrow, using `primaryContainer` for the app bar:
+arrow, using the top band's colour for the app bar:
 
 ```kotlin
 @Composable
@@ -127,9 +122,9 @@ fun SettingsSubScreenScaffold(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = LocalChartColors.current.deck,
+                    titleContentColor = LocalChartColors.current.onDeck,
+                    navigationIconContentColor = LocalChartColors.current.onDeck,
                 )
             )
         },
@@ -188,7 +183,7 @@ this relative ordering):
 5. **About** — last section, contains the version number and the entry point
    to "What's New"
 
-Use `HorizontalDivider()` between sections and `SettingsSectionHeader` at the
+Use `SettingsGroup` for each section, with the label at the
 top of each group. Each navigable group is a `SettingsNavItem`; don't inline
 controls for a whole sub-area directly into the main list.
 
