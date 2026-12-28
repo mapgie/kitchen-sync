@@ -553,7 +553,7 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
                 ).also { it.logged = actual != null }
                 bars += PlanBar(
                     BarGroup.PREP, null, prep.name, at, at - minutes, BarKind.PREP,
-                    "${prep.name}, ${prep.what.lowerFirst()}",
+                    "${prep.name}, ${prep.what.lowerFirst()}", food = dish.id,
                 )
             }
         // Raw meat and fish last, so nothing is prepped after them
@@ -577,9 +577,9 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
             // Waiting and resting sit on the dish's own oven row, or in a box of their own
             fun side(row: String, from: Int, to: Int, kind: BarKind, what: String) {
                 bars += if (besideOven && inOven != null) {
-                    PlanBar(BarGroup.OVEN, trayOf[dish.id]?.oven, rowName(dish, inOven), from, to, kind, what)
+                    PlanBar(BarGroup.OVEN, trayOf[dish.id]?.oven, rowName(dish, inOven), from, to, kind, what, food = dish.id)
                 } else {
-                    PlanBar(BarGroup.SIDE, null, row, from, to, kind, what)
+                    PlanBar(BarGroup.SIDE, null, row, from, to, kind, what, food = dish.id)
                 }
             }
             layout.waits.forEach { w ->
@@ -625,6 +625,7 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
                 it.dish === dish && it.kind == JobKind.TURN && (it.oven != null) == isOven &&
                     it.before < stage.start && it.before >= stage.end
             }.map { BarMark(it.before, it.text) },
+            food = dish.id,
         )
     }
 

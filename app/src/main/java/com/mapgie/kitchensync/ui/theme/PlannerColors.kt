@@ -116,7 +116,7 @@ internal val LightChartColors = ChartColors(
     other = Color(0xFF8A828C),
     wait = Color(0xFFA682A6),
     rest = Color(0xFF9C8C88),
-    prep = Color(0xFFB0854A),
+    prep = Color(0xFF3B9B6B),
 )
 
 internal val DarkChartColors = ChartColors(
@@ -131,7 +131,7 @@ internal val DarkChartColors = ChartColors(
     other = Color(0xFFF1E9F0),
     wait = Color(0xFFC3A0C3),
     rest = Color(0xFFA3929F),
-    prep = Color(0xFFE8C9A0),
+    prep = Color(0xFF5CBF85),
 )
 
 /** The chart and top band for a theme. */
