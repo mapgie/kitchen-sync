@@ -46,19 +46,18 @@ fun numberText(n: Double?): String = when {
     else -> n.toString()
 }
 
+/** "Over 2 days, to Sun 4 Jan", or blank for a meal eaten in one. */
+fun daysText(meal: Meal, today: LocalDate): String {
+    if (meal.days <= 1) return ""
+    val until = meal.day()?.plusDays(meal.days - 1L)?.let { ", to ${it.inSentence(today)}" }.orEmpty()
+    return "Over ${meal.days} days$until"
+}
+
 /** "For 4 people over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
 fun sizeText(meal: Meal, kitchen: Kitchen, today: LocalDate): String {
     val people = meal.people ?: kitchen.people
-    val days = meal.days
-    return listOfNotNull(
-        people?.let { "For ${plural(it, "person", "people")}" },
-        if (days > 1) {
-            val until = meal.day()?.plusDays(days - 1L)?.let { ", to ${it.inSentence(today)}" }.orEmpty()
-            "${if (people != null) "over" else "Over"} $days days$until"
-        } else {
-            null
-        },
-    ).joinToString(" ")
+    val days = daysText(meal, today)
+    return if (people == null) days else "For ${plural(people, "person", "people")} ${days.replaceFirst("Over", "over")}".trim()
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)

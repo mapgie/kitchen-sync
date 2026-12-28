@@ -95,6 +95,14 @@ class MealListTest {
     }
 
     @Test
+    @Decision("A meal's card doesn't say how many people it's for.")
+    fun `a meal's card leaves out the number of people, but says if it lasts more than a day`() {
+        showMeals(meal("Pie", 1).copy(people = 2), meal("Stew", 2).copy(people = 4, days = 2))
+        screen.onAllNodes(hasText("people", substring = true)).assertCountEquals(0)
+        screen.onNodeWithText("Over 2 days", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `a screen reader says what the time on a meal's card is`() {
         showMeals(meal("Pie", 1))
         screen.onNode(hasContentDescription("Serve at") and hasText("00:00")).assertIsDisplayed()

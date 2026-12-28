@@ -21,9 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
@@ -65,10 +65,10 @@ import com.mapgie.kitchensync.ui.components.cardLine
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
+import com.mapgie.kitchensync.ui.planner.daysText
 import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.plural
-import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.LocalDate
@@ -174,7 +174,7 @@ private fun MealCard(
                 Column(Modifier.weight(1f), Arrangement.spacedBy(Dimens.line)) {
                     Text(meal.name, style = MaterialTheme.typography.titleLarge)
                     Detail(Icons.Default.Schedule, meal.serve, iconSays = "Serve at")
-                    Detail(Icons.Default.Group, sizeText(meal, data.settings.kitchen, today))
+                    Detail(Icons.Default.DateRange, daysText(meal, today))
                     Detail(Icons.Default.Kitchen, extraText(meal, today), weight = FontWeight.Bold)
                     Detail(Icons.AutoMirrored.Default.FormatListBulleted, food, iconSays = "Foods", colour = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

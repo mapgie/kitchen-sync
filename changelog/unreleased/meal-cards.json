@@ -1,7 +1,8 @@
 {
   "bump": "patch",
   "changed": [
-    "Meal cards are easier to scan: a light outline, icons beside the time, people and foods, and all the buttons on one line",
+    "Meal cards are easier to scan: a light outline, icons beside the time and foods, and all the buttons on one line",
+    "Meal cards no longer say how many people the meal is for. It's still on the Cook screen and in the meal itself",
     "Favourite hearts are now in your theme's main colour"
   ]
 }
