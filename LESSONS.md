@@ -50,6 +50,15 @@ A dynamic colour scheme builder called with a hardcoded flag (`buildCustomColorS
 **Never hardcode colours in TextStyle / typography**
 Hardcoded colours in `TextStyle` entries override Material3's `LocalContentColor`, breaking contrast in non-default themes. Always omit `color` from `TextStyle` and let the theme propagate it.
 
+**Alarms minutes apart need `setAlarmClock`: the "allow while idle" kind is held back on a sleeping phone**
+`setExactAndAllowWhileIdle` sounds like the answer for a locked phone, but in Doze Android delivers it only once every several minutes per app. Two steps a minute apart would ring late with no error. `setAlarmClock` has no such limit and brings the phone out of Doze first. Keep the other kind for quiet background checks.
+
+**Set one alarm for the next moment and work out what to ring when it goes off**
+One alarm per item means finding and cancelling the old ones whenever the plan changes, and any that's missed rings for something already done. Instead keep a single alarm for the earliest moment, recompute from the data when it fires, ring what's due, and set the next. Remember what rang and when, so that an item moved later can ring again and one that hasn't moved can't.
+
+**supabase-kt puts the sign-in down when the app leaves the screen, so background syncs aren't signed in**
+Its lifecycle callbacks set the session to `LoadingFromStorage` on stop and only reload it on start. Until then `awaitInitialization()` never returns and requests go out without a user. Work that runs in the background has to call `loadFromStorage(autoRefresh = false)` itself, and renew the session if it has expired. A freshly started process does load it, so testing with the app force-closed hides this.
+
 **Denied "exact alarms" / notifications permissions need a Settings link, not a retry**
 `AlarmManager.canScheduleExactAlarms()` (API 31+) and the `POST_NOTIFICATIONS` runtime permission can't be re-prompted with the normal permission dialog once denied — calling the same request again is a no-op. If your app schedules reminders, a denied permission silently means "nothing fires", with no indication to the user why. Use `permission/PermissionHelper.kt` to deep-link into the right Settings screen (`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` with a `package:` URI, or `Settings.ACTION_APP_NOTIFICATION_SETTINGS`), and surface the current state in your settings screen. Re-check the permission state on `ON_RESUME` (via a `LifecycleEventObserver`) since the user returns from the Settings app without the Activity restarting.
 

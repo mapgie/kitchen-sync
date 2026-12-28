@@ -19,6 +19,16 @@ Rules:
 
 ---
 
+## [0.7.0-beta.1] - 2026-12-28
+
+### Added
+- Alarms: your phone rings when each cooking step is due, even when it's locked. Steps due together share one alarm
+- Answer an alarm with Done, Again in 2 min or Stop, from the lock screen or the notification
+- Alarms follow the plan. Ticking a step off or entering when you really did it moves the ones after it, including from the other phone
+- Settings, Alarms: turn them on or off for each phone, choose a ring, a notification or silent, and try a test alarm
+
+---
+
 ## [0.6.1-beta.1] - 2026-12-28
 
 ### Added
