@@ -1,40 +1,60 @@
 package com.mapgie.kitchensync.ui.components
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -206,27 +226,88 @@ fun NameDialog(title: String, onDone: (String) -> Unit, onDismiss: () -> Unit, i
     )
 }
 
-/** A 24 hour clock, starting at [minuteOfDay]. [extra] adds more buttons beside Cancel. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Enter a time in place, starting at [minuteOfDay]. It scrolls into view as it opens.
+ * [extra] adds more buttons between Save and Cancel.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TimeDialog(
-    title: String,
+fun TimeEntry(
+    label: String,
     minuteOfDay: Int,
-    onDone: (Int) -> Unit,
-    onDismiss: () -> Unit,
+    onSave: (Int) -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
     extra: @Composable () -> Unit = {},
 ) {
-    val state = rememberTimePickerState(minuteOfDay / 60, minuteOfDay % 60, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = { TimePicker(state) },
-        confirmButton = { Button(onClick = { onDone(state.hour * 60 + state.minute) }) { Text("Save") } },
-        dismissButton = {
-            Row {
+    var time by rememberSaveable { mutableIntStateOf(minuteOfDay) }
+    val intoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { intoView.bringIntoView() }
+    Surface(modifier.fillMaxWidth().bringIntoViewRequester(intoView), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.padding(8.dp), Arrangement.spacedBy(8.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            TimeDropdowns(time, { time = it })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onSave(time) }) { Text("Save") }
                 extra()
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onCancel) { Text("Cancel") }
             }
-        },
-    )
+        }
+    }
 }
+
+/** Hour and minute lists side by side, for entering a time without leaving the page. */
+@Composable
+fun TimeDropdowns(minuteOfDay: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val hour = minuteOfDay / 60
+    val minute = minuteOfDay % 60
+    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        TwoDigitDropdown("Hour", hour, 24) { onChange(it * 60 + minute) }
+        Text(":", style = MaterialTheme.typography.titleLarge)
+        TwoDigitDropdown("Minutes", minute, 60) { onChange(hour * 60 + it) }
+    }
+}
+
+private val DROPDOWN_ROW = 48.dp
+
+/** A list of 00 up to [count], which opens with [value] in view. */
+@Composable
+private fun TwoDigitDropdown(label: String, value: Int, count: Int, onChange: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val rowHeight = with(LocalDensity.current) { DROPDOWN_ROW.roundToPx() }
+    Box {
+        OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.width(104.dp).heightIn(min = 56.dp).semantics { contentDescription = "$label, ${twoDigits(value)}" },
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 8.dp),
+        ) {
+            Text(twoDigits(value), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            modifier = Modifier.width(104.dp).heightIn(max = DROPDOWN_ROW * 6),
+            // Two rows above the chosen one, so earlier times are a tap away too
+            scrollState = remember(open) { ScrollState((value - 2).coerceAtLeast(0) * rowHeight) },
+        ) {
+            repeat(count) { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            twoDigits(option),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (option == value) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    },
+                    trailingIcon = if (option == value) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
+                    onClick = { open = false; onChange(option) },
+                    modifier = Modifier.height(DROPDOWN_ROW).semantics { selected = option == value },
+                )
+            }
+        }
+    }
+}
+
+private fun twoDigits(n: Int) = n.toString().padStart(2, '0')

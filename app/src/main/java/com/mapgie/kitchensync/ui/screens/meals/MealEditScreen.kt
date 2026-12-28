@@ -3,6 +3,8 @@ package com.mapgie.kitchensync.ui.screens.meals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -54,7 +56,7 @@ import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
-import com.mapgie.kitchensync.ui.components.TimeDialog
+import com.mapgie.kitchensync.ui.components.TimeDropdowns
 import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.courseOf
@@ -132,14 +134,21 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
     var choosingDay by rememberSaveable { mutableStateOf(false) }
-    var choosingTime by rememberSaveable { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton({ choosingDay = true }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(dayText(meal.day(), LocalDate.now())) }
-        OutlinedButton({ choosingTime = true }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Serve at ${meal.serve}") }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SoftText("Day")
+            OutlinedButton({ choosingDay = true }, Modifier.heightIn(min = 56.dp), shape = RoundedCornerShape(12.dp)) {
+                Text(dayText(meal.day(), LocalDate.now()))
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SoftText("Serve at")
+            TimeDropdowns(minuteOfDay(meal.serve), { change(meal.copy(serve = clockTime(it, 0))) })
+        }
     }
     if (choosingDay) {
         // The date picker works in UTC days, whatever the phone's time zone
@@ -155,13 +164,6 @@ private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
             },
             dismissButton = { TextButton(onClick = { choosingDay = false }) { Text("Cancel") } },
         ) { DatePicker(state) }
-    }
-    if (choosingTime) {
-        TimeDialog(
-            "Serve at", minuteOfDay(meal.serve),
-            onDone = { change(meal.copy(serve = clockTime(it, 0))); choosingTime = false },
-            onDismiss = { choosingTime = false },
-        )
     }
 }
 
