@@ -42,6 +42,7 @@ import com.mapgie.kitchensync.engine.BarGroup
 import com.mapgie.kitchensync.engine.BarKind
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanBar
+import com.mapgie.kitchensync.engine.chartBoxes
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.planner.plural
@@ -60,11 +61,8 @@ private val ROW_HEIGHT = 40.dp
 @Composable
 fun PlanChart(plan: MealPlan, degrees: String, now: Int?, selected: PlanBar?, onSelect: (PlanBar?) -> Unit) {
     val colours = LocalChartColors.current
-    val groups = plan.bars.groupBy { it.group to it.oven }.toList()
-        .sortedWith(compareBy({ it.first.first.ordinal }, { it.first.second ?: 0 }))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        groups.forEach { (key, bars) ->
-            val (group, oven) = key
+        plan.chartBoxes().forEach { (group, oven, rows) ->
             Column(
                 Modifier.fillMaxWidth()
                     .background(colours.panel, RoundedCornerShape(16.dp))
@@ -78,12 +76,7 @@ fun PlanChart(plan: MealPlan, degrees: String, now: Int?, selected: PlanBar?, on
                         ?.let { "${it.name}: ${numberText(it.temp)}$degrees" } ?: "Oven"
                 }
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                bars.groupBy { it.row }.toList()
-                    .sortedWith(
-                        compareByDescending<Pair<String, List<PlanBar>>> { (row, _) -> row == "Preheat" }
-                            .thenByDescending { (_, row) -> row.maxOf { it.from } },
-                    )
-                    .forEach { (row, inRow) -> ChartRow(row, inRow, plan, now, selected, onSelect) }
+                rows.forEach { ChartRow(it.name, it.bars, plan, now, selected, onSelect) }
             }
         }
         TimeAxis(plan)
@@ -162,7 +155,8 @@ private fun distance(bar: PlanBar, plan: MealPlan, x: Float, width: Int): Float 
 private fun DrawScope.drawBar(bar: PlanBar, plan: MealPlan, selected: Boolean, colours: ChartColors) {
     val left = plan.across(bar.from) * size.width
     val width = max(3.dp.toPx(), plan.across(bar.to) * size.width - left)
-    val height = 22.dp.toPx()
+    // Slimmer, so prep isn't told apart from the cooking it leads into by colour alone
+    val height = if (bar.kind == BarKind.PREP) 12.dp.toPx() else 22.dp.toPx()
     val origin = Offset(left, (size.height - height) / 2)
     val corner = CornerRadius(6.dp.toPx())
     val colour = colours.bar(bar.kind, bar.oven)
@@ -223,7 +217,11 @@ private fun ChartKey(plan: MealPlan) {
         names.forEach { (kind, name) ->
             KeyItem(name) {
                 val colour = colours.bar(kind, 0)
-                drawCircle(if (kind == BarKind.HEAT) colour.copy(alpha = .35f) else colour)
+                if (kind == BarKind.PREP) {
+                    drawRoundRect(colour, Offset(0f, size.height / 4), Size(size.width, size.height / 2), CornerRadius(size.height / 4))
+                } else {
+                    drawCircle(if (kind == BarKind.HEAT) colour.copy(alpha = .35f) else colour)
+                }
                 if (kind == BarKind.HEAT) drawLine(colour, Offset(0f, size.height), Offset(size.width, 0f), 4.dp.toPx())
             }
         }

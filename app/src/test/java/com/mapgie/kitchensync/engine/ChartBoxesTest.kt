@@ -1,0 +1,93 @@
+package com.mapgie.kitchensync.engine
+
+import com.mapgie.kitchensync.data.model.CookMethod
+import com.mapgie.kitchensync.data.model.CookStep
+import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.Kitchen
+import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.Oven
+import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.PrepStep
+import com.mapgie.kitchensync.data.model.PrepWhen
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Where each bar goes on the cooking chart. */
+class ChartBoxesTest {
+
+    private val settings = PlannerSettings(
+        methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN), CookMethod("hob", "Hob", MethodKind.HOB)),
+        kitchen = Kitchen(ovens = listOf(Oven("Oven"))),
+    )
+    private val chop = PrepStep("Chop", 5.0)
+
+    private fun boxes(vararg foods: Food, prep: PrepWhen = PrepWhen.ALONGSIDE) = planMeal(
+        Meal("m", "Dinner", serve = "18:00", items = foods.map { MealItem(it.id) }, prep = prep),
+        foods.associateBy { it.id },
+        settings,
+    ).chartBoxes()
+
+    private fun List<ChartBox>.kinds(group: BarGroup, row: String) =
+        single { it.group == group }.rows.single { it.name == row }.bars.map { it.kind }
+
+    @Test
+    fun `prep alongside leads into the cooking on the same line`() {
+        val boxes = boxes(
+            Food("chips", "Chips", prep = listOf(chop), cook = listOf(CookStep("oven", 25.0, temp = "220"))),
+            Food("peas", "Peas", prep = listOf(chop), cook = listOf(CookStep("hob", 5.0))),
+        )
+        assertEquals(listOf(BarGroup.OVEN, BarGroup.TOP), boxes.map { it.group })
+        assertEquals(listOf(BarKind.PREP, BarKind.OVEN), boxes.kinds(BarGroup.OVEN, "Chips"))
+        assertEquals(listOf(BarKind.PREP, BarKind.HOB), boxes.kinds(BarGroup.TOP, "Peas"))
+    }
+
+    @Test
+    fun `food cooked in two places has its prep where it cooks first`() {
+        val steak = Food(
+            "steak", "Steak", prep = listOf(chop),
+            cook = listOf(CookStep("hob", 4.0, label = "Sear"), CookStep("oven", 10.0, temp = "180", label = "Cook")),
+        )
+        val boxes = boxes(steak)
+        assertEquals(listOf(BarKind.PREP, BarKind.HOB), boxes.kinds(BarGroup.TOP, "Steak: sear"))
+        assertEquals(listOf(BarKind.OVEN), boxes.kinds(BarGroup.OVEN, "Steak: cook"))
+    }
+
+    @Test
+    fun `prep comes just before taking food out of the fridge`() {
+        val steak = Food(
+            "steak", "Steak", prep = listOf(chop, PrepStep("Out of the fridge", 20.0, wait = true)),
+            cook = listOf(CookStep("hob", 4.0, label = "Sear"), CookStep("oven", 10.0, temp = "180", label = "Cook")),
+        )
+        assertEquals(listOf(BarKind.PREP, BarKind.WAIT, BarKind.OVEN), boxes(steak).kinds(BarGroup.OVEN, "Steak: cook"))
+    }
+
+    @Test
+    fun `food that isn't cooked keeps its prep in a box of its own`() {
+        val boxes = boxes(Food("salad", "Salad", prep = listOf(chop)))
+        assertEquals(listOf(BarKind.PREP), boxes.kinds(BarGroup.PREP, "Salad"))
+    }
+
+    @Test
+    fun `foods with the same name don't take each other's prep`() {
+        val boxes = boxes(
+            Food("raw", "Carrots", prep = listOf(chop)),
+            Food("boiled", "Carrots", cook = listOf(CookStep("hob", 8.0))),
+        )
+        assertEquals(listOf(BarKind.PREP), boxes.kinds(BarGroup.PREP, "Carrots"))
+        assertEquals(listOf(BarKind.HOB), boxes.kinds(BarGroup.TOP, "Carrots"))
+    }
+
+    @Test
+    fun `prep done before cooking isn't on the chart`() {
+        val peas = Food("peas", "Peas", prep = listOf(chop), cook = listOf(CookStep("hob", 5.0)))
+        assertEquals(listOf(BarKind.HOB), boxes(peas, prep = PrepWhen.BEFORE).kinds(BarGroup.TOP, "Peas"))
+    }
+
+    @Test
+    fun `preheating is the first line of its oven`() {
+        val chips = Food("chips", "Chips", prep = listOf(PrepStep("Chop", 40.0)), cook = listOf(CookStep("oven", 25.0, temp = "220")))
+        assertEquals(listOf("Preheat", "Chips"), boxes(chips).single().rows.map { it.name })
+    }
+}
