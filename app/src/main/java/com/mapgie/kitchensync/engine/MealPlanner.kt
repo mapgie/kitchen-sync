@@ -21,9 +21,41 @@ import kotlin.math.min
  * planner's engine.js, and MealPlannerParityTest holds it to the same answers.
  *
  * Times inside are minutes before serving, so a bigger number is earlier.
+ *
+ * A step in [Meal.log] has happened and never moves. The plan is only worked out again
+ * around the ones that differ from it, earliest first, so a step done on time changes nothing.
  */
-fun planMeal(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings): MealPlan =
-    MealPlanner(meal, foods, settings).plan()
+fun planMeal(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings): MealPlan {
+    val serve = minuteOfDay(meal.serve)
+    val news = mutableMapOf<String, Int>()
+    while (true) {
+        val plan = MealPlanner(meal.copy(log = news), foods, settings).plan()
+        val planned = plan.jobs.flatMap { job -> job.keys.map { it to job.before } }.toMap()
+        val differing = meal.log.filter { (key, time) -> key !in news && planned[key] != nearest(serve - time) }
+        val earliest = differing.values.maxOfOrNull { nearest(serve - it) }
+            ?: return plan.copy(jobs = plan.jobs.map { job -> job.copy(logged = job.keys.all { it in meal.log }) })
+        news += differing.filterValues { nearest(serve - it) == earliest }
+    }
+}
+
+/** A job done in an oven, for one food: put in, turned, taken out, or preheated for. */
+private val OVEN_JOB = Regex("(.+)-(?:c\\d+|out|s\\d+(?:-\\d+)?|heat\\d+)")
+
+/**
+ * Which oven each of [keys] uses, for [Meal.ovens]. Preheating is saved for every food going
+ * into that oven, as "pie-heat0", because the oven is hot for them.
+ */
+fun MealPlan.ovensOf(keys: List<String>): Map<String, Int> = jobs.filter { job -> job.keys.any { it in keys } }
+    .flatMap { job ->
+        val oven = job.oven ?: return@flatMap emptyList()
+        if (job.kind == JobKind.HEAT) {
+            jobs.filter { it.oven == oven }.flatMap { it.keys }
+                .mapNotNull { OVEN_JOB.matchEntire(it)?.groupValues?.get(1) }
+                .map { food -> "$food-heat$oven" to oven }
+        } else {
+            job.keys.filter { it in keys }.map { it to oven }
+        }
+    }.toMap()
 
 /** A food in this meal, with everything about it that doesn't depend on timing. */
 private class Dish(
@@ -96,6 +128,8 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
     private val plate = kitchen.plate
     private val serve = minuteOfDay(meal.serve)
     private val log = meal.log.mapValues { nearest(serve - it.value) }
+    private val doneIn = meal.ovens.filterValues { it in ovens.indices }
+        .mapNotNull { (key, oven) -> OVEN_JOB.matchEntire(key)?.let { it.groupValues[1] to oven } }.toMap()
     private val warnings = mutableListOf<String>()
     private val dishes = meal.items.mapNotNull { item -> foods[item.food]?.let { dish(it, item) } }
     private val byId = dishes.associateBy { it.id }
@@ -190,7 +224,9 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
             if (dish.rest > 0) tray.joint = true
             val later = dish.cook.drop(n + 1).sumOf { stageMinutes(it, dish.weight) + 1 }
             tray.stages += TrayStage(dish.cook[n], dish.weight, plate + dish.rest + later)
-            dish.item.oven?.takeIf { it in 1..ovens.size }?.let { tray.oven = it - 1 }
+            val chosen = dish.item.oven?.minus(1)?.takeIf { it in ovens.indices }
+            // Without a choice, food that's been in an oven, or had one heated for it, stays with that one
+            (chosen ?: tray.oven ?: doneIn[dish.id])?.let { tray.oven = it }
         }
         return trays
     }
@@ -553,7 +589,7 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
                 ).also { it.logged = actual != null }
                 bars += PlanBar(
                     BarGroup.PREP, null, prep.name, at, at - minutes, BarKind.PREP,
-                    "${prep.name}, ${prep.what.lowerFirst()}",
+                    "${prep.name}, ${prep.what.lowerFirst()}", food = dish.id,
                 )
             }
         // Raw meat and fish last, so nothing is prepped after them
@@ -577,9 +613,9 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
             // Waiting and resting sit on the dish's own oven row, or in a box of their own
             fun side(row: String, from: Int, to: Int, kind: BarKind, what: String) {
                 bars += if (besideOven && inOven != null) {
-                    PlanBar(BarGroup.OVEN, trayOf[dish.id]?.oven, rowName(dish, inOven), from, to, kind, what)
+                    PlanBar(BarGroup.OVEN, trayOf[dish.id]?.oven, rowName(dish, inOven), from, to, kind, what, food = dish.id)
                 } else {
-                    PlanBar(BarGroup.SIDE, null, row, from, to, kind, what)
+                    PlanBar(BarGroup.SIDE, null, row, from, to, kind, what, food = dish.id)
                 }
             }
             layout.waits.forEach { w ->
@@ -625,6 +661,7 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
                 it.dish === dish && it.kind == JobKind.TURN && (it.oven != null) == isOven &&
                     it.before < stage.start && it.before >= stage.end
             }.map { BarMark(it.before, it.text) },
+            food = dish.id,
         )
     }
 

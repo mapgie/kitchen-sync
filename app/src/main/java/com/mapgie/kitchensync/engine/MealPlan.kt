@@ -32,7 +32,7 @@ data class PlanJob(
     val kind: JobKind,
     /** Oven index, or null when no oven is involved. */
     val oven: Int?,
-    /** The time comes from the log rather than the plan. */
+    /** It has happened, so its time is fixed. */
     val logged: Boolean,
 )
 
@@ -53,6 +53,8 @@ data class PlanBar(
     val kind: BarKind,
     val what: String,
     val marks: List<BarMark> = emptyList(),
+    /** The food it belongs to, or null for preheating. */
+    val food: String? = null,
 )
 
 data class PlannedOven(val name: String, val trays: Int, val temp: Double?)

@@ -99,6 +99,7 @@ object PlannerJson {
         log = o.obj("log").mapNotNull { (key, value) ->
             value.text()?.toDoubleOrNull()?.let { key to it.roundToInt() }
         }.toMap(),
+        ovens = o.obj("ovens").mapNotNull { (key, value) -> value.text()?.toIntOrNull()?.let { key to it } }.toMap(),
         extra = o.num("extra")?.toInt() ?: 0,
     )
 
@@ -176,11 +177,12 @@ object PlannerJson {
         put("items", itemsJson(meal.items))
         put("ticks", JsonObject(meal.ticks.mapValues { JsonPrimitive(it.value) }))
         put("log", JsonObject(meal.log.mapValues { JsonPrimitive(it.value) }))
+        if (meal.ovens.isNotEmpty()) put("ovens", JsonObject(meal.ovens.mapValues { JsonPrimitive(it.value) }))
         put("extra", meal.extra)
     }
 
-    /** The parts of a meal its form edits. Ticks and times are left out so saving the form can't undo them. */
-    fun planPatch(meal: Meal) = JsonObject(toJson(meal) - listOf("id", "ticks", "log", "extra"))
+    /** The parts of a meal its form edits. What has been done is left out so saving the form can't undo them. */
+    fun planPatch(meal: Meal) = JsonObject(toJson(meal) - listOf("id", "ticks", "log", "ovens", "extra"))
 
     private fun itemsJson(items: List<MealItem>) = JsonArray(items.map {
         buildJsonObject {

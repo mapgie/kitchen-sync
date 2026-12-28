@@ -9,33 +9,32 @@
 
         Common examples:
           <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-
-        If you declare SCHEDULE_EXACT_ALARM/USE_EXACT_ALARM or POST_NOTIFICATIONS for
-        reminders/alarms, also wire up `permission/PermissionHelper.kt` in your settings
-        screen — these can't be re-requested with a runtime dialog once denied, so users
-        need a deep link to the right Settings page (see LESSONS.md).
     -->
 
     <!-- Shares foods and meals between phones through the household's own database.
          Nothing is sent until someone types in an address and signs in. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Uncomment if your app shows notifications (required Android 13+) -->
-    <!-- <uses-permission android:name="android.permission.POST_NOTIFICATIONS" /> -->
+    <!-- Shows each cooking step when it's due (asked for on Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Uncomment if your app uses exact alarms (required Android 12+).
-         SCHEDULE_EXACT_ALARM requires user approval via the system Settings dialog;
-         USE_EXACT_ALARM is granted automatically but is restricted to specific app
-         categories on Google Play. Use SCHEDULE_EXACT_ALARM unless you qualify. -->
-    <!-- <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" /> -->
-    <!-- <uses-permission android:name="android.permission.USE_EXACT_ALARM" /> -->
+    <!-- Rings on the minute. USE_EXACT_ALARM needs no permission page, but only Android 13+
+         has it, so 12 uses SCHEDULE_EXACT_ALARM, which people can turn off. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
-    <!-- Uncomment if your app reschedules alarms after device reboot -->
-    <!-- <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" /> -->
+    <!-- Sets the alarms again after the phone restarts, because Android forgets them -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Uncomment if your app needs alarm-channel notifications to bypass Do Not Disturb.
-         Requires the user to grant access via Settings > Apps > Special app access. -->
-    <!-- <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" /> -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Shows a ringing alarm over the lock screen. People can turn this off on Android 14+. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+    <!-- The ring comes from a foreground service, the one thing Android lets a closed app start
+         when its alarm goes off. "System exempted" is the type Android 14+ keeps for this. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
     <application
         android:name=".KitchenSyncApplication"
@@ -59,12 +58,22 @@
             </intent-filter>
         </activity>
 
-        <!--
-            Uncomment when using alarm/reminder functionality (AlarmReceiver, AlarmActionReceiver,
-            BootReceiver). Also uncomment the matching permission declarations above, and ensure
-            the Hilt WorkManager initializer is set up if you use BootWorker.
-        -->
-        <!--
+        <!-- Its own task, kept out of recent apps, so it never brings the rest of the app with
+             it over the lock screen. -->
+        <activity
+            android:name=".alarm.AlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+
+        <service
+            android:name=".alarm.AlarmRingService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+
         <receiver android:name=".alarm.AlarmReceiver"       android:exported="false" />
         <receiver android:name=".alarm.AlarmActionReceiver" android:exported="false" />
         <receiver android:name=".alarm.BootReceiver"        android:exported="true">
@@ -73,7 +82,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        -->
 
         <!-- Disable WorkManager's automatic startup-library initialization.
              Required because KitchenSyncApplication implements Configuration.Provider —

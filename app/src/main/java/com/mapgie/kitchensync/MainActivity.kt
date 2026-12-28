@@ -1,9 +1,11 @@
 package com.mapgie.kitchensync
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -33,8 +36,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.mapgie.kitchensync.alarm.AlarmRingService
 import com.mapgie.kitchensync.ui.AppState
 import com.mapgie.kitchensync.ui.MainViewModel
+import com.mapgie.kitchensync.ui.components.AlarmPermissions
 import com.mapgie.kitchensync.ui.components.AppNameBar
 import com.mapgie.kitchensync.ui.navigation.Screen
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
@@ -45,8 +50,7 @@ import com.mapgie.kitchensync.ui.screens.licenses.LicensesScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.screens.settings.SettingsScreen
-import com.mapgie.kitchensync.ui.theme.AppTheme as AppThemeEnum
-import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
+import com.mapgie.kitchensync.ui.theme.SavedTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -69,29 +73,8 @@ class MainActivity : ComponentActivity() {
                 factory = MainViewModel.Factory(app)
             )
             val appState by mainVm.appState.collectAsState()
-            val appPrefs by app.preferencesStore.preferences.collectAsState(initial = initialPrefs)
 
-            val currentTheme = runCatching {
-                AppThemeEnum.valueOf(appPrefs.theme)
-            }.getOrDefault(AppThemeEnum.PEACH_LILAC)
-
-            KitchenSyncTheme(
-                appTheme   = currentTheme,
-                wcag       = appPrefs.wcagMode,
-                customHues = Triple(
-                    appPrefs.customPrimaryHue,
-                    appPrefs.customSecondaryHue,
-                    appPrefs.customTertiaryHue,
-                ),
-                customArgbs = Triple(
-                    appPrefs.customPrimaryArgb,
-                    appPrefs.customSecondaryArgb,
-                    appPrefs.customTertiaryArgb,
-                ),
-                customThemeMode           = appPrefs.customThemeMode,
-                customLightBackgroundArgb = appPrefs.customLightBackgroundArgb,
-                customDarkBackgroundArgb  = appPrefs.customDarkBackgroundArgb,
-            ) {
+            SavedTheme(app.preferencesStore, initialPrefs) {
                 when (appState) {
                     AppState.LOADING -> Box(
                         Modifier.fillMaxSize(),
@@ -104,6 +87,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // Opening the app answers a ringing alarm. Its notification stays until the step is done.
+    override fun onStart() {
+        super.onStart()
+        AlarmRingService.quieten()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        AlarmRingService.quieten()
     }
 }
 
@@ -162,7 +156,16 @@ private fun MainNavHost(app: KitchenSyncApplication) {
             // Consumed so that a form's keyboard padding doesn't count the system bar twice
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            composable(Screen.Cook.route) { CookScreen(data, planner, onEditMeal = editMeal) }
+            composable(Screen.Cook.route) {
+                val prefs by app.preferencesStore.preferences.collectAsState(initial = null)
+                Column {
+                    // Asked for once there's a meal for the alarms to be about
+                    if (prefs?.alarmsOn == true && data.meals.isNotEmpty()) {
+                        AlarmPermissions(rings = false, Modifier.padding(16.dp))
+                    }
+                    CookScreen(data, planner, onEditMeal = editMeal)
+                }
+            }
             composable(Screen.Meals.route) { MealsScreen(data, planner, onEdit = editMeal, onCook = { openTab(Screen.Cook) }) }
             composable(Screen.Foods.route) { FoodsScreen(data, planner, onEdit = editFood) }
             composable(Screen.EditMeal.route) {

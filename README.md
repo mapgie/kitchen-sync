@@ -52,7 +52,17 @@ You can add your own methods, food categories and prep jobs in **Settings > List
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an
 oven or a hob ring.
 
-The app doesn't sound an alarm or send notifications, so keep an eye on the Cook screen.
+### Alarms
+
+Your phone rings when each step is due, locked or not, if the meal has a date. Allow
+notifications when the Cook screen asks. **Settings > Alarms** turns alarms off, makes them
+quieter, or rings a test one.
+
+- **Done** ticks the step off. **Again in 2 min** rings again. **Stop** only quietens it.
+- When you tick a step off or enter when you really did it, the alarms after it move too.
+- After a restart, unlock the phone once so the alarms can be set again.
+- Some phones stop apps running in the background to save battery. If the test alarm doesn't
+  ring, let Kitchen Sync use the battery without limits in your phone's own settings.
 
 Meals and foods stay on your phone, and Android's own backup is turned off for them. Use
 **Settings > Import and export > Save a copy** now and then.
@@ -61,6 +71,11 @@ Meals and foods stay on your phone, and Android's own backup is turned off for t
 
 This needs a free Supabase project, set up once. Follow
 [supabase/README.md](supabase/README.md). You can do it any time and keep what's on your phone.
+
+Every phone rings for itself, and has its own switch in **Settings > Alarms**. While the app is
+open, ticks and times from the other phone arrive within seconds. While it's locked or
+the app is closed, it checks every five minutes or so during cooking, and again just before it
+rings. With no internet it rings by the last plan it saw.
 
 ---
 
@@ -75,6 +90,7 @@ app/src/main/java/com/mapgie/kitchensync/
 │   ├── OvenChooser.kt        #   Which oven and temperature each tray gets
 │   ├── Timing.kt             #   Minutes, clock times and pack portions
 │   └── MealPlan.kt           #   What a plan is made of
+├── alarm/                    # Rings when steps are due. StepAlarms.kt decides when, without Android
 ├── data/
 │   ├── model/                # Foods, meals and settings, and the web planner's JSON
 │   ├── planner/              # Saving foods and meals, and changes waiting to be shared
@@ -179,7 +195,7 @@ Every PR that touches app code must add a changelog fragment in `changelog/unrel
 
 Two checks run on every pull request:
 
-- **Colours:** `WcagContrastTest` reads the real palettes and the cooking chart, and fails if text is too close to its background. With "WCAG accessible colours" on, text has to reach 7:1 in every built-in palette.
+- **Colours:** `WcagContrastTest` reads the real palettes and the timeline on the Cook screen, and fails if text is too close to its background. With "WCAG accessible colours" on, text has to reach 7:1 in every built-in palette.
 - **Screen readers:** `a11y_check.py` will fail if any `.clickable {}` or `.combinedClickable {}` modifier lacks a `.semantics { role = Role.* }` declaration in the same modifier chain.
 
 `a11y_check.py` is shared by a few apps, so it lives in [android-Actions](https://github.com/mapgie/android-Actions). To run it yourself, clone that beside this repository:

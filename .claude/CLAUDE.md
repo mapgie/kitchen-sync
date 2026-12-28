@@ -86,7 +86,8 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 - **UI layer:** Jetpack Compose + Material 3, MVVM with ViewModels; navigation via Compose Navigation (single Activity)
 - **Data layer:** Room (SQLite) for relational data; DataStore for user preferences — always add a migration for schema changes, never use `fallbackToDestructiveMigration`
 - **Theme:** 19 pre-built palettes (light, dark, system-following) plus WCAG accessibility variants and a custom HSL picker; all in `ui/theme/Color.kt`. Comfortaa, for the app name and screen titles, is bundled in `res/font` and set in `ui/theme/Type.kt`.
-- **Shared look:** sizes, spacing and corners come from `KitchenSyncTypography` (each size's job is listed in `Type.kt`), `Dimens` and `KitchenSyncShapes`. Use `AppCard`, `ScreenTitle` and `AppNameBar` (`ui/components/Screens.kt`) rather than building a new card or header. One filled button per card or screen, outlined for the next thing, text for the rest. "Selected" is always a fill with a tick.
+- **Shared look:** sizes, spacing and corners come from `KitchenSyncTypography` (each size's job is listed in `Type.kt`), `Dimens` and `KitchenSyncShapes`. Use `AppCard`, `ScreenTitle` and `AppNameBar` (`ui/components/Screens.kt`) rather than building a new card or header. One filled button per card or screen, outlined for the next thing, text for the rest. "Selected" is always a `primaryContainer` fill with a tick, as in choreDash-Android, so the only solid `primary` on a screen is the thing to do. `Segmented` (`ui/components/Choices.kt`) is the control for two or three choices.
+- **Cook screen:** what to do now and next is worked out in `ui/screens/cook/Progress.kt` and tested in `ProgressTest`. The card at the top is filled only while something is due.
 - **Theme reaches everything:** the top band and the chart's background come from the theme through `chartColorsFor`. Ovens and other bars keep their own hue in every theme.
 - **Shared database:** `supabase/schema.sql` is the only source of truth, applied by `supabase-deploy.yml` on merge to `main`. Never change a live database directly. Every statement must be safe to run again, touch only `kitchen_*`, and keep every row, because the project may be shared with another app. Don't add `supabase/migrations`. See `supabase/README.md`.
 - **Privacy defaults:** Cloud backup and device transfer are disabled in the manifest by default — re-enable intentionally if your app's data warrants it.
@@ -103,7 +104,7 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 
 ## Regression guards (unit tests)
 
-`app/src/test` holds plain JUnit tests that run on the JVM in CI. They are the feature
+`app/src/test` holds JUnit tests that run on the JVM in CI. They are the feature
 list: each test name states one behaviour the app guarantees, in plain words.
 
 - Keep planning, sharing and wording logic in pure Kotlin (`engine/`, `data/`,
@@ -113,6 +114,21 @@ list: each test name states one behaviour the app guarantees, in plain words.
 - `WcagContrastTest` is the colour checker. It reads the real colour schemes and the
   cooking chart's colours. Any new palette, or colour that text is drawn with or on, goes
   through it. If it fails, change the colour, not the limit.
+
+### Decisions the owner made
+
+A test marked `@Decision("...")` protects a choice the app's owner made about how a feature
+works, in plain words. When one fails, the change broke that choice.
+
+- Ask the owner before changing the behaviour, the test or the wording of the decision.
+  Never edit one to make a change pass.
+- When the owner decides how something works, add a marked test in the same PR. The class
+  also needs `@get:Rule val decisions = ProtectsDecisions()`. Break the behaviour once to
+  see the test fail.
+- If the app doesn't do what was decided, fix the app or say so. Don't write the test to match it.
+- Tests live beside what they test, or in `decisions/`. What only a screen can show runs the
+  real screen with Robolectric (`TimeEntryTest`, `WholeAppTest`). Who can read the shared
+  tables runs `supabase/schema.sql` on a throwaway Postgres (`KitchenAccessTest`).
 
 ## Accessibility Rules (enforced by the shared `a11y_check.py` in CI)
 
