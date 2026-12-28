@@ -12,10 +12,13 @@ import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.model.SpecialFrom
 import com.mapgie.kitchensync.data.model.SpecialStep
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -24,6 +27,9 @@ import java.time.ZoneId
 
 /** When alarms ring. Potatoes go in at 17:15, get turned at 17:35 and come out at 17:55, for serving at 18:00. */
 class StepAlarmsTest {
+
+    @get:Rule
+    val decisions = ProtectsDecisions()
 
     private val zone = ZoneId.of("Europe/London")
     private val today = LocalDate.of(2026, 6, 10)
@@ -60,6 +66,7 @@ class StepAlarmsTest {
     }
 
     @Test
+    @Decision("A ticked step never rings.")
     fun `a ticked step has no alarm`() {
         val ticked = dinner.copy(ticks = mapOf("heat0" to true, "potatoes-c0" to true))
         assertFalse(steps(ticked).any { "potatoes-c0" in it.keys || "heat0" in it.keys })
@@ -125,6 +132,7 @@ class StepAlarmsTest {
     }
 
     @Test
+    @Decision("A ticked step never rings.")
     fun `a ticked step never rings again, even if serving moves later`() {
         val rung = AlarmMemory().afterRinging(plan("17:35").due, at("17:35"))
         val later = dinner.copy(serve = "18:30", ticks = mapOf("potatoes-s0" to true))

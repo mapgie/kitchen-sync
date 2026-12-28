@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.mapgie.kitchensync.KitchenSyncApplication
-import com.mapgie.kitchensync.notification.NotificationHelper
 import com.mapgie.kitchensync.ui.screens.alarm.AlarmScreen
 import com.mapgie.kitchensync.ui.theme.SavedTheme
 import kotlinx.coroutines.delay
@@ -64,7 +63,7 @@ class AlarmActivity : ComponentActivity() {
                         alert = shown,
                         onDone = { answer { alert, saved -> done(alert, saved) } },
                         onSnooze = { answer { alert, saved -> snooze(alert, saved) } },
-                        onStop = { NotificationHelper.clear(this, shown.notifyId); finish() },
+                        onStop = { app.cookingAlarms.stop(shown); finish() },
                     )
                 }
             }

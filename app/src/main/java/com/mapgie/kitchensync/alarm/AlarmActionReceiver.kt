@@ -3,7 +3,7 @@ package com.mapgie.kitchensync.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.mapgie.kitchensync.notification.NotificationHelper
+import com.mapgie.kitchensync.KitchenSyncApplication
 
 /** The buttons on an alarm's notification. */
 class AlarmActionReceiver : BroadcastReceiver() {
@@ -13,7 +13,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
             ACTION_DONE -> finishLater(context) { done(alert) }
             ACTION_SNOOZE -> finishLater(context) { snooze(alert) }
             // Swiping the notification away lands here too
-            ACTION_STOP -> NotificationHelper.clear(context, alert.notifyId)
+            ACTION_STOP -> (context.applicationContext as KitchenSyncApplication).cookingAlarms.stop(alert)
         }
     }
 
