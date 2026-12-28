@@ -18,13 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.ui.theme.PillShape
 
-/** A small, quiet heart in a full-size tap area. Filled in when [name] is a favourite, so it doesn't rely on colour. */
+/** A small heart in a full-size tap area. Filled in when [name] is a favourite, so it doesn't rely on colour. */
 @Composable
 fun FavouriteButton(name: String, favourite: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     IconToggleButton(
         favourite, onChange, modifier.size(48.dp),
-        colors = IconButtonDefaults.iconToggleButtonColors(contentColor = scheme.outline, checkedContentColor = scheme.onSurfaceVariant),
+        colors = IconButtonDefaults.iconToggleButtonColors(contentColor = scheme.onSurfaceVariant, checkedContentColor = scheme.primary),
     ) {
         Icon(if (favourite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favourite $name", Modifier.size(20.dp))
     }

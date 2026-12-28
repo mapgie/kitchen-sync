@@ -1,5 +1,6 @@
 package com.mapgie.kitchensync.ui.screens.meals
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,14 +12,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -43,13 +54,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
-import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.FavouritesChip
+import com.mapgie.kitchensync.ui.components.OutlinedAppCard
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.StartNow
 import com.mapgie.kitchensync.ui.components.UnsavedCard
+import com.mapgie.kitchensync.ui.components.cardLine
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
@@ -110,7 +122,7 @@ fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
 @Composable
 private fun UpcomingHeader(empty: Boolean) {
     Column(Modifier.padding(horizontal = Dimens.page).padding(top = Dimens.related)) {
-        Text("Upcoming meals", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Text("Upcoming meals", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         if (empty) SoftText("Nothing planned yet. Plan a meal and choose its day.")
     }
 }
@@ -128,7 +140,7 @@ private fun PastMealsHeader(count: Int, open: Boolean, onClick: () -> Unit) {
         Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Past meals", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Text("Past meals", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             SoftText(plural(count, "meal", "meals"))
         }
         Icon(
@@ -151,26 +163,48 @@ private fun MealCard(
     onEdit: () -> Unit,
     onAgain: () -> Unit,
 ) {
-    AppCard(Modifier.padding(horizontal = Dimens.page)) {
-        Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val food = meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }.joinToString(", ")
+    val outline = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+    // Tighter than usual, so all four buttons fit on one line of a phone
+    val inButton = PaddingValues(horizontal = 10.dp)
+    OutlinedAppCard(Modifier.padding(horizontal = Dimens.page)) {
+        Column(Modifier.padding(start = Dimens.card, top = Dimens.card, end = Dimens.card, bottom = Dimens.related)) {
+            Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
                 DayTile(meal.day(), today)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(Dimens.line)) {
                     Text(meal.name, style = MaterialTheme.typography.titleLarge)
-                    Text("${if (meal.day() == today) "Today, serve" else "Serve"} at ${meal.serve}", style = MaterialTheme.typography.bodyMedium)
-                    sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    extraText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
-                    SoftText(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }.joinToString(", "))
+                    Detail(Icons.Default.Schedule, meal.serve, iconSays = "Serve at")
+                    Detail(Icons.Default.Group, sizeText(meal, data.settings.kitchen, today))
+                    Detail(Icons.Default.Kitchen, extraText(meal, today), weight = FontWeight.Bold)
+                    Detail(Icons.AutoMirrored.Default.FormatListBulleted, food, iconSays = "Foods", colour = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                FavouriteButton(meal.name, meal.favourite, onFavourite)
+                // Lines the heart up with the name and the card's edge, and keeps its full tap area
+                FavouriteButton(meal.name, meal.favourite, onFavourite, Modifier.offset(x = 14.dp, y = (-11).dp))
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
-                Button(onClick = onCook) { Text("Cook") }
-                StartNow(data, meal, today, onStartNow) { onClick -> OutlinedButton(onClick) { Text("Start now") } }
-                OutlinedButton(onClick = onEdit) { Text("Edit") }
-                TextButton(onClick = onAgain) { Text("Cook again") }
+            HorizontalDivider(color = cardLine())
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = Dimens.related),
+                Arrangement.spacedBy(Dimens.related),
+            ) {
+                // Takes up what the others leave, up to a point
+                Button(onCook, Modifier.weight(1f, fill = false).widthIn(max = 120.dp).fillMaxWidth(), contentPadding = inButton) { Text("Cook") }
+                StartNow(data, meal, today, onStartNow) { onClick ->
+                    OutlinedButton(onClick, border = outline, contentPadding = inButton) { Text("Start now") }
+                }
+                OutlinedButton(onEdit, border = outline, contentPadding = inButton) { Text("Edit") }
+                TextButton(onAgain, contentPadding = PaddingValues(horizontal = 2.dp)) { Text("Cook again") }
             }
         }
+    }
+}
+
+/** One line about a meal, or nothing if [text] is blank. [iconSays] is read out where the words alone don't say what they are. */
+@Composable
+private fun Detail(icon: ImageVector, text: String, iconSays: String? = null, weight: FontWeight? = null, colour: Color = Color.Unspecified) {
+    if (text.isBlank()) return
+    Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(Dimens.related)) {
+        Icon(icon, iconSays, Modifier.size(18.dp))
+        Text(text, color = colour, style = MaterialTheme.typography.bodyMedium, fontWeight = weight)
     }
 }
 
