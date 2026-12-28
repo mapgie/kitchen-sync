@@ -19,6 +19,14 @@ Rules:
 
 ---
 
+## [0.6.1-beta.1] - 2026-12-28
+
+### Added
+- Setup guide: how to install the app, cook a first meal, and share it between phones using your own database
+- Database changes can be applied automatically from your own copy of the repository
+
+---
+
 ## [0.6.0-beta.1] - 2026-12-27
 
 ### Added
