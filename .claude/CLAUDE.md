@@ -4,7 +4,7 @@ When fixing a bug or solving a non-obvious problem, check `LESSONS.md` for prior
 
 ## Versioning
 
-Every PR that touches app code **must** update `CHANGELOG.md`. No exceptions.
+Every PR that touches app code or `supabase/*.sql` **must** add a changelog fragment. No exceptions.
 
 ### Scheme: `MAJOR.MINOR.PATCH[-prerelease]`
 
@@ -28,19 +28,40 @@ Current status: **beta** — all versions carry `-beta.N` until explicitly promo
 
 ### How to record a change (every PR)
 
-Update these in the same PR as the change. They are never left for later or for the release:
+Do **not** edit `CHANGELOG.md` or `app/build.gradle.kts`'s `versionCode`/`versionName`
+directly. The Release workflow owns them, and editing them in a feature PR is the main
+source of merge conflicts. Instead, add **one** fragment file at
+`changelog/unreleased/<short-slug>.json`:
 
-1. `CHANGELOG.md`: add an entry at the top, `## [<next version>] - <date>`, with the
-   `### Added` / `### Changed` / `### Fixed` sections that apply. One line per change,
-   written for the person using the app. Put `---` between entries.
-2. `app/build.gradle.kts`: set `versionName` to that version and add 1 to `versionCode`.
+```json
+{
+  "bump": "patch",
+  "added": ["..."],
+  "changed": ["..."],
+  "fixed": ["..."]
+}
+```
 
-`app/src/main/assets/CHANGELOG.md` is a copy the build makes. Commit it along with the rest.
-Further commits to a PR that hasn't merged go in that PR's entry.
+`bump` is required (`patch`/`minor`/`major`); include only the `added`/`changed`/`fixed`
+sections that apply, each a list of one-line user-facing descriptions. CI
+(`changelog-check.yml`, via `check_changelog_fragment.py`) fails the PR if no valid
+fragment is added. A follow-up PR adds a new fragment, never edits one from a merged PR.
+See `changelog/unreleased/README.md` for details.
 
-CI (`changelog-check.yml`) fails the PR if `CHANGELOG.md` wasn't updated or its newest
-version doesn't match `versionName`. The "Release" workflow publishes whatever version
-is on `main`, and changes no files.
+### Cutting a release
+
+The "Release" workflow (`workflow_dispatch`) first runs `consolidate_changelog.py`, which:
+- gathers all fragments in `changelog/unreleased/`
+- takes the highest `bump` among them and moves `versionName` on by it, resetting `-beta.N`
+  to `beta.1`, and adds 1 to `versionCode`
+- writes one entry at the top of `CHANGELOG.md`
+- deletes the fragments it used
+
+It pushes that commit straight to `main`, then builds, tests and publishes from it. With
+no fragments it fails, since there is nothing to release. Promoting out of beta (dropping
+the `-beta.N` suffix) is a manual edit.
+
+`app/src/main/assets/CHANGELOG.md` is a copy the build makes, for What's New in the app.
 
 ### Changelog immutability rules — NO EXCEPTIONS
 
@@ -78,7 +99,24 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 - **Never use en dashes (–) or em dashes (—) in user-facing text.** They read as robotic. Use a period, colon, or reword the sentence instead. Hyphens in genuine compound words ("in-app", "4-digit", "built-in") are fine.
 - Never hardcode colours in `TextStyle` / typography — let `MaterialTheme` propagate `LocalContentColor`
 
-## Accessibility Rules (enforced by `a11y_check.py` in CI)
+## Regression guards (unit tests)
+
+`app/src/test` holds plain JUnit tests that run on the JVM in CI. They are the feature
+list: each test name states one behaviour the app guarantees, in plain words.
+
+- Keep planning, sharing and wording logic in pure Kotlin (`engine/`, `data/`,
+  `ui/planner/`), never inside a composable where it can only be checked by hand.
+- Any change to that logic adds or updates a test in the same PR, named for the behaviour,
+  not the method.
+- `WcagContrastTest` is the colour checker. It reads the real colour schemes and the
+  cooking chart's colours. Any new palette, or colour that text is drawn with or on, goes
+  through it. If it fails, change the colour, not the limit.
+
+## Accessibility Rules (enforced by the shared `a11y_check.py` in CI)
+
+The role check lives in android-Actions (`.github/actions/a11y-check/a11y_check.py`),
+not in this repo: the shared build workflow runs that one copy for every app. Change
+the check there. Colour contrast is checked separately by `WcagContrastTest`.
 
 Every `.clickable {}` or `.combinedClickable {}` modifier **must** carry a matching `.semantics { role = Role.<Type> }` in the same modifier chain. Use the role that best describes the element:
 
@@ -95,4 +133,4 @@ Additional rules:
 - `clearAndSetSemantics { }` must also include `role = Role.<Type>` — it replaces all child semantics, so the role must be re-declared there.
 - Status text that appears or changes in response to user action needs `Modifier.semantics { liveRegion = LiveRegionMode.Assertive }` (errors) or `LiveRegionMode.Polite` (non-urgent feedback).
 - Icon-only interactive controls (FABs, icon-only buttons outside of `IconButton`) need `Modifier.semantics { contentDescription = "<action label>" }` on the container itself.
-- Run `python3 a11y_check.py` locally before pushing to confirm no new violations.
+- To run it before pushing, clone android-Actions beside this repo, then run `python3 ../android-Actions/.github/actions/a11y-check/a11y_check.py` from the repo root.

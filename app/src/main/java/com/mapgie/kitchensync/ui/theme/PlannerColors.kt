@@ -2,6 +2,7 @@ package com.mapgie.kitchensync.ui.theme
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.mapgie.kitchensync.engine.BarKind
 
 /** Planner colours that are the same in light and dark. They always sit beside a name, never on their own. */
@@ -59,6 +60,16 @@ data class ChartColors(
         BarKind.WAIT -> wait
         BarKind.REST -> rest
         BarKind.PREP -> prep
+    }
+
+    /** The same chart for "WCAG accessible colours": its text reads at 7:1 on both grounds. */
+    fun withWcagContrast(): ChartColors {
+        val dark = deck.luminance() < 0.5f
+        val ground = worstGround(listOf(deck, panel), dark)
+        return copy(
+            onDeck = onDeck.adjustedForContrast(ground, WCAG_TEXT_RATIO, darken = !dark),
+            accent = accent.adjustedForContrast(ground, WCAG_TEXT_RATIO, darken = !dark),
+        )
     }
 }
 
