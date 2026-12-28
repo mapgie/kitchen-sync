@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -193,7 +194,7 @@ private fun AppearanceSubScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
                 .padding(Dimens.page),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.cardGap),
         ) {
             CompactThemePicker(
                 currentTheme        = currentTheme,
@@ -215,48 +216,12 @@ private fun AppearanceSubScreen(
                     viewModel.setCustomBackgroundArgbs(light, dark)
                 },
                 onCustomThemeModeChange = { viewModel.setCustomThemeMode(it) },
+                customExtra = {
+                    SaveTheme(themeName, { themeName = it }, saved = activeProfileId != -1L, viewModel)
+                },
             )
 
-            HorizontalDivider()
-
-            // ── Save current custom theme ─────────────────────────────────────
-            Text(
-                "Saved themes",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            if (currentTheme == AppTheme.CUSTOM) {
-                OutlinedTextField(
-                    value         = themeName,
-                    onValueChange = { themeName = it },
-                    label         = { Text("Theme name") },
-                    singleLine    = true,
-                    modifier      = Modifier.fillMaxWidth(),
-                )
-                if (activeProfileId != -1L) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick  = { if (themeName.isNotBlank()) viewModel.saveCustomColorTheme(themeName.trim()) },
-                            enabled  = themeName.isNotBlank(),
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Save as new") }
-                        FilledTonalButton(
-                            onClick  = { if (themeName.isNotBlank()) viewModel.updateCustomColorTheme(themeName.trim()) },
-                            enabled  = themeName.isNotBlank(),
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Update") }
-                    }
-                } else {
-                    FilledTonalButton(
-                        onClick  = { if (themeName.isNotBlank()) viewModel.saveCustomColorTheme(themeName.trim()) },
-                        enabled  = themeName.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Save") }
-                }
-            }
-
-            // ── Saved themes list ─────────────────────────────────────────────
+            if (savedThemes.isNotEmpty()) GroupLabel("Saved themes", Modifier.padding(top = Dimens.related))
             SavedThemesList(
                 themes          = savedThemes,
                 activeProfileId = activeProfileId,
@@ -267,6 +232,23 @@ private fun AppearanceSubScreen(
         }
     }
 
+}
+
+/** Names and saves the custom colours. [saved] is true when they came from a saved theme, which can then be updated. */
+@Composable
+private fun SaveTheme(name: String, onName: (String) -> Unit, saved: Boolean, viewModel: SettingsViewModel) {
+    val ready = name.isNotBlank()
+    Column(Modifier.padding(vertical = Dimens.related), Arrangement.spacedBy(Dimens.related)) {
+        OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("Theme name") }, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
+            if (saved) {
+                Button(onClick = { viewModel.updateCustomColorTheme(name.trim()) }, enabled = ready) { Text("Update") }
+                OutlinedButton(onClick = { viewModel.saveCustomColorTheme(name.trim()) }, enabled = ready) { Text("Save as new") }
+            } else {
+                Button(onClick = { viewModel.saveCustomColorTheme(name.trim()) }, enabled = ready) { Text("Save") }
+            }
+        }
+    }
 }
 
 @Composable

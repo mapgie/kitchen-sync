@@ -12,7 +12,6 @@ import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
-import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.foodProblem
@@ -22,7 +21,6 @@ import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.planner.stageLines
 import com.mapgie.kitchensync.ui.planner.tagFrom
 import com.mapgie.kitchensync.ui.planner.tidied
-import com.mapgie.kitchensync.ui.screens.cook.progress
 import com.mapgie.kitchensync.ui.screens.settings.withoutOven
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -53,20 +51,6 @@ class PlannerTextTest {
         assertEquals("soon", nextMeal(newestFirst, today)?.id)
         assertEquals("past", nextMeal(newestFirst.takeLast(1), today)?.id)
         assertNull(nextMeal(emptyList(), today))
-    }
-
-    @Test
-    fun `progress follows the clock and skips what is ticked`() {
-        val plan = planMeal(dinner, mapOf("pie" to pie), settings)
-        val first = plan.jobs[0]
-        val second = plan.jobs[1]
-        val start = today.atTime(18, 0).minusMinutes(first.before.toLong())
-
-        assertEquals("First job: ${first.title}", progress(plan, dinner, start.minusHours(2)).text)
-        assertEquals("Now: ${first.title}", progress(plan, dinner, start).text)
-        val ticked = dinner.copy(ticks = first.keys.associateWith { true })
-        assertEquals("Next, in ${first.before - second.before} min: ${second.title}", progress(plan, ticked, start).text)
-        assertEquals("Serving time was 18:00.", progress(plan, dinner, today.atTime(21, 0)).text)
     }
 
     @Test

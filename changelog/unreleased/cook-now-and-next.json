@@ -1,0 +1,17 @@
+{
+  "bump": "minor",
+  "added": [
+    "Cook: a card at the top says what to do now, with a Done button, and what comes next and when",
+    "Saved themes have a pencil button for renaming them"
+  ],
+  "changed": [
+    "Cook: a job stays marked as now until you tick it or the next one is due",
+    "Cook: the meal's name is the title, and tapping it opens your other meals. The start and serving times are smaller",
+    "Appearance: every palette is a tile showing its own colours, in light or dark to match your setting",
+    "Appearance: saving a custom theme now sits right under its colours",
+    "Anything selected now has a softer fill, a tick and an outline, so the main button stands out"
+  ],
+  "fixed": [
+    "Choosing a palette while using a custom theme keeps your light, dark or system setting"
+  ]
+}

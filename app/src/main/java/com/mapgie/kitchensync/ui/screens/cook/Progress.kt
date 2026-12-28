@@ -1,0 +1,82 @@
+package com.mapgie.kitchensync.ui.screens.cook
+
+import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.PlanJob
+import com.mapgie.kitchensync.engine.clockTime
+import com.mapgie.kitchensync.engine.nearest
+import com.mapgie.kitchensync.ui.planner.day
+import com.mapgie.kitchensync.ui.planner.dayText
+import java.time.LocalDateTime
+
+/** Jobs that start together, and when, such as "Now" or "Next, in 5 min". */
+internal data class Moment(
+    val label: String,
+    val jobs: List<PlanJob>,
+    /** It's time to do these. */
+    val due: Boolean = false,
+)
+
+/** Where the cook is in the plan. */
+internal data class Progress(
+    /** Minutes before serving, or null when it isn't time for this meal. */
+    val left: Int?,
+    /** The one thing to look at: what to do now, or else what's coming up. */
+    val main: Moment? = null,
+    /** What follows [main]. */
+    val then: Moment? = null,
+    /** Said instead when there's no job to show. */
+    val note: String? = null,
+)
+
+/**
+ * A job stays "now" until it's ticked or the next one is due, so the plan keeps up
+ * with someone who doesn't tick things off.
+ */
+internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress {
+    val today = now.toLocalDate()
+    val minute = now.hour * 60 + now.minute
+    val left = nearest(plan.serve - minute).takeIf { meal.day() == today && it in plan.end..plan.start }
+    fun at(before: Int) = clockTime(plan.serve, before)
+    fun undone(job: PlanJob) = !job.keys.all { meal.ticks[it] == true }
+    fun together(jobs: List<PlanJob>) = jobs.groupBy { it.before }.toSortedMap(reverseOrder()).toList()
+
+    if (plan.jobs.isEmpty()) return Progress(left, note = "Add some foods to this meal.")
+    if (left == null) {
+        if (meal.day() == today && minute > plan.serve) return Progress(null, note = "Serving time was ${meal.serve}.")
+        val coming = together(plan.jobs)
+        val day = if (meal.day() == today) "First" else "First, ${dayText(meal.day(), today)}"
+        return Progress(
+            left = null,
+            main = coming[0].let { (before, jobs) -> Moment("$day at ${at(before)}", jobs) },
+            then = coming.getOrNull(1)?.let { (before, jobs) -> Moment("Then at ${at(before)}", jobs) },
+        )
+    }
+
+    val latest = plan.jobs.filter { it.before >= left }.minOfOrNull { it.before }
+    val due = plan.jobs.filter { it.before == latest && undone(it) }
+    val coming = together(plan.jobs.filter { it.before < left && undone(it) })
+    fun next(moment: Pair<Int, List<PlanJob>>) = Moment("Next, in ${wait(left - moment.first)}", moment.second)
+    return when {
+        due.isNotEmpty() -> Progress(
+            left = left,
+            main = Moment(if (latest == left) "Now" else "Now, since ${at(due[0].before)}", due, due = true),
+            then = coming.firstOrNull()?.let(::next),
+        )
+        coming.isNotEmpty() -> Progress(
+            left = left,
+            main = next(coming[0]),
+            then = coming.getOrNull(1)?.let { (before, jobs) -> Moment("Then at ${at(before)}", jobs) },
+        )
+        // Someone who ticks ahead of time still has to wait for the food
+        left > maxOf(plan.end, 0) -> Progress(left, note = "Everything’s done. Serve up in ${wait(left - maxOf(plan.end, 0))}.")
+        else -> Progress(left, note = "Everything’s done. Serve up.")
+    }
+}
+
+/** "5 min", or "1 hr 20 min". */
+private fun wait(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60} hr"
+    else -> "${minutes / 60} hr ${minutes % 60} min"
+}

@@ -1,7 +1,6 @@
 package com.mapgie.kitchensync.ui.theme
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,18 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.SettingsBrightness
-import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,56 +34,59 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.Segmented
+import com.mapgie.kitchensync.ui.screens.settings.GroupLabel
 import com.mapgie.kitchensync.ui.screens.settings.SwitchRow
 
 // ── Theme mode ────────────────────────────────────────────────────────────────
 
 private enum class ThemeMode(val label: String) {
-    LIGHT("Light"), DARK("Dark"), SYSTEM("Auto")
+    SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }
 
 // ── Standard palette catalogue ────────────────────────────────────────────────
 //
 // Maps named palettes to their light, dark, and system AppTheme variants.
-// previewArgb is the primary colour; accentArgb is the tertiary/accent colour,
-// used to draw the lower-right half of the 2-tone palette circle.
 
 private enum class StandardPalette(
     val displayName: String,
     val lightTheme: AppTheme,
     val darkTheme: AppTheme,
     val systemTheme: AppTheme,
-    val previewArgb: Long,
-    val accentArgb: Long,
 ) {
     // Classic
-    PEACH_LILAC  ("Peach & Lilac",       AppTheme.PEACH_LILAC,  AppTheme.PEACH_LILAC_DARK,  AppTheme.PEACH_LILAC_SYSTEM,  0xFF7A3B78L, 0xFFFFA877L),
-    CORAL        ("Coral",               AppTheme.CORAL,        AppTheme.CORAL_DARK,        AppTheme.CORAL_SYSTEM,        0xFFC15542L, 0xFFB5307AL),
-    TEAL         ("Teal",                AppTheme.TURQUOISE,    AppTheme.TURQUOISE_DARK,    AppTheme.SYSTEM,              0xFF00696FL, 0xFF4E6078L),
-    SAGE         ("Sage",                AppTheme.GREEN,        AppTheme.GREEN_DARK,        AppTheme.GREEN_SYSTEM,        0xFF386A20L, 0xFF6B5BAEL),
+    PEACH_LILAC  ("Peach & Lilac",       AppTheme.PEACH_LILAC,  AppTheme.PEACH_LILAC_DARK,  AppTheme.PEACH_LILAC_SYSTEM),
+    CORAL        ("Coral",               AppTheme.CORAL,        AppTheme.CORAL_DARK,        AppTheme.CORAL_SYSTEM),
+    TEAL         ("Teal",                AppTheme.TURQUOISE,    AppTheme.TURQUOISE_DARK,    AppTheme.SYSTEM),
+    SAGE         ("Sage",                AppTheme.GREEN,        AppTheme.GREEN_DARK,        AppTheme.GREEN_SYSTEM),
     // Fun
-    SUMMER_CANDY ("Summer Candy",        AppTheme.SUMMER_CANDY, AppTheme.SUMMER_CANDY_DARK, AppTheme.SUMMER_CANDY_SYSTEM, 0xFFC2185BL, 0xFF9B27AFL),
-    BEACH_VIBES  ("Beach Vibes",         AppTheme.BEACH_VIBES,  AppTheme.BEACH_VIBES_DARK,  AppTheme.BEACH_VIBES_SYSTEM,  0xFF0D47A1L, 0xFFD4700AL),
-    PEACH_MELBA  ("Peach Melba",         AppTheme.PEACH_MELBA,  AppTheme.PEACH_MELBA_DARK,  AppTheme.PEACH_MELBA_SYSTEM,  0xFFBF360CL, 0xFF9C5BA0L),
-    DISCO        ("Disco Party",         AppTheme.DISCO,        AppTheme.DISCO_DARK,        AppTheme.DISCO_SYSTEM,        0xFF7B0EA0L, 0xFF76B900L),
-    METAL_CHICK  ("Metal Chic",          AppTheme.METAL_CHICK,  AppTheme.METAL_CHICK_DARK,  AppTheme.METAL_CHICK_SYSTEM,  0xFF4A4A5AL, 0xFF6B2D3EL),
-    WHIMSY       ("Whimsy",              AppTheme.WHIMSY,       AppTheme.WHIMSY_DARK,       AppTheme.WHIMSY_SYSTEM,       0xFF5050A0L, 0xFF2D7A6EL),
-    COLOUR_HAPPY ("Colour Me Happy",     AppTheme.COLOUR_HAPPY, AppTheme.COLOUR_HAPPY_DARK, AppTheme.COLOUR_HAPPY_SYSTEM, 0xFFD63A26L, 0xFF00A8E8L),
-    DRAGON_FIRE  ("Dragon Fire",         AppTheme.DRAGON_FIRE,  AppTheme.DRAGON_FIRE_DARK,  AppTheme.DRAGON_FIRE_SYSTEM,  0xFFB71C1CL, 0xFFE07800L),
-    MIDNIGHT_NEON("Midnight Neon",       AppTheme.MIDNIGHT_NEON,AppTheme.MIDNIGHT_NEON_DARK,AppTheme.MIDNIGHT_NEON_SYSTEM,0xFF6200EAL, 0xFF76B900L),
+    SUMMER_CANDY ("Summer Candy",        AppTheme.SUMMER_CANDY, AppTheme.SUMMER_CANDY_DARK, AppTheme.SUMMER_CANDY_SYSTEM),
+    BEACH_VIBES  ("Beach Vibes",         AppTheme.BEACH_VIBES,  AppTheme.BEACH_VIBES_DARK,  AppTheme.BEACH_VIBES_SYSTEM),
+    PEACH_MELBA  ("Peach Melba",         AppTheme.PEACH_MELBA,  AppTheme.PEACH_MELBA_DARK,  AppTheme.PEACH_MELBA_SYSTEM),
+    DISCO        ("Disco Party",         AppTheme.DISCO,        AppTheme.DISCO_DARK,        AppTheme.DISCO_SYSTEM),
+    METAL_CHICK  ("Metal Chic",          AppTheme.METAL_CHICK,  AppTheme.METAL_CHICK_DARK,  AppTheme.METAL_CHICK_SYSTEM),
+    WHIMSY       ("Whimsy",              AppTheme.WHIMSY,       AppTheme.WHIMSY_DARK,       AppTheme.WHIMSY_SYSTEM),
+    COLOUR_HAPPY ("Colour Me Happy",     AppTheme.COLOUR_HAPPY, AppTheme.COLOUR_HAPPY_DARK, AppTheme.COLOUR_HAPPY_SYSTEM),
+    DRAGON_FIRE  ("Dragon Fire",         AppTheme.DRAGON_FIRE,  AppTheme.DRAGON_FIRE_DARK,  AppTheme.DRAGON_FIRE_SYSTEM),
+    MIDNIGHT_NEON("Midnight Neon",       AppTheme.MIDNIGHT_NEON,AppTheme.MIDNIGHT_NEON_DARK,AppTheme.MIDNIGHT_NEON_SYSTEM),
     // Accessibility
-    MAX_CONTRAST ("Max Contrast",        AppTheme.HIGH_CONTRAST_LIGHT, AppTheme.HIGH_CONTRAST_DARK, AppTheme.HIGH_CONTRAST_LIGHT, 0xFF1A1A1AL, 0xFF000000L),
-    BLUE_ORANGE  ("Blue & Orange",       AppTheme.BLUE_ORANGE,  AppTheme.BLUE_ORANGE,       AppTheme.BLUE_ORANGE,         0xFF005FADL, 0xFF8B5000L),
+    MAX_CONTRAST ("Max Contrast",        AppTheme.HIGH_CONTRAST_LIGHT, AppTheme.HIGH_CONTRAST_DARK, AppTheme.HIGH_CONTRAST_LIGHT),
+    BLUE_ORANGE  ("Blue & Orange",       AppTheme.BLUE_ORANGE,  AppTheme.BLUE_ORANGE,       AppTheme.BLUE_ORANGE),
+}
+
+private fun StandardPalette.inMode(mode: ThemeMode) = when (mode) {
+    ThemeMode.DARK   -> darkTheme
+    ThemeMode.SYSTEM -> systemTheme
+    ThemeMode.LIGHT  -> lightTheme
 }
 
 // ── ThemeMode extension — derived from AppTheme ───────────────────────────────
@@ -149,8 +147,8 @@ private val AppTheme.standardPalette: StandardPalette? get() = when (this) {
 /**
  * A self-contained theme picker for use in Settings > Appearance.
  *
- * Shows a Light / Dark / Auto mode row, a WCAG accessibility toggle, and a
- * 4-column palette grid. Changing the mode re-selects the same palette in the
+ * Shows a System / Light / Dark row, a WCAG accessibility toggle, and a tile for
+ * each palette in the colours it would really use. Changing the mode re-selects the same palette in the
  * new mode; while the custom theme is active the mode row drives the custom
  * theme's own light/dark/system preference instead. Changing the palette keeps
  * the current mode.
@@ -159,6 +157,7 @@ private val AppTheme.standardPalette: StandardPalette? get() = when (this) {
  * tertiary) plus light/dark background overrides. Each row opens the shared
  * [ColorPickerDialog]; the exact picked colour is what the applied theme uses.
  *
+ * @param customExtra      Sits under the custom colours, for saving them.
  * @param currentTheme     The currently active [AppTheme].
  * @param wcagMode         Whether WCAG high-contrast adjustment is enabled.
  * @param onThemeSelected  Called when the user taps a palette or switches mode.
@@ -183,6 +182,7 @@ fun CompactThemePicker(
     onCustomArgbsChange: (Int, Int, Int) -> Unit = { _, _, _ -> },
     onCustomBackgroundArgbsChange: (Int, Int) -> Unit = { _, _ -> },
     onCustomThemeModeChange: (String) -> Unit = {},
+    customExtra: @Composable () -> Unit = {},
 ) {
     val isCustom       = currentTheme == AppTheme.CUSTOM
     val currentMode    = currentTheme.themeMode ?: ThemeMode.LIGHT
@@ -194,86 +194,15 @@ fun CompactThemePicker(
         else    -> systemDark
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
 
-        // ── Mode selector ─────────────────────────────────────────────────────
-        Text(
-            "Mode",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-        ) {
-            val modes = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
-            modes.forEachIndexed { index, mode ->
-                val selected = if (isCustom) customThemeMode == mode.name else mode == currentMode
-                val modeIcon = when (mode) {
-                    ThemeMode.LIGHT  -> Icons.Outlined.WbSunny
-                    ThemeMode.DARK   -> Icons.Outlined.DarkMode
-                    ThemeMode.SYSTEM -> Icons.Outlined.SettingsBrightness
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else Color.Transparent
-                        )
-                        .semantics { role = Role.RadioButton }
-                        .clickable {
-                            if (isCustom) {
-                                // Keep the custom theme selected; the mode row
-                                // drives its own light/dark/system preference.
-                                onCustomThemeModeChange(mode.name)
-                            } else {
-                                val palette = currentPalette ?: StandardPalette.TEAL
-                                onThemeSelected(
-                                    when (mode) {
-                                        ThemeMode.DARK   -> palette.darkTheme
-                                        ThemeMode.SYSTEM -> palette.systemTheme
-                                        ThemeMode.LIGHT  -> palette.lightTheme
-                                    }
-                                )
-                            }
-                        }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Icon(
-                            imageVector        = modeIcon,
-                            contentDescription = mode.label,
-                            tint               = if (selected) MaterialTheme.colorScheme.onPrimary
-                                                 else MaterialTheme.colorScheme.onSurface,
-                            modifier           = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text  = mode.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-                if (index < modes.size - 1) {
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.outline)
-                    )
-                }
-            }
-        }
+        // ── Brightness ────────────────────────────────────────────────────────
+        val mode = if (isCustom) ThemeMode.entries.find { it.name == customThemeMode } ?: ThemeMode.SYSTEM else currentMode
+        GroupLabel("Brightness")
+        Segmented(ThemeMode.entries.map { it to it.label }, mode, {
+            // A custom theme stays chosen, and has its own light, dark or system setting
+            if (isCustom) onCustomThemeModeChange(it.name) else onThemeSelected((currentPalette ?: StandardPalette.TEAL).inMode(it))
+        })
 
         // ── WCAG toggle (standard palettes only — custom colours are exact) ───
         if (!isCustom) {
@@ -285,98 +214,76 @@ fun CompactThemePicker(
             )
         }
 
-        // ── Colour grid ───────────────────────────────────────────────────────
-        Text(
-            "Colour",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // ── Palette tiles ─────────────────────────────────────────────────────
+        GroupLabel("Colour palette", Modifier.padding(top = Dimens.cardGap))
 
-        // 4-column grid of palette circles. Fill incomplete rows with spacers.
-        val allPalettes = StandardPalette.entries
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            allPalettes.chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { palette ->
-                        PaletteOption(
-                            palette  = palette,
-                            selected = !isCustom && palette == currentPalette,
-                            onClick  = {
-                                val mode = if (isCustom) ThemeMode.LIGHT else currentMode
-                                onThemeSelected(
-                                    when (mode) {
-                                        ThemeMode.DARK   -> palette.darkTheme
-                                        ThemeMode.SYSTEM -> palette.systemTheme
-                                        ThemeMode.LIGHT  -> palette.lightTheme
-                                    }
-                                )
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-
-        // ── Custom palette card + per-role colour pickers ─────────────────────
         // Swatches show exactly what the applied theme will use for the
         // currently selected custom mode.
         val customPrimaryPreview   = resolveCustomRoleColor(customPrimaryArgb,   customPrimaryHue,   isPrimary = true,  isDark = customIsDark)
         val customSecondaryPreview = resolveCustomRoleColor(customSecondaryArgb, customSecondaryHue, isPrimary = false, isDark = customIsDark)
         val customTertiaryPreview  = resolveCustomRoleColor(customTertiaryArgb,  customTertiaryHue,  isPrimary = false, isDark = customIsDark)
 
-        CustomPaletteOption(
-            selected       = isCustom,
-            primaryColor   = customPrimaryPreview,
-            secondaryColor = customSecondaryPreview,
-            tertiaryColor  = customTertiaryPreview,
-            onClick        = { onThemeSelected(AppTheme.CUSTOM) },
-        )
+        val tiles = StandardPalette.entries.map { palette ->
+            val theme = palette.inMode(mode)
+            val scheme = remember(theme, systemDark, wcagMode) { colorSchemeFor(theme, systemDark, wcagMode) }
+            Tile(palette.displayName, listOf(scheme.primary, scheme.secondary, scheme.tertiary), palette == currentPalette, theme)
+        } + Tile("Custom", listOf(customPrimaryPreview, customSecondaryPreview, customTertiaryPreview), isCustom, AppTheme.CUSTOM)
+        Column(Modifier.selectableGroup(), Arrangement.spacedBy(Dimens.related)) {
+            tiles.chunked(3).forEach { row ->
+                // As tall as the longest name in the row needs
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(Dimens.related)) {
+                    row.forEach { tile -> PaletteTile(tile, { onThemeSelected(tile.theme) }, Modifier.weight(1f).fillMaxHeight()) }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
 
         AnimatedVisibility(visible = isCustom) {
-            Column(
-                modifier            = Modifier.padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                CustomColorRow(
-                    label        = "Primary",
-                    color        = customPrimaryPreview,
-                    onArgbChange = { argb ->
-                        onCustomArgbsChange(argb, customSecondaryArgb, customTertiaryArgb)
-                        onCustomHuesChange(argb.hueDegrees(), customSecondaryHue, customTertiaryHue)
-                    },
-                )
-                CustomColorRow(
-                    label        = "Secondary",
-                    color        = customSecondaryPreview,
-                    onArgbChange = { argb ->
-                        onCustomArgbsChange(customPrimaryArgb, argb, customTertiaryArgb)
-                        onCustomHuesChange(customPrimaryHue, argb.hueDegrees(), customTertiaryHue)
-                    },
-                )
-                CustomColorRow(
-                    label        = "Tertiary",
-                    color        = customTertiaryPreview,
-                    onArgbChange = { argb ->
-                        onCustomArgbsChange(customPrimaryArgb, customSecondaryArgb, argb)
-                        onCustomHuesChange(customPrimaryHue, customSecondaryHue, argb.hueDegrees())
-                    },
-                )
-                CustomColorRow(
-                    label         = "Background (light)",
-                    color         = if (customLightBackgroundArgb != 0) Color(customLightBackgroundArgb) else null,
-                    autoFallback  = Color.hsl(customPrimaryPreview.hueDegreesOf(), 0.08f, 0.98f),
-                    onArgbChange  = { argb -> onCustomBackgroundArgbsChange(argb, customDarkBackgroundArgb) },
-                    onReset       = { onCustomBackgroundArgbsChange(0, customDarkBackgroundArgb) },
-                )
-                CustomColorRow(
-                    label         = "Background (dark)",
-                    color         = if (customDarkBackgroundArgb != 0) Color(customDarkBackgroundArgb) else null,
-                    autoFallback  = Color.hsl(customPrimaryPreview.hueDegreesOf(), 0.05f, 0.10f),
-                    onArgbChange  = { argb -> onCustomBackgroundArgbsChange(customLightBackgroundArgb, argb) },
-                    onReset       = { onCustomBackgroundArgbsChange(customLightBackgroundArgb, 0) },
-                )
+            Column(Modifier.padding(top = Dimens.cardGap), Arrangement.spacedBy(Dimens.related)) {
+                GroupLabel("Your colours")
+                AppCard {
+                    Column(Modifier.padding(horizontal = Dimens.card, vertical = Dimens.related)) {
+                        CustomColorRow(
+                            label        = "Primary",
+                            color        = customPrimaryPreview,
+                            onArgbChange = { argb ->
+                                onCustomArgbsChange(argb, customSecondaryArgb, customTertiaryArgb)
+                                onCustomHuesChange(argb.hueDegrees(), customSecondaryHue, customTertiaryHue)
+                            },
+                        )
+                        CustomColorRow(
+                            label        = "Secondary",
+                            color        = customSecondaryPreview,
+                            onArgbChange = { argb ->
+                                onCustomArgbsChange(customPrimaryArgb, argb, customTertiaryArgb)
+                                onCustomHuesChange(customPrimaryHue, argb.hueDegrees(), customTertiaryHue)
+                            },
+                        )
+                        CustomColorRow(
+                            label        = "Tertiary",
+                            color        = customTertiaryPreview,
+                            onArgbChange = { argb ->
+                                onCustomArgbsChange(customPrimaryArgb, customSecondaryArgb, argb)
+                                onCustomHuesChange(customPrimaryHue, customSecondaryHue, argb.hueDegrees())
+                            },
+                        )
+                        CustomColorRow(
+                            label         = "Background (light)",
+                            color         = if (customLightBackgroundArgb != 0) Color(customLightBackgroundArgb) else null,
+                            autoFallback  = Color.hsl(customPrimaryPreview.hueDegreesOf(), 0.08f, 0.98f),
+                            onArgbChange  = { argb -> onCustomBackgroundArgbsChange(argb, customDarkBackgroundArgb) },
+                            onReset       = { onCustomBackgroundArgbsChange(0, customDarkBackgroundArgb) },
+                        )
+                        CustomColorRow(
+                            label         = "Background (dark)",
+                            color         = if (customDarkBackgroundArgb != 0) Color(customDarkBackgroundArgb) else null,
+                            autoFallback  = Color.hsl(customPrimaryPreview.hueDegreesOf(), 0.05f, 0.10f),
+                            onArgbChange  = { argb -> onCustomBackgroundArgbsChange(customLightBackgroundArgb, argb) },
+                            onReset       = { onCustomBackgroundArgbsChange(customLightBackgroundArgb, 0) },
+                        )
+                        customExtra()
+                    }
+                }
             }
         }
     }
@@ -392,134 +299,49 @@ private fun Int.hueDegrees(): Float {
 
 private fun Color.hueDegreesOf(): Float = toArgb().hueDegrees()
 
-// ── Palette circle ────────────────────────────────────────────────────────────
+// ── Palette tile ──────────────────────────────────────────────────────────────
 
+private class Tile(val name: String, val colours: List<Color>, val selected: Boolean, val theme: AppTheme)
+
+/** A palette's three colours and its name. The chosen one is filled, outlined and ticked. */
 @Composable
-private fun PaletteOption(
-    palette:  StandardPalette,
-    selected: Boolean,
-    onClick:  () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun PaletteTile(tile: Tile, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val selected = tile.selected
+    val scheme = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
     Column(
-        modifier            = modifier
-            .semantics { role = Role.RadioButton }
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier
+            .clip(shape)
+            .background(if (selected) scheme.primaryContainer else scheme.surfaceContainer)
+            .border(if (selected) 2.5.dp else 1.dp, if (selected) scheme.primary else scheme.outlineVariant, shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = Dimens.line, vertical = Dimens.cardGap),
+        Arrangement.spacedBy(Dimens.related, Alignment.CenterVertically),
+        Alignment.CenterHorizontally,
     ) {
-        val primaryColor = Color(palette.previewArgb)
-        val accentColor  = Color(palette.accentArgb)
-        val selRingColor = MaterialTheme.colorScheme.primary
-        val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-
-        Box(
-            modifier         = Modifier.size(44.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.size(40.dp)) {
-                val w = size.width
-                val h = size.height
-                val r = w / 2f
-
-                // 2-tone circle: primary upper-left, accent lower-right
-                clipPath(
-                    Path().apply { addOval(Rect(0f, 0f, w, h)) }
-                ) {
-                    drawPath(
-                        path  = Path().apply { moveTo(0f, 0f); lineTo(w, 0f); lineTo(0f, h); close() },
-                        color = primaryColor,
-                    )
-                    drawPath(
-                        path  = Path().apply { moveTo(w, 0f); lineTo(w, h); lineTo(0f, h); close() },
-                        color = accentColor,
-                    )
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.line)) {
+            tile.colours.forEachIndexed { index, colour ->
+                Swatch(colour, 22.dp) {
+                    if (selected && index == 1) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(16.dp), tint = PlannerColors.on(colour))
                 }
-
-                val strokePx = if (selected) 3.dp.toPx() else 1.dp.toPx()
-                drawCircle(
-                    color  = if (selected) selRingColor else outlineColor,
-                    radius = r - strokePx / 2f,
-                    style  = Stroke(width = strokePx),
-                )
-            }
-
-            if (selected) {
-                Icon(
-                    imageVector        = Icons.Default.Check,
-                    contentDescription = "Selected",
-                    tint               = Color.White,
-                    modifier           = Modifier.size(20.dp),
-                )
             }
         }
-
         Text(
-            text  = palette.displayName,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+            tile.name,
+            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
         )
     }
 }
 
-// ── Custom palette card ───────────────────────────────────────────────────────
-
+/** One colour of a theme. Outlined, so a pale one still shows. */
 @Composable
-private fun CustomPaletteOption(
-    selected: Boolean,
-    primaryColor: Color,
-    secondaryColor: Color,
-    tertiaryColor: Color,
-    onClick: () -> Unit,
-) {
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary
-                      else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-    val borderWidth = if (selected) 2.dp else 1.dp
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { role = Role.RadioButton }
-            .clickable(onClick = onClick),
-        shape  = RoundedCornerShape(8.dp),
-        border = androidx.compose.foundation.BorderStroke(borderWidth, borderColor),
-        color  = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                 else Color.Transparent,
-    ) {
-        Row(
-            modifier            = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment   = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(primaryColor, secondaryColor, tertiaryColor).forEach { color ->
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(color)
-                    )
-                }
-            }
-            Text(
-                text  = "Custom",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            if (selected) {
-                Icon(
-                    imageVector        = Icons.Default.Check,
-                    contentDescription = null,
-                    tint               = MaterialTheme.colorScheme.primary,
-                    modifier           = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
+internal fun Swatch(colour: Color, size: Dp, content: @Composable () -> Unit = {}) {
+    Box(
+        Modifier.size(size).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .4f), CircleShape),
+        Alignment.Center,
+    ) { content() }
 }
 
 // ── Custom colour row (opens the shared picker dialog) ───────────────────────
@@ -563,13 +385,7 @@ private fun CustomColorRow(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(displayColor)
-                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-        )
+        Swatch(displayColor, 32.dp)
         Text(
             text     = label,
             modifier = Modifier.weight(1f),
