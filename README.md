@@ -33,21 +33,24 @@ install the release, and choose that file there.
 
 ## Cook your first meal
 
-The app starts empty, so the first meal takes the longest. Foods are saved for next time.
+The app has no foods in it yet, so the first meal takes the longest. Foods are saved for
+next time.
 
 1. **Describe your kitchen.** In **Settings > Kitchen**, set your ovens, how many trays
    each holds, and your hob rings. Choose whether your temperatures are for a fan oven.
-2. **Add your cooking methods.** In **Settings > Lists and tags**, under **Cooking
-   methods**, add the ones you use, such as Roast, Boil or Grill. For each, set **What it
-   uses** (oven, hob, grill or microwave). The app plans the ovens and rings from
-   this. A method you add while filling in a food counts as Other until you set it here.
-3. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
-   temperature on the pack are enough to begin with.
-4. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
+2. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
+   temperature on the pack are enough to begin with. For each cooking step, choose the
+   **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or
+   boiling, type that in **What you call it**.
+3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
    add the foods.
-5. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
+4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. If you run late, tap a time and enter when you really did it,
    and the rest moves to fit.
+
+You can add your own methods, food categories and prep jobs in **Settings > Lists and
+tags**. If you add a method, set **What it uses** there too, or the plan won't give it an
+oven or a hob ring.
 
 ### Alarms
 
