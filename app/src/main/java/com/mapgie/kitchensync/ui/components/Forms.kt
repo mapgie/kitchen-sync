@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,13 +36,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -222,23 +226,34 @@ fun NameDialog(title: String, onDone: (String) -> Unit, onDismiss: () -> Unit, i
     )
 }
 
-/** A 24 hour clock, starting at [minuteOfDay]. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Enter a time in place, starting at [minuteOfDay]. It scrolls into view as it opens.
+ * [extra] adds more buttons between Save and Cancel.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TimeDialog(
-    title: String,
+fun TimeEntry(
+    label: String,
     minuteOfDay: Int,
-    onDone: (Int) -> Unit,
-    onDismiss: () -> Unit,
+    onSave: (Int) -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    extra: @Composable () -> Unit = {},
 ) {
-    val state = rememberTimePickerState(minuteOfDay / 60, minuteOfDay % 60, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = { TimePicker(state) },
-        confirmButton = { Button(onClick = { onDone(state.hour * 60 + state.minute) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    var time by rememberSaveable { mutableIntStateOf(minuteOfDay) }
+    val intoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { intoView.bringIntoView() }
+    Surface(modifier.fillMaxWidth().bringIntoViewRequester(intoView), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.padding(8.dp), Arrangement.spacedBy(8.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            TimeDropdowns(time, { time = it })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onSave(time) }) { Text("Save") }
+                extra()
+                TextButton(onClick = onCancel) { Text("Cancel") }
+            }
+        }
+    }
 }
 
 /** Hour and minute lists side by side, for entering a time without leaving the page. */

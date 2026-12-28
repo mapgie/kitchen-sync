@@ -23,6 +23,7 @@ Rules:
 
 ### Changed
 - Cook screen: tapping a step's time now opens the time entry right under that step, with hour and minute lists, Save, Just now and Cancel. Tap the time again to close it
+- Serving time: the same hour and minute lists, in place on the Cook screen and when planning a meal
 
 ---
 

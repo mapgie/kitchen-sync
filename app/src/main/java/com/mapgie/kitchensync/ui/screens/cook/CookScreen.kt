@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -30,7 +28,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -62,8 +59,7 @@ import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.SoftText
-import com.mapgie.kitchensync.ui.components.TimeDialog
-import com.mapgie.kitchensync.ui.components.TimeDropdowns
+import com.mapgie.kitchensync.ui.components.TimeEntry
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.day
@@ -223,27 +219,11 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
 private val PlanJob.id get() = keys.joinToString("|")
 
 /** Opens under a step to enter when it really happened. [onLog] gets null to take the time away again. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RealTime(minuteOfDay: Int, logged: Boolean, onLog: (Int?) -> Unit, onCancel: () -> Unit) {
-    var time by rememberSaveable { mutableIntStateOf(minuteOfDay) }
-    val intoView = remember { BringIntoViewRequester() }
-    // A step near the bottom of the screen would otherwise open out of sight
-    LaunchedEffect(Unit) { intoView.bringIntoView() }
-    Surface(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp).bringIntoViewRequester(intoView),
-        shape = RoundedCornerShape(12.dp),
-    ) {
-        Column(Modifier.padding(8.dp), Arrangement.spacedBy(8.dp)) {
-            Text("I did this at", style = MaterialTheme.typography.bodyLarge)
-            TimeDropdowns(time, { time = it })
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onLog(time) }) { Text("Save") }
-                OutlinedButton(onClick = { LocalTime.now().let { onLog(it.hour * 60 + it.minute) } }) { Text("Just now") }
-                if (logged) OutlinedButton(onClick = { onLog(null) }) { Text("Remove") }
-                TextButton(onClick = onCancel) { Text("Cancel") }
-            }
-        }
+    TimeEntry("I did this at", minuteOfDay, onLog, onCancel, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+        OutlinedButton(onClick = { LocalTime.now().let { onLog(it.hour * 60 + it.minute) } }) { Text("Just now") }
+        if (logged) OutlinedButton(onClick = { onLog(null) }) { Text("Remove") }
     }
 }
 
@@ -273,7 +253,7 @@ private fun Deck(
     onSelect: (PlanBar?) -> Unit,
 ) {
     val colours = LocalChartColors.current
-    var choosingServe by rememberSaveable { mutableStateOf(false) }
+    var choosingServe by rememberSaveable(meal.id) { mutableStateOf(false) }
     Surface(color = colours.deck, contentColor = colours.onDeck) {
         Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
             Card {
@@ -288,7 +268,21 @@ private fun Deck(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 BigTime("Start at", clockTime(plan.serve, plan.start), highlight = true)
                 BigTime("Serve at", clockTime(plan.serve, 0), highlight = false)
-                TextButton(onClick = { choosingServe = true }) { Text("Change", color = colours.accent) }
+                TextButton(
+                    onClick = { choosingServe = !choosingServe },
+                    Modifier.semantics {
+                        contentDescription = "Change serving time"
+                        stateDescription = if (choosingServe) "Open" else "Closed"
+                    },
+                ) { Text("Change", color = colours.accent) }
+            }
+            if (choosingServe) {
+                TimeEntry(
+                    label = "Serve at",
+                    minuteOfDay = plan.serve,
+                    onSave = { viewModel.setServe(meal.id, clockTime(it, 0)); choosingServe = false },
+                    onCancel = { choosingServe = false },
+                )
             }
             Text(
                 progress.text,
@@ -298,14 +292,6 @@ private fun Deck(
             )
             PlanChart(plan, degrees(data.settings.kitchen), progress.left, selected, onSelect)
         }
-    }
-    if (choosingServe) {
-        TimeDialog(
-            title = "Serve at",
-            minuteOfDay = plan.serve,
-            onDone = { viewModel.setServe(meal.id, clockTime(it, 0)); choosingServe = false },
-            onDismiss = { choosingServe = false },
-        )
     }
 }
 
