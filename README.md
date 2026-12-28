@@ -45,7 +45,8 @@ next time.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
    add the foods.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
-   off as you go. If you run late, tap a time and enter when you really did it,
+   off as you go. To cook before or after the time you planned, choose **Start now** there or in
+   **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,
    and the rest moves to fit.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and

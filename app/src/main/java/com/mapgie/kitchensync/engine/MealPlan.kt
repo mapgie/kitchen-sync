@@ -1,5 +1,8 @@
 package com.mapgie.kitchensync.engine
 
+/** The key the Cook screen ticks for "Serve up". */
+const val SERVE_KEY = "serve"
+
 /**
  * The timed plan for a meal. Every time in it is in minutes before serving, so
  * 0 is serving and 30 is half an hour before.

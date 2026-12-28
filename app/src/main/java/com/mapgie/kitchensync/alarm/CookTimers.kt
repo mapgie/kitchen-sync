@@ -4,6 +4,7 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.engine.Countdown
 import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.planner.day
 import kotlinx.serialization.json.Json
@@ -24,9 +25,6 @@ import java.time.ZoneId
  * Which timers a cook can set, and what one is. Free of Android, so CookTimersTest can hold it
  * to its word. Nothing here ever rings unless somebody sets it.
  */
-
-/** The key the Cook screen ticks for "Serve up". */
-const val SERVE_KEY = "serve"
 
 /** A timer someone could set, now that the step it counts from is ticked. */
 data class TimerOffer(

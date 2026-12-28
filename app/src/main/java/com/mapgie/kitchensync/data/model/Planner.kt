@@ -93,7 +93,10 @@ data class Meal(
     val ovens: Map<String, Int> = emptyMap(),
     /** How many more meals the leftovers will make. */
     val extra: Int = 0,
-)
+) {
+    /** The same plan with nothing done yet, for cooking it from the beginning. */
+    fun uncooked() = copy(ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+}
 
 data class Category(
     val id: String,

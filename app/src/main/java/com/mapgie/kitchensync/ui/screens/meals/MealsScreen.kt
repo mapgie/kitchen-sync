@@ -30,6 +30,7 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.StartNow
 import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
@@ -55,6 +56,7 @@ fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
             MealCard(
                 data, meal, today,
                 onCook = { viewModel.cookingId = meal.id; onCook() },
+                onStartNow = { viewModel.startNow(meal); onCook() },
                 onEdit = { viewModel.editMeal(meal); onEdit() },
                 onAgain = { viewModel.cookAgain(meal); onEdit() },
             )
@@ -64,7 +66,15 @@ fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MealCard(data: PlannerData, meal: Meal, today: LocalDate, onCook: () -> Unit, onEdit: () -> Unit, onAgain: () -> Unit) {
+private fun MealCard(
+    data: PlannerData,
+    meal: Meal,
+    today: LocalDate,
+    onCook: () -> Unit,
+    onStartNow: () -> Unit,
+    onEdit: () -> Unit,
+    onAgain: () -> Unit,
+) {
     AppCard(Modifier.padding(horizontal = Dimens.page)) {
         Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -79,6 +89,7 @@ private fun MealCard(data: PlannerData, meal: Meal, today: LocalDate, onCook: ()
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
                 Button(onClick = onCook) { Text("Cook") }
+                StartNow(data, meal, today, onStartNow) { onClick -> OutlinedButton(onClick) { Text("Start now") } }
                 OutlinedButton(onClick = onEdit) { Text("Edit") }
                 TextButton(onClick = onAgain) { Text("Cook again") }
             }
