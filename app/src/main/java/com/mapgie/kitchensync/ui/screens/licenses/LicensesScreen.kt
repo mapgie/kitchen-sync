@@ -8,6 +8,7 @@ package com.mapgie.kitchensync.ui.screens.licenses
 //   junit                   (testImplementation only)
 //   androidx-ui-test-junit4 (testImplementation only)
 //   robolectric             (testImplementation only)
+//   robolectric-android     (runs the tests, never packaged)
 //   embedded-postgres       (testImplementation only)
 //   androidx-room-compiler  (ksp — annotation processor, compile-time only)
 //   hilt-android-compiler   (ksp — annotation processor, compile-time only)
