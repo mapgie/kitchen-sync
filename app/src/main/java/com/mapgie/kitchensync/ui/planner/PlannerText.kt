@@ -9,6 +9,7 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.engine.StartNow
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -60,6 +61,19 @@ fun sizeText(meal: Meal, kitchen: Kitchen, today: LocalDate): String {
     ).joinToString(" ")
 }
 
+private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+
+/** What starting now would mean, said before it's done. */
+fun startNowText(start: StartNow, today: LocalDate): String = listOfNotNull(
+    if (start.prep > 0) {
+        "About ${plural(start.prep, "minute", "minutes")} of prep first, then the first step at ${start.firstStep.format(TIME)}."
+    } else {
+        "The first step will be now, at ${start.firstStep.format(TIME)}."
+    },
+    "Ready to serve at ${start.serve.format(TIME)}${if (start.serve.toLocalDate() == today) "" else " tomorrow"}.",
+    "The last time you cooked this stays in your meals.".takeIf { start.again },
+).joinToString(" ")
+
 /** What's left over, for the meals list. */
 fun extraText(meal: Meal, today: LocalDate): String {
     if (meal.extra == 0) return ""
@@ -96,6 +110,14 @@ fun stageLines(food: Food, settings: PlannerSettings): List<StageLine> {
     val resting = food.finish.filter { it.minutes > 0 }.map { StageLine(null, "${it.what} ${minutesText(it.minutes)}") }
     return (cooking + resting).ifEmpty { listOf(StageLine(MethodKind.NONE, "No cooking")) }
 }
+
+/** The cooking steps an instruction can belong to, by place: "Step 1: Microwave", "Step 2: Sear, hob". */
+fun stepChoices(food: Food, settings: PlannerSettings): List<Pair<Int, String>> =
+    food.cook.withIndex().filter { (_, step) -> step.method.isNotEmpty() && step.kind(settings) != MethodKind.NONE }
+        .map { (i, step) ->
+            val method = settings.methods.find { it.id == step.method }?.name ?: "No method"
+            i to "Step ${i + 1}: " + if (step.label.isNotEmpty()) "${step.label}, ${method.lowercase()}" else method
+        }
 
 fun degrees(kitchen: Kitchen) = if (kitchen.fan) "°C fan" else "°C"
 

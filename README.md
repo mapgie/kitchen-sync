@@ -42,11 +42,14 @@ next time.
    temperature on the pack are enough to begin with. For each cooking step, choose the
    **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or
    boiling, type that in **What you call it**.
+   For something to do part-way, such as adding butter, use **Special instructions**. If
+   the food has more than one cooking step, choose which one it's for.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
    add the foods. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
    moves to **Past meals** once its day is over.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
-   off as you go. If you run late, tap a time and enter when you really did it,
+   off as you go. To cook before or after the time you planned, choose **Start now** there or in
+   **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,
    and the rest moves to fit.
 
 Tap the heart on a food or meal to make it a favourite. Favourite foods come first when you

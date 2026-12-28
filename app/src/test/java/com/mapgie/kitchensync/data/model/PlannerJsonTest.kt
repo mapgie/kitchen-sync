@@ -84,6 +84,14 @@ class PlannerJsonTest {
     }
 
     @Test
+    fun `an instruction's cooking step is saved with it, and left out when it has none`() {
+        val leeks = Food("leeks", "Leeks", special = listOf(SpecialStep("Turn", 3, step = 1), SpecialStep("Stir", 2)))
+        val json = PlannerJson.toJson(leeks)
+        assertEquals(listOf(true, false), json.getValue("special").jsonArray.map { "step" in it.jsonObject })
+        assertEquals(leeks.special, PlannerJson.food(json).special)
+    }
+
+    @Test
     fun `a category's icon is saved with it, and left out until one is chosen`() {
         val settings = PlannerSettings(listOf(Category("veg", "Vegetables", icon = "peas"), Category("fish", "Fish")))
         val json = PlannerJson.toJson(settings)

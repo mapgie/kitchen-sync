@@ -36,8 +36,13 @@ data class CookStep(
     val ovenTemp: Double get() = temp.toDoubleOrNull() ?: 0.0
 }
 
-/** Something to do while the food cooks, such as turning it. */
-data class SpecialStep(val text: String, val at: Int = 0, val from: SpecialFrom = SpecialFrom.END)
+/**
+ * Something to do while the food cooks, such as turning it.
+ *
+ * [step] is the place in [Food.cook] of the step it belongs to and is timed within. Without one, [at]
+ * is counted from the start or end of all the cooking, or spread over the longest step.
+ */
+data class SpecialStep(val text: String, val at: Int = 0, val from: SpecialFrom = SpecialFrom.END, val step: Int? = null)
 
 /** [minutes] is waiting time, such as a rest. Zero means a quick job, such as covering with foil. */
 data class FinishStep(val what: String, val minutes: Double = 0.0)
@@ -65,7 +70,16 @@ data class Food(
     /** Where the times came from: "pack", "mine" or "guess". */
     val basis: String = "pack",
     val favourite: Boolean = false,
-)
+) {
+    /** Keeps the cooking steps [keep] picks by place. Instructions follow their step, or belong to none if it has gone. */
+    fun withCookSteps(keep: (Int) -> Boolean): Food {
+        val kept = cook.indices.filter(keep)
+        return copy(
+            cook = kept.map(cook::get),
+            special = special.map { s -> s.copy(step = s.step?.let(kept::indexOf)?.takeIf { it >= 0 }) },
+        )
+    }
+}
 
 data class MealItem(
     val food: String,
@@ -98,6 +112,9 @@ data class Meal(
     val extra: Int = 0,
     val favourite: Boolean = false,
 ) {
+    /** The same plan with nothing done yet, for cooking it from the beginning. */
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+
     fun isDone(key: String) = ticks[key] == true
     /** A tick wins, in case one phone skips a step as the other does it. */
     fun isSkipped(key: String) = skips[key] == true && !isDone(key)

@@ -1,5 +1,6 @@
 package com.mapgie.kitchensync.ui.screens.cook
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,7 +65,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.alarm.CookTimer
 import com.mapgie.kitchensync.alarm.CookingTimers
-import com.mapgie.kitchensync.alarm.SERVE_KEY
 import com.mapgie.kitchensync.alarm.TimerOffer
 import com.mapgie.kitchensync.alarm.latestOffers
 import com.mapgie.kitchensync.alarm.timerOffers
@@ -72,6 +73,8 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.PlanJob
+import com.mapgie.kitchensync.engine.SERVE_KEY
+import com.mapgie.kitchensync.engine.begins
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.AppCard
@@ -80,6 +83,7 @@ import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.StartNow
 import com.mapgie.kitchensync.ui.components.TimeEntry
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
@@ -301,7 +305,16 @@ private fun Deck(
                 Times(meal, plan, today) { viewModel.setServe(meal.id, it) }
             }
             WhatNow(
-                plan, progress, offers, timer,
+                plan, plan.begins(meal), progress, offers, timer,
+                startNow = { modifier, colour ->
+                    StartNow(data, meal, today, { viewModel.startNow(meal) }) { onClick ->
+                        OutlinedButton(
+                            onClick, modifier,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colour),
+                            border = BorderStroke(1.dp, colour),
+                        ) { Text("Start now") }
+                    }
+                },
                 onSkip = { jobs -> viewModel.skip(meal.id, jobs.flatMap { it.keys }, true) },
                 onDone = { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) },
             )
@@ -359,7 +372,7 @@ private fun Times(meal: Meal, plan: MealPlan, today: LocalDate, onServe: (String
     var choosing by rememberSaveable(meal.id) { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.card), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(dayText(meal.day(), today))
-        if (plan.jobs.isNotEmpty()) LabelledTime("Start", clockTime(plan.serve, plan.start))
+        plan.begins(meal)?.let { LabelledTime("Start", clockTime(plan.serve, it)) }
         LabelledTime("Serve", clockTime(plan.serve, 0))
         TextButton(
             onClick = { choosing = !choosing },
@@ -391,20 +404,26 @@ private fun LabelledTime(label: String, time: String) {
 }
 
 /** The answer to "what do I do?": the job for now, or the one coming up, with what follows it underneath. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WhatNow(
     plan: MealPlan,
+    begins: Int?,
     progress: Progress,
     offers: List<TimerOffer>,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
+    startNow: @Composable (Modifier, Color) -> Unit,
     onSkip: (List<PlanJob>) -> Unit,
     onDone: (List<PlanJob>) -> Unit,
 ) {
+    // Not while the first step is right on time, or once it's done
+    val canStart = progress.left == null || progress.left != begins && plan.jobs.none { it.logged }
     val scheme = MaterialTheme.colorScheme
     val panel = LocalChartColors.current.panel
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(panel, scheme.onSurface)) {
         progress.note?.let {
             Text(it, Modifier.padding(Dimens.card).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
+            if (canStart) startNow(Modifier.padding(start = Dimens.card, bottom = Dimens.card), scheme.primary)
         }
         progress.main?.let { main ->
             // Filled only when there's something to do this minute
@@ -419,20 +438,23 @@ private fun WhatNow(
                             OvenLabel(plan, job)
                         }
                     }
-                    if (main.due) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
-                            Button(
-                                onClick = { onDone(main.jobs) },
-                                colors = ButtonDefaults.buttonColors(scheme.onPrimary, scheme.primary),
-                            ) { Text(if (main.jobs.size > 1) "All done" else "Done") }
+                    if (main.due || canStart) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
+                            if (main.due) {
+                                Button(
+                                    onClick = { onDone(main.jobs) },
+                                    colors = ButtonDefaults.buttonColors(scheme.onPrimary, scheme.primary),
+                                ) { Text(if (main.jobs.size > 1) "All done" else "Done") }
+                            }
                             // With several jobs, each is skipped from the list, so none goes by mistake
-                            main.jobs.singleOrNull()?.takeIf { it.canSkip }?.let { job ->
+                            main.jobs.singleOrNull()?.takeIf { main.due && it.canSkip }?.let { job ->
                                 TextButton(
                                     { onSkip(listOf(job)) },
                                     Modifier.semantics { contentDescription = "Skip ${job.title}" },
                                     colors = ButtonDefaults.textButtonColors(contentColor = scheme.onPrimary),
                                 ) { Text("Skip") }
                             }
+                            if (canStart) startNow(Modifier, if (main.due) scheme.onPrimary else scheme.primary)
                         }
                     }
                 }

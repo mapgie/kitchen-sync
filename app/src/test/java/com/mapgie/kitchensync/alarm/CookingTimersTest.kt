@@ -120,6 +120,42 @@ class CookingTimersTest {
     }
 
     @Test
+    fun `starting a meal now leaves running and recent timers alone`() = runBlocking {
+        fun clock() = now.atZone(zone).toLocalDateTime()
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.timers.set(offer().rest())
+        val running = mine.phone.timers.value
+
+        // Being cooked, so it can't be started
+        assertNull(repository.startNow("tea", clock()))
+        mine.timers.refresh()
+        assertEquals(running, mine.phone.timers.value)
+
+        // Served, which ends its timer. Cooking it again is another meal, with its own.
+        repository.tick("tea", listOf("serve"), true)
+        mine.timers.refresh()
+        val past = mine.phone.past.value
+        mine.timers.set(quickTimer(30, now))
+        val quick = mine.phone.timers.value
+        assertTrue(past.isNotEmpty())
+        assertTrue(repository.startNow("tea", clock()) != "tea")
+        mine.timers.refresh()
+        assertEquals(quick, mine.phone.timers.value)
+        assertEquals(past, mine.phone.past.value)
+    }
+
+    @Test
+    fun `a timer whose step was unticked still ends when it was set to after Start now`() = runBlocking {
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.timers.set(offer().full(now))
+        repository.tick("tea", listOf("peas-c0"), false)
+        now = at("17:50")
+        assertEquals("tea", repository.startNow("tea", now.atZone(zone).toLocalDateTime()))
+        mine.timers.refresh()
+        assertEquals(at("18:00"), mine.phone.wake)
+    }
+
+    @Test
     fun `one Dismiss silences every timer that's ringing, including one that joined late`() = runBlocking {
         mine.timers.set(quickTimer(1, now))
         mine.timers.set(quickTimer(2, now))

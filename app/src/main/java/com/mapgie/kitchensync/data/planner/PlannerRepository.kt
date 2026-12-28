@@ -10,6 +10,7 @@ import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.ovensOf
 import com.mapgie.kitchensync.engine.planMeal
+import com.mapgie.kitchensync.engine.startNow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import java.time.LocalDateTime
 import kotlin.random.Random
 
 /** The foods, meals and kitchen settings on this phone. Changes save here first and are shared afterwards. */
@@ -108,7 +110,23 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     }
 
     /** Clears every tick, time and leftover from [meal]. */
-    suspend fun restart(meal: Meal) = addMeal(meal.copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0))
+    suspend fun restart(meal: Meal) = addMeal(meal.uncooked())
+
+    /**
+     * Starts a meal at [now] and returns the id of the one to cook: a new meal when this one
+     * has been cooked before, which isn't a favourite as well. Null when it can't be, say because the other phone has just begun it.
+     */
+    suspend fun startNow(mealId: String, now: LocalDateTime): String? {
+        val current = data.first()
+        val meal = current.meals.find { it.id == mealId } ?: return null
+        val start = startNow(meal, current.foods.associateBy { it.id }, current.settings, now) ?: return null
+        if (start.again) return newId(meal.name).also { addMeal(start.meal.copy(id = it, favourite = false)) }
+        patchMeal(mealId) {
+            put("date", start.meal.date)
+            put("serve", start.meal.serve)
+        }
+        return mealId
+    }
 
     suspend fun saveSettings(settings: PlannerSettings) =
         change(SETTINGS, SETTINGS_ID, PendingChange.Set(PlannerJson.toJson(settings)))
