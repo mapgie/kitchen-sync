@@ -30,6 +30,20 @@ private fun isSecretKey(key: String): Boolean {
     return role?.content == "service_role"
 }
 
+/** [sharingProblem] for changing a password. */
+internal fun Throwable.passwordProblem(): String {
+    val text = message.orEmpty()
+    fun says(part: String) = text.contains(part, ignoreCase = true)
+    return when {
+        this is HttpRequestException || this is HttpRequestTimeoutException || this is IOException ->
+            "Can’t reach the database, so your password hasn’t changed. Try again when you’re online."
+        says("different from the old") || says("same_password") -> "That’s already your password. Pick a new one."
+        says("weak") || says("password should") -> "That password is too easy to guess. Try a longer one."
+        says("reauthentication") || says("not logged in recently") -> "Sign out, sign in again, then change it."
+        else -> sharingProblem()
+    }
+}
+
 /** Says what went wrong in words. Never the raw message, which can include the key and the request. */
 internal fun Throwable.sharingProblem(): String {
     val text = message.orEmpty()

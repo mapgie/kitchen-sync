@@ -14,8 +14,8 @@ android {
         applicationId = "com.mapgie.kitchensync"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.5.4-beta.1"
+        versionCode = 11
+        versionName = "0.6.0-beta.1"
     }
 
     signingConfigs {

@@ -72,6 +72,7 @@ private enum class StandardPalette(
     val accentArgb: Long,
 ) {
     // Classic
+    PEACH_LILAC  ("Peach & Lilac",       AppTheme.PEACH_LILAC,  AppTheme.PEACH_LILAC_DARK,  AppTheme.PEACH_LILAC_SYSTEM,  0xFF7A3B78L, 0xFFFFA877L),
     CORAL        ("Coral",               AppTheme.CORAL,        AppTheme.CORAL_DARK,        AppTheme.CORAL_SYSTEM,        0xFFC15542L, 0xFFB5307AL),
     TEAL         ("Teal",                AppTheme.TURQUOISE,    AppTheme.TURQUOISE_DARK,    AppTheme.SYSTEM,              0xFF00696FL, 0xFF4E6078L),
     SAGE         ("Sage",                AppTheme.GREEN,        AppTheme.GREEN_DARK,        AppTheme.GREEN_SYSTEM,        0xFF386A20L, 0xFF6B5BAEL),
@@ -94,6 +95,7 @@ private enum class StandardPalette(
 
 private val AppTheme.themeMode: ThemeMode? get() = when (this) {
     AppTheme.SYSTEM,
+    AppTheme.PEACH_LILAC_SYSTEM,
     AppTheme.CORAL_SYSTEM,
     AppTheme.GREEN_SYSTEM,
     AppTheme.SUMMER_CANDY_SYSTEM,
@@ -106,6 +108,7 @@ private val AppTheme.themeMode: ThemeMode? get() = when (this) {
     AppTheme.DRAGON_FIRE_SYSTEM,
     AppTheme.MIDNIGHT_NEON_SYSTEM,
     AppTheme.HIGH_CONTRAST_LIGHT -> ThemeMode.SYSTEM
+    AppTheme.PEACH_LILAC_DARK,
     AppTheme.CORAL_DARK,
     AppTheme.TURQUOISE_DARK,
     AppTheme.GREEN_DARK,
@@ -123,6 +126,7 @@ private val AppTheme.themeMode: ThemeMode? get() = when (this) {
 }
 
 private val AppTheme.standardPalette: StandardPalette? get() = when (this) {
+    AppTheme.PEACH_LILAC, AppTheme.PEACH_LILAC_DARK, AppTheme.PEACH_LILAC_SYSTEM           -> StandardPalette.PEACH_LILAC
     AppTheme.CORAL, AppTheme.CORAL_DARK, AppTheme.CORAL_SYSTEM                             -> StandardPalette.CORAL
     AppTheme.TURQUOISE, AppTheme.TURQUOISE_DARK, AppTheme.SYSTEM                           -> StandardPalette.TEAL
     AppTheme.GREEN, AppTheme.GREEN_DARK, AppTheme.GREEN_SYSTEM                             -> StandardPalette.SAGE

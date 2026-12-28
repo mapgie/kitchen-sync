@@ -36,7 +36,7 @@ import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.sizeText
-import com.mapgie.kitchensync.ui.theme.PlannerColors
+import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -108,19 +108,20 @@ private fun MealCard(data: PlannerData, meal: Meal, today: LocalDate, onCook: ()
 
 @Composable
 private fun DayTile(day: LocalDate?, today: LocalDate) {
+    val colours = LocalChartColors.current
     Column(
         Modifier.width(60.dp)
-            .background(PlannerColors.deck, RoundedCornerShape(14.dp))
+            .background(colours.deck, RoundedCornerShape(14.dp))
             .padding(vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = dayText(day, today) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (day == null) {
-            Text("No date", color = PlannerColors.onDeck, style = MaterialTheme.typography.labelMedium)
+            Text("No date", color = colours.onDeck, style = MaterialTheme.typography.labelMedium)
         } else {
-            Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = PlannerColors.onDeck, style = MaterialTheme.typography.labelMedium)
-            Text("${day.dayOfMonth}", color = PlannerColors.accent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(day.month.getDisplayName(TextStyle.SHORT, Locale.UK), color = PlannerColors.onDeck, style = MaterialTheme.typography.labelMedium)
+            Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = colours.onDeck, style = MaterialTheme.typography.labelMedium)
+            Text("${day.dayOfMonth}", color = colours.accent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(day.month.getDisplayName(TextStyle.SHORT, Locale.UK), color = colours.onDeck, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

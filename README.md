@@ -50,8 +50,8 @@ python3 a11y_check.py
 
 ## Releases
 
-Run **Actions > Release**. It turns the fragments in `changelog/unreleased/` into
-the next version, tags it, and publishes the APK.
+Run **Actions > Release**. It publishes the version on `main`, with a tag and
+the APK. It stops if that version is already out.
 
 Releases need a signing key that only you have. The `debug.keystore` in this
 repository is public, so anyone could sign an "update" with it, and the workflow
@@ -78,9 +78,9 @@ Without them you can't make an update that installs over the app.
 
 ## Theme System
 
-The app has 19 pre-built colour palettes, each with light + dark + system-following variants:
+Built-in colour palettes, each with light + dark + system-following variants:
 
-**Classic:** Coral, Teal, Sage  
+**Classic:** Peach & Lilac (the standard one, matching the icon), Coral, Teal, Sage  
 **Fun:** Summer Candy, Beach Vibes, Peach Melba, All-Night Disco Party, Metal Chic, Whimsy Whispers, Colour Me Happy  
 **Bold:** Dragon Fire, Midnight Neon  
 **Accessibility:** High Contrast (light + dark), Blue & Orange (deuteranopia/protanopia safe)  
@@ -88,7 +88,7 @@ The app has 19 pre-built colour palettes, each with light + dark + system-follow
 
 To use a palette in code:
 ```kotlin
-AppTheme(appTheme = AppTheme.CORAL) { … }
+AppTheme(appTheme = AppTheme.PEACH_LILAC) { … }
 ```
 
 To add a new palette:
@@ -103,7 +103,7 @@ To add a new palette:
 
 ## Versioning
 
-Every PR that touches app code must add a changelog fragment in `changelog/unreleased/`. See `CLAUDE.md` for the full policy. The `changelog-check.yml` CI workflow enforces this.
+Every PR that touches app code must add an entry to `CHANGELOG.md` and bump the version to match. See `CLAUDE.md` for the full policy. The `changelog-check.yml` CI workflow enforces this.
 
 | Bump | When |
 |---|---|
@@ -131,7 +131,8 @@ See `CLAUDE.md` for the full accessibility rules.
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `build.yml` | PR or manual | a11y check → build → version check → tests → lint → optional release |
-| `changelog-check.yml` | PR | Fails if code changed but no changelog fragment was added |
+| `changelog-check.yml` | PR | Fails if code changed but `CHANGELOG.md` and the version weren't updated |
+| `release.yml` | Manual | Publishes the version on `main` as a signed APK |
 | `codeql.yml` | Push/PR/weekly | GitHub CodeQL security scan |
 | `license-sync.yml` | PR (deps changed) | Fails if `libs.versions.toml` changed but `LicensesScreen.kt` wasn't updated |
 

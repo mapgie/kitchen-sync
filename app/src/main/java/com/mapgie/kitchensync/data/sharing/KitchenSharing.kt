@@ -141,6 +141,23 @@ class KitchenSharing(
         }
     }
 
+    /** Returns what went wrong, or null once changed. Goes straight to Supabase and isn't kept or logged here. */
+    suspend fun changePassword(password: String): String? {
+        if (password.length < MIN_PASSWORD) return "Use at least $MIN_PASSWORD characters."
+        val auth = connection.value?.client?.auth ?: return "Sign in first."
+        return withContext(scope.coroutineContext) {
+            try {
+                auth.updateUser { this.password = password }
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Password change failed: ${e::class.simpleName}")
+                e.passwordProblem()
+            }
+        }
+    }
+
     /** Stops sharing. The foods and meals on this phone stay. */
     suspend fun signOut() = withContext(scope.coroutineContext) {
         val auth = connection.value?.client?.auth ?: return@withContext
@@ -223,6 +240,7 @@ class KitchenSharing(
     private companion object {
         val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         const val TAG = "KitchenSharing"
+        const val MIN_PASSWORD = 8
         const val CHECK_EVERY_MS = 60_000L
 
         /** Waits a moment so that several quick taps go together. */

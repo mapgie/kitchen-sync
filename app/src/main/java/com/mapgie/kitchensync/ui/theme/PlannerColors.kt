@@ -1,36 +1,13 @@
 package com.mapgie.kitchensync.ui.theme
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.mapgie.kitchensync.engine.BarKind
 
-/**
- * Colours that mean something in the plan, taken from the web planner. They stay
- * the same in every theme, and always sit beside a name, never on their own.
- */
+/** Planner colours that are the same in light and dark. They always sit beside a name, never on their own. */
 object PlannerColors {
-    /** The chart's own dark background, which every bar colour is readable on. */
-    val deck = Color(0xFF4A0B22)
-    val onDeck = Color.White
-    val onDeckSoft = Color(0xFFFFDBE5)
-    val accent = Color(0xFFF6BD3B)
-
     /** Text on any of the bar or category colours. */
-    val onColour = Color(0xFF2A0C19)
-
-    private val ovens = listOf(Color(0xFFF6BD3B), Color(0xFF7CC9E8), Color(0xFF8FDCC0))
-
-    fun oven(index: Int): Color = ovens[index % ovens.size]
-
-    fun bar(kind: BarKind, oven: Int?): Color = when (kind) {
-        BarKind.OVEN, BarKind.HEAT -> oven(oven ?: 0)
-        BarKind.HOB -> Color(0xFFFF7D55)
-        BarKind.GRILL -> Color(0xFFB9E37C)
-        BarKind.MICROWAVE -> Color(0xFFF3A6CF)
-        BarKind.OTHER -> Color.White
-        BarKind.WAIT -> Color(0xFFB9A0EA)
-        BarKind.REST -> Color(0xFF9C7F8A)
-        BarKind.PREP -> Color(0xFFE8C9A0)
-    }
+    val onColour = Color(0xFF2B1429)
 
     /** The colours a food category can have, by the name saved with it. */
     val categories: Map<String, Color> = linkedMapOf(
@@ -46,3 +23,73 @@ object PlannerColors {
         "teal" to Color(0xFF86D3D0),
     )
 }
+
+/**
+ * The colours of the cooking chart and the panel it sits on. They mean something
+ * in the plan, so they don't change with the palette, only between light and dark.
+ *
+ * Every bar colour has at least 3:1 contrast with [panel], and at least 4.5:1 with
+ * the [PlannerColors.onColour] text used on labels.
+ */
+data class ChartColors(
+    /** Behind the whole chart, and behind the date on the Meals screen. */
+    val deck: Color,
+    val onDeck: Color,
+    /** The starting time and other highlights on [deck]. */
+    val accent: Color,
+    /** Behind each group of bars. */
+    val panel: Color,
+    private val ovens: List<Color>,
+    private val hob: Color,
+    private val grill: Color,
+    private val microwave: Color,
+    private val other: Color,
+    private val wait: Color,
+    private val rest: Color,
+    private val prep: Color,
+) {
+    fun oven(index: Int): Color = ovens[index % ovens.size]
+
+    fun bar(kind: BarKind, oven: Int?): Color = when (kind) {
+        BarKind.OVEN, BarKind.HEAT -> oven(oven ?: 0)
+        BarKind.HOB -> hob
+        BarKind.GRILL -> grill
+        BarKind.MICROWAVE -> microwave
+        BarKind.OTHER -> other
+        BarKind.WAIT -> wait
+        BarKind.REST -> rest
+        BarKind.PREP -> prep
+    }
+}
+
+internal val LightChartColors = ChartColors(
+    deck = Color(0xFFFFE9DC),
+    onDeck = Color(0xFF43203F),
+    accent = Color(0xFF7A3B78),
+    panel = Color(0xFFFFFBF7),
+    ovens = listOf(Color(0xFFDB713A), Color(0xFF9179DB), Color(0xFF359BA3)),
+    hob = Color(0xFFD85F7D),
+    grill = Color(0xFF7F9A35),
+    microwave = Color(0xFF5F8FD8),
+    other = Color(0xFF8A828C),
+    wait = Color(0xFFA682A6),
+    rest = Color(0xFF9C8C88),
+    prep = Color(0xFFB0854A),
+)
+
+internal val DarkChartColors = ChartColors(
+    deck = Color(0xFF3D2140),
+    onDeck = Color(0xFFFFFFFF),
+    accent = Color(0xFFFFB78F),
+    panel = Color(0xFF2B152D),
+    ovens = listOf(Color(0xFFFFA877), Color(0xFFB3A0F0), Color(0xFF7CD0D4)),
+    hob = Color(0xFFF291AB),
+    grill = Color(0xFFB9E37C),
+    microwave = Color(0xFF93B8F0),
+    other = Color(0xFFF1E9F0),
+    wait = Color(0xFFC3A0C3),
+    rest = Color(0xFFA3929F),
+    prep = Color(0xFFE8C9A0),
+)
+
+val LocalChartColors = staticCompositionLocalOf { LightChartColors }

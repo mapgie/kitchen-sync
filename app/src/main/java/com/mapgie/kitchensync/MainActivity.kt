@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
 
             val currentTheme = runCatching {
                 AppThemeEnum.valueOf(appPrefs.theme)
-            }.getOrDefault(AppThemeEnum.CORAL)
+            }.getOrDefault(AppThemeEnum.PEACH_LILAC)
 
             KitchenSyncTheme(
                 appTheme   = currentTheme,

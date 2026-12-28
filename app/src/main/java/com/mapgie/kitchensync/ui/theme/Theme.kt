@@ -4,13 +4,14 @@ import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 @Composable
 fun KitchenSyncTheme(
-    appTheme:   AppTheme  = AppTheme.CORAL,
+    appTheme:   AppTheme  = AppTheme.PEACH_LILAC,
     wcag:       Boolean   = false,
     customHues: Triple<Float, Float, Float>? = null,
     customArgbs: Triple<Int, Int, Int>? = null,
@@ -43,6 +44,7 @@ fun KitchenSyncTheme(
     val effectivelyDark = when (appTheme) {
         AppTheme.CUSTOM       -> customIsDark
         AppTheme.SYSTEM,
+        AppTheme.PEACH_LILAC_SYSTEM,
         AppTheme.CORAL_SYSTEM,
         AppTheme.GREEN_SYSTEM,
         AppTheme.SUMMER_CANDY_SYSTEM,
@@ -69,6 +71,10 @@ fun KitchenSyncTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography  = KitchenSyncTypography,
-        content     = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalChartColors provides if (effectivelyDark) DarkChartColors else LightChartColors,
+            content = content,
+        )
+    }
 }

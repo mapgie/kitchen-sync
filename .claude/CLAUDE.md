@@ -4,7 +4,7 @@ When fixing a bug or solving a non-obvious problem, check `LESSONS.md` for prior
 
 ## Versioning
 
-Every PR that touches app code **must** add a changelog fragment. No exceptions.
+Every PR that touches app code **must** update `CHANGELOG.md`. No exceptions.
 
 ### Scheme: `MAJOR.MINOR.PATCH[-prerelease]`
 
@@ -28,28 +28,23 @@ Current status: **beta** — all versions carry `-beta.N` until explicitly promo
 
 ### How to record a change (every PR)
 
-Do **not** edit `CHANGELOG.md` or `app/build.gradle.kts`'s `versionCode`/`versionName`
-directly — these are owned by the release automation. Instead, add **one** fragment file
-at `changelog/unreleased/<short-slug>.json`:
+Update these in the same PR as the change. They are never left for later or for the release:
 
-```json
-{
-  "bump": "patch",
-  "added": ["..."],
-  "changed": ["..."],
-  "fixed": ["..."]
-}
-```
+1. `CHANGELOG.md`: add an entry at the top, `## [<next version>] - <date>`, with the
+   `### Added` / `### Changed` / `### Fixed` sections that apply. One line per change,
+   written for the person using the app. Put `---` between entries.
+2. `app/build.gradle.kts`: set `versionName` to that version and add 1 to `versionCode`.
 
-`bump` is required (`patch`/`minor`/`major`); include only the `added`/`changed`/`fixed`
-sections that apply, each a list of one-line user-facing descriptions. CI
-(`changelog-check.yml`) fails the PR if no valid fragment is added. The "Release"
-workflow consolidates fragments into `CHANGELOG.md` and bumps
-`versionCode`/`versionName`. See `changelog/unreleased/README.md` for details.
+`app/src/main/assets/CHANGELOG.md` is a copy the build makes. Commit it along with the rest.
+Further commits to a PR that hasn't merged go in that PR's entry.
+
+CI (`changelog-check.yml`) fails the PR if `CHANGELOG.md` wasn't updated or its newest
+version doesn't match `versionName`. The "Release" workflow publishes whatever version
+is on `main`, and changes no files.
 
 ### Changelog immutability rules — NO EXCEPTIONS
 
-- **Never edit an existing entry.** Once a changelog entry is committed, its version string and change list are frozen. Treat them like a released tag.
+- **Never edit an existing entry.** Once a changelog entry is on `main`, its version string and change list are frozen. Treat them like a released tag.
 - **Never reuse a version string.** If a merge conflict tempts you to keep a version number that already exists in the file, bump to the next available number instead.
 - **Never delete an entry.** Even if a feature was reverted, keep the original entry and add a new entry at the top describing the revert.
 - **Merge conflicts in CHANGELOG.md must preserve both sides.** When resolving a conflict, keep all entries from both branches and order them by version number (newest at top). If two branches used the same version number, keep both entries and renumber the lower-priority one.
