@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "fixed": [
+    "The app builds again after two screen changes were combined"
+  ]
+}
