@@ -19,6 +19,13 @@ Rules:
 
 ---
 
+## [0.6.2-beta.1] - 2026-12-28
+
+### Changed
+- Cook screen: tapping a step's time now opens the time entry right under that step, with hour and minute lists, Save, Just now and Cancel. Tap the time again to close it
+
+---
+
 ## [0.6.0-beta.1] - 2026-12-27
 
 ### Added
