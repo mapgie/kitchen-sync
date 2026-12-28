@@ -58,10 +58,15 @@ oven or a hob ring.
 
 Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after
 it, **Set timer** appears until you tick off the step it's for. Choose the whole wait or the time
-remaining. Steps you stand over, or
-that lead straight on to more cooking, such as searing, don't offer one.
+remaining. Short steps that lead straight on to more cooking, such as searing before the oven,
+don't offer one. Food with something to do part-way, such as a turn, also offers one for its whole cooking time.
 
-The **Timers** tab has quick timers for anything else, and lists what's running. Choose your own
+Not going to do a step, such as a turn? Choose **Skip**. It stays in the list, marked Skipped, its
+timer stops and nothing else moves. **Undo** brings it back. Putting food in, taking it out and
+heating the oven can't be skipped.
+
+The **Timers** tab has quick timers for anything else, which you can name, and lists what's running. Under **Recent** are the last 20 that ended on
+this phone, and whether each rang, was cancelled or stopped. **Start again** sets a new one with the same name and length. Choose your own
 quick timers in **Settings > Timers**.
 
 - A finished timer rings for up to 2 minutes, or until you choose **Dismiss**. It fills the
