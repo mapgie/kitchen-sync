@@ -11,6 +11,34 @@ data class ChartBox(
 /** One named line of a box, with its bars from earliest to latest. */
 data class ChartLine(val name: String, val bars: List<PlanBar>)
 
+/** Where a bar is drawn, as distances across the chart. */
+data class BarSpan(val left: Float, val right: Float)
+
+/**
+ * Where each of [bars] is drawn, in the same order, given each one's true span.
+ *
+ * Prep is often only a minute, so it is widened to [shortest]. It grows earlier, so it
+ * still ends on time and doesn't cover what it leads into. Jobs in a row are pushed
+ * along rather than drawn on top of each other, and none starts before the chart does.
+ */
+fun drawnSpans(bars: List<PlanBar>, shortest: Float, trueSpan: (PlanBar) -> BarSpan): List<BarSpan> {
+    val spans = bars.map(trueSpan).toMutableList()
+    val prep = bars.indices.filter { bars[it].kind == BarKind.PREP }.sortedByDescending { bars[it].from }
+    var limit = Float.POSITIVE_INFINITY
+    prep.reversed().forEach { i ->
+        val right = minOf(spans[i].right, limit)
+        spans[i] = BarSpan(minOf(spans[i].left, right - shortest), right)
+        limit = spans[i].left
+    }
+    var edge = 0f
+    prep.forEach { i ->
+        val left = maxOf(spans[i].left, edge)
+        spans[i] = BarSpan(left, maxOf(spans[i].right, left + shortest))
+        edge = spans[i].right
+    }
+    return spans
+}
+
 /** The line a bar is drawn on. */
 private data class Place(val group: BarGroup, val oven: Int?, val row: String)
 
