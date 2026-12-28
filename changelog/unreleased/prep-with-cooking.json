@@ -1,0 +1,7 @@
+{
+  "bump": "patch",
+  "changed": [
+    "Cook screen timeline: prep you do alongside now sits in the oven or hob box, on the same line as the food it's for, as a green bar that's wide enough to see even for a one-minute job. Food that isn't cooked keeps its own Prep box",
+    "The bars on the Cook screen are now called the timeline, including in each meal's settings"
+  ]
+}
