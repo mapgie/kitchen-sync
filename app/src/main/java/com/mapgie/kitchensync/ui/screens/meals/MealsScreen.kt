@@ -16,12 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Kitchen
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -133,10 +128,15 @@ fun MealsScreen(
 @Composable
 private fun SectionHeader(title: String, note: String? = null) {
     Column(Modifier.padding(horizontal = Dimens.page).padding(top = Dimens.related)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        SectionLabel(title)
         note?.let { SoftText(it) }
     }
 }
+
+/** Small and quiet, so the meals stand out and not what they're filed under. */
+@Composable
+private fun SectionLabel(title: String) =
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** The cut that past meals are folded under. */
 @Composable
@@ -150,7 +150,7 @@ private fun PastMealsHeader(count: Int, open: Boolean, onClick: () -> Unit) {
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Text("Past meals", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        SectionLabel("Past meals")
         SoftText(plural(count, "meal", "meals"), Modifier.weight(1f))
         Icon(
             if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -176,31 +176,28 @@ private fun MealCard(
 ) {
     val past = meal.isPast(today)
     val makeAgain = rememberMakeAgain(meal)
-    val nameStyle = MaterialTheme.typography.titleLarge
     SwipeCard(
         meal.id, swipes, CardDeeds(meal.favourite, onFavourite, onEdit, makeAgain::open), cards, "View", onView,
         Modifier.padding(horizontal = Dimens.page),
         swipeable = !makeAgain.choosing,
-        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.cardGap)) },
+        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.card)) },
     ) {
-        Column(Modifier.padding(horizontal = Dimens.card, vertical = Dimens.cardGap), Arrangement.spacedBy(Dimens.line)) {
+        Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DayTile(meal.day(), today)
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), Arrangement.spacedBy(Dimens.line)) {
                     Row {
-                        Text(meal.name, Modifier.weight(1f), style = nameStyle)
-                        FavouriteMark(meal.favourite, nameStyle)
+                        Text(meal.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        FavouriteMark(meal.favourite)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Detail(Icons.Default.Schedule, meal.serve, Modifier.weight(1f), iconSays = "Serve at")
-                        // Choosing when to make it again has a main button of its own
-                        if (!makeAgain.choosing) Button(if (past) onView else onCook) { Text(if (past) "View" else "Cook") }
-                    }
+                    Text("Serve at ${meal.serve}", style = MaterialTheme.typography.bodyMedium)
+                    daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    extraText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
+                    FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
                 }
             }
-            Detail(Icons.Default.DateRange, daysText(meal, today))
-            Detail(Icons.Default.Kitchen, extraText(meal, today), weight = FontWeight.Bold)
-            FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
+            // Choosing when to make it again has a main button of its own
+            if (!makeAgain.choosing) Button(if (past) onView else onCook) { Text(if (past) "View" else "Cook") }
         }
     }
 }
@@ -211,28 +208,12 @@ private fun FoodList(names: List<String>) {
     if (names.isEmpty()) return
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodyMedium
-    Row(
-        Modifier.clearAndSetSemantics { contentDescription = "Foods: ${names.joinToString(", ")}" },
-        Arrangement.spacedBy(Dimens.related),
-    ) {
-        Icon(Icons.AutoMirrored.Default.FormatListBulleted, contentDescription = null, Modifier.size(18.dp))
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val width = constraints.maxWidth
-            val text = remember(names, width, style, measurer) {
-                shortList(names) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
-            }
-            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    BoxWithConstraints(Modifier.clearAndSetSemantics { contentDescription = "Foods: ${names.joinToString(", ")}" }) {
+        val width = constraints.maxWidth
+        val text = remember(names, width, style, measurer) {
+            shortList(names) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
         }
-    }
-}
-
-/** One line about a meal, or nothing if [text] is blank. [iconSays] is read out where the words alone don't say what they are. */
-@Composable
-private fun Detail(icon: ImageVector, text: String, modifier: Modifier = Modifier, iconSays: String? = null, weight: FontWeight? = null) {
-    if (text.isBlank()) return
-    Row(modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(Dimens.related)) {
-        Icon(icon, iconSays, Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = weight)
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

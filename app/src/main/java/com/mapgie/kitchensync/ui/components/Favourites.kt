@@ -1,10 +1,9 @@
 package com.mapgie.kitchensync.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
@@ -18,8 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
@@ -37,14 +34,13 @@ fun FavouriteButton(name: String, favourite: Boolean, onChange: (Boolean) -> Uni
     }
 }
 
-/** A small heart on the card of a favourite, level with the first line of its name in [nameStyle]. Only a mark: it can't be tapped. */
+/** A small heart on the card of a favourite, beside its name. Only a mark: it can't be tapped, and doesn't make the card any taller. */
 @Composable
-fun FavouriteMark(favourite: Boolean, nameStyle: TextStyle) {
+fun FavouriteMark(favourite: Boolean) {
     if (!favourite) return
-    val line = with(LocalDensity.current) { nameStyle.lineHeight.toDp() }
     Icon(
         Icons.Default.Favorite, contentDescription = "Favourite",
-        Modifier.padding(start = Dimens.related).height(line).width(20.dp), tint = MaterialTheme.colorScheme.primary,
+        Modifier.padding(start = Dimens.related).offset(y = 2.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary,
     )
 }
 
