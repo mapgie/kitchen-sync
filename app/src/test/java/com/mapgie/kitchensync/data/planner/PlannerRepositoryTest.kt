@@ -1,16 +1,31 @@
 package com.mapgie.kitchensync.data.planner
 
 import com.mapgie.kitchensync.data.db.entities.PlannerDoc
+import com.mapgie.kitchensync.data.model.CookMethod
+import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
+import com.mapgie.kitchensync.engine.clockTime
+import com.mapgie.kitchensync.engine.planMeal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class PlannerRepositoryTest {
+    @get:Rule
+    val decisions = ProtectsDecisions()
 
     private val dao = FakeDao()
     private val repository = PlannerRepository(dao)
@@ -30,6 +45,62 @@ class PlannerRepositoryTest {
 
         assertEquals(mapOf("a" to true, "b" to true), data().meals.single().ticks)
         assertEquals("""{"ticks":{"a":true,"b":true}}""", (pending("tea") as PendingChange.Patch).data.toString())
+    }
+
+    @Test
+    @Decision("Ticking a step sets it in stone. It never moves, whatever is logged or changed later.")
+    fun `ticking a step sets its time, so moving dinner doesn't move it`() = runBlocking {
+        repository.saveSettings(PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB))))
+        repository.saveFood(Food("peas", "Peas", cook = listOf(CookStep("hob", 10.0))))
+        repository.addMeal(Meal("tea", "Tea", serve = "18:00", items = listOf(MealItem("peas"))))
+        suspend fun start(): String {
+            val now = data()
+            val plan = planMeal(now.meals.single(), now.foods.associateBy { it.id }, now.settings)
+            return clockTime(plan.serve, plan.jobs.first { "peas-c0" in it.keys }.before)
+        }
+        val planned = start()
+
+        repository.tick("tea", listOf("peas-c0"), true)
+        repository.setServe("tea", "18:30")
+        assertEquals(planned, start())
+
+        repository.tick("tea", listOf("peas-c0"), false)
+        assertTrue(data().meals.single().log.isEmpty())
+        assertNotEquals(planned, start())
+    }
+
+    @Test
+    @Decision("Ticking a step sets it in stone. It never moves, whatever is logged or changed later.")
+    fun `food that has gone in stays in that oven when another food is taken off the meal`() = runBlocking {
+        repository.saveSettings(
+            PlannerSettings(
+                methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN)),
+                kitchen = Kitchen(ovens = listOf(Oven("Oven 1"), Oven("Oven 2"))),
+            ),
+        )
+        repository.saveFood(Food("pie", "Pie", cook = listOf(CookStep("oven", 40.0, temp = "180"))))
+        repository.saveFood(Food("chips", "Chips", cook = listOf(CookStep("oven", 25.0, temp = "220"))))
+        repository.addMeal(Meal("tea", "Tea", serve = "18:00", items = listOf(MealItem("pie"), MealItem("chips"))))
+        suspend fun plan() = data().let { now -> planMeal(now.meals.single(), now.foods.associateBy { it.id }, now.settings) }
+        suspend fun ovenOf(food: String) = plan().jobs.single { "$food-c0" in it.keys }.oven
+        suspend fun without(food: String) = data().meals.single().let { tea ->
+            repository.updateMealPlan(tea.copy(items = tea.items.filter { it.food != food }))
+        }
+        // Whichever is in the second oven is the one that would swap
+        val food = listOf("pie", "chips").single { ovenOf(it) == 1 }
+        val other = if (food == "pie") "chips" else "pie"
+
+        listOf("$food-c0", "heat1").forEach { key ->
+            val whole = data().meals.single()
+            repository.tick("tea", listOf(key), true)
+            without(other)
+            assertEquals("after ticking $key", 1, ovenOf(food))
+
+            repository.tick("tea", listOf(key), false)
+            assertEquals("after unticking $key", 0, ovenOf(food))
+            assertTrue(data().meals.single().ovens.isEmpty())
+            repository.updateMealPlan(whole)
+        }
     }
 
     @Test

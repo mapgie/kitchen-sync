@@ -63,7 +63,7 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     }
 
     fun cookAgain(meal: Meal) {
-        mealDraft = meal.copy(id = "", date = LocalDate.now().toString(), ticks = emptyMap(), log = emptyMap(), extra = 0)
+        mealDraft = meal.copy(id = "", date = LocalDate.now().toString(), ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
     }
 
     /** Returns what's missing, or null once saved. */
