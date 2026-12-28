@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "fixed": [
+    "Setup guide: the app already comes with cooking methods for the oven, grill, hob and microwave, so there's no need to add them first"
+  ]
+}
