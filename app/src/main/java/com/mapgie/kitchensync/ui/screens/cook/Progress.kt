@@ -38,13 +38,15 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
     val minute = now.hour * 60 + now.minute
     val left = nearest(plan.serve - minute).takeIf { meal.day() == today && it in plan.end..plan.start }
     fun at(before: Int) = clockTime(plan.serve, before)
-    fun undone(job: PlanJob) = !job.keys.all { meal.ticks[it] == true }
+    fun undone(job: PlanJob) = !job.keys.all(meal::isDone)
+    val jobs = plan.jobs.filterNot(meal::hasSkipped)
     fun together(jobs: List<PlanJob>) = jobs.groupBy { it.before }.toSortedMap(reverseOrder()).toList()
 
     if (plan.jobs.isEmpty()) return Progress(left, note = "Add some foods to this meal.")
     if (left == null) {
         if (meal.day() == today && minute > plan.serve) return Progress(null, note = "Serving time was ${meal.serve}.")
-        val coming = together(plan.jobs)
+        val coming = together(jobs)
+        if (coming.isEmpty()) return Progress(null, note = "Every step is skipped.")
         val day = if (meal.day() == today) "First" else "First, ${dayText(meal.day(), today)}"
         return Progress(
             left = null,
@@ -53,9 +55,9 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
         )
     }
 
-    val latest = plan.jobs.filter { it.before >= left }.minOfOrNull { it.before }
-    val due = plan.jobs.filter { it.before == latest && undone(it) }
-    val coming = together(plan.jobs.filter { it.before < left && undone(it) })
+    val latest = jobs.filter { it.before >= left }.minOfOrNull { it.before }
+    val due = jobs.filter { it.before == latest && undone(it) }
+    val coming = together(jobs.filter { it.before < left && undone(it) })
     fun next(moment: Pair<Int, List<PlanJob>>) = Moment("Next, in ${wait(left - moment.first)}", moment.second)
     return when {
         due.isNotEmpty() -> Progress(
@@ -73,6 +75,9 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
         else -> Progress(left, note = "Everything’s done. Serve up.")
     }
 }
+
+/** Nobody is going to do any of this job. */
+internal fun Meal.hasSkipped(job: PlanJob) = job.keys.all(::isSkipped)
 
 /** "5 min", or "1 hr 20 min". */
 private fun wait(minutes: Int): String = when {

@@ -24,18 +24,36 @@ import kotlin.math.min
  *
  * A step in [Meal.log] has happened and never moves. The plan is only worked out again
  * around the ones that differ from it, earliest first, so a step done on time changes nothing.
+ *
+ * Once food is cooking, its turns stay where they are when another food's step is done.
+ * The web planner moves them, so MealPlannerParityTest sets [settleTurns] to false.
  */
-fun planMeal(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings): MealPlan {
+fun planMeal(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings, settleTurns: Boolean = true): MealPlan {
     val serve = minuteOfDay(meal.serve)
     val news = mutableMapOf<String, Int>()
+    var settled = emptyMap<String, Int>()
     while (true) {
-        val plan = MealPlanner(meal.copy(log = news), foods, settings).plan()
+        val plan = MealPlanner(meal.copy(log = news), foods, settings, settled).plan()
         val planned = plan.jobs.flatMap { job -> job.keys.map { it to job.before } }.toMap()
         val differing = meal.log.filter { (key, time) -> key !in news && planned[key] != nearest(serve - time) }
         val earliest = differing.values.maxOfOrNull { nearest(serve - it) }
             ?: return plan.copy(jobs = plan.jobs.map { job -> job.copy(logged = job.keys.all { it in meal.log }) })
-        news += differing.filterValues { nearest(serve - it) == earliest }
+        val latest = differing.filterValues { nearest(serve - it) == earliest }
+        news += latest
+        if (settleTurns) settled = plan.turnsWhileCooking(meal.log.keys, moved = latest.keys)
     }
+}
+
+private val COOKING_JOB = Regex("(.+)-(?:c\\d+|out)")
+
+/** Turns of the foods whose cooking has all been started, leaving out any whose cooking has just [moved]. */
+private fun MealPlan.turnsWhileCooking(done: Set<String>, moved: Set<String>): Map<String, Int> {
+    fun foodOf(key: String) = COOKING_JOB.matchEntire(key)?.groupValues?.get(1)
+    val started = jobs.filter { it.kind == JobKind.IN }.flatMap { it.keys }.groupBy(::foodOf)
+        .filterValues(done::containsAll).keys - moved.map(::foodOf).toSet()
+    return jobs.filter { it.kind == JobKind.TURN }
+        .flatMap { job -> job.keys.map { it to job.before } }
+        .filter { (key, _) -> OVEN_JOB.matchEntire(key)?.groupValues?.get(1) in started }.toMap()
 }
 
 /** A job done in an oven, for one food: put in, turned, taken out, or preheated for. */
@@ -123,7 +141,13 @@ private class Job(
 
 private class Draft(val layouts: Map<String, Layout>, val placed: List<Job>)
 
-private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, private val settings: PlannerSettings) {
+private class MealPlanner(
+    private val meal: Meal,
+    foods: Map<String, Food>,
+    private val settings: PlannerSettings,
+    /** Turns that have their time already, whatever else moves. */
+    private val settled: Map<String, Int>,
+) {
     private val kitchen = settings.kitchen
     private val ovens = kitchen.ovens
     private val plate = kitchen.plate
@@ -527,7 +551,8 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
 
     /** Turning and stirring can move a little to find a free minute. */
     private fun bendTurns(jobs: List<Job>, draft: Draft) {
-        jobs.filter { it.bends > 0 && !it.logged }.forEach { job ->
+        jobs.forEach { job -> if (!job.logged) settled[job.key]?.let { job.before = it } }
+        jobs.filter { it.bends > 0 && !it.logged && it.key !in settled }.forEach { job ->
             val main = draft.layouts.getValue(checkNotNull(job.dish).id).main
             val others = draft.placed.filter { it !== job }
             (-job.bends..job.bends)
@@ -673,15 +698,15 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
     /** Only for food that's left alone for a while. Steps you stand over, or that lead straight on, need no timer. */
     private fun countdowns(jobs: List<Job>, layouts: Map<String, Layout>): List<Countdown> {
         val cooking = dishes.flatMap { dish ->
-            val own = jobs.filter { it.dish === dish && it.kind != JobKind.PREP }
-            own.filter { (it.kind in TIMED || it.rests) && !standingOver(it, layouts.getValue(dish.id)) }.map { job ->
+            val own = jobs.filter { it.dish === dish && it.kind != JobKind.PREP && !meal.isSkipped(it.key) }
+            own.filter { it.kind in TIMED || it.rests }.flatMap { job ->
                 val later = own.filter { it.before < job.before }
                 val next = later.maxOfOrNull { it.before }
                 val layout = layouts.getValue(dish.id)
                 val wait = layout.waits.find { it.key == job.key }
                 // Started early, so it's done before there's anything to do with it
                 val early = wait != null && next != null && wait.enough > next
-                Countdown(
+                val step = Countdown(
                     from = job.key,
                     to = later.filter { it.before == next }.map { it.key },
                     starts = job.before,
@@ -692,6 +717,8 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
                     title = if (early) "${job.title} for ${minutesText(job.before - wait.enough)}" else null,
                     detail = if (early) "Next: ${later.first { it.before == next }.title}." else "",
                 )
+                val isInterrupted = job.kind == JobKind.IN && later.any { it.before == next && it.kind == JobKind.TURN }
+                listOfNotNull(step, if (isInterrupted) wholeCook(job, later, layout) else null)
             }
         }
         val heating = jobs.filter { it.kind == JobKind.HEAT }.mapNotNull { heat ->
@@ -718,16 +745,24 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
         }
     }
 
+    /** From putting food in to the end of that cooking, whatever is done to it on the way. */
+    private fun wholeCook(job: Job, later: List<Job>, layout: Layout): Countdown {
+        val after = later.filter { it.kind != JobKind.TURN }
+        val next = after.maxOfOrNull { it.before }
+        return Countdown(
+            from = job.key,
+            to = after.filter { it.before == next }.map { it.key },
+            starts = job.before,
+            ends = max(next ?: Int.MIN_VALUE, layout.endOf(job)),
+            food = layout.dish.name,
+            overWhen = after.map { it.key },
+        )
+    }
+
     /** The plan can leave a minute to move food on, but it's ready to move before that. */
     private fun Layout.endOf(job: Job): Int =
         stages.find { job.before <= it.start && job.before > it.end }?.end
             ?: cooked
-
-    private fun standingOver(job: Job, layout: Layout) = when (job.kind) {
-        JobKind.IN -> job.minutes > 1
-        JobKind.TURN -> layout.main.step.stay
-        else -> false
-    }
 
     // Things worth knowing before you start
 
