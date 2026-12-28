@@ -4,11 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,14 +25,17 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,10 +59,10 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.FavouritesChip
+import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.OutlinedAppCard
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
-import com.mapgie.kitchensync.ui.components.StartNow
 import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.components.cardLine
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
@@ -67,6 +70,7 @@ import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.daysText
 import com.mapgie.kitchensync.ui.planner.extraText
+import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.theme.Dimens
@@ -76,7 +80,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, onCook: () -> Unit) {
+fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, onView: () -> Unit, onCook: () -> Unit) {
     val today = LocalDate.now()
     var favourites by rememberSaveable { mutableStateOf(false) }
     val sections = remember(data.meals, today) { mealSections(data.meals, today) }
@@ -87,9 +91,9 @@ fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         data, meal, today,
         onFavourite = { viewModel.setFavouriteMeal(meal.id, it) },
         onCook = { viewModel.cookingId = meal.id; onCook() },
-        onStartNow = { viewModel.startNow(meal); onCook() },
         onEdit = { viewModel.editMeal(meal); onEdit() },
-        onAgain = { viewModel.cookAgain(meal); onEdit() },
+        onView = { viewModel.viewingId = meal.id; onView() },
+        onAgain = { day, serve -> viewModel.makeAgain(meal, day, serve); if (day == today) onCook() },
     )
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page), verticalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
@@ -103,7 +107,7 @@ fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         }
         item { FavouritesChip(favourites, { favourites = it }, Modifier.padding(horizontal = Dimens.page)) }
         if (favourites) {
-            // In one list, however old, as a favourite is often a past meal to cook again
+            // In one list, however old, as a favourite is often a past meal to make again
             val shown = data.meals.filter { it.favourite }
             if (shown.isEmpty()) item { SoftText("No favourites yet. Tap the heart on a meal to add it.", Modifier.padding(horizontal = Dimens.page)) }
             items(shown, key = { it.id }) { Card(it) }
@@ -151,7 +155,6 @@ private fun PastMealsHeader(count: Int, open: Boolean, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MealCard(
     data: PlannerData,
@@ -159,14 +162,11 @@ private fun MealCard(
     today: LocalDate,
     onFavourite: (Boolean) -> Unit,
     onCook: () -> Unit,
-    onStartNow: () -> Unit,
     onEdit: () -> Unit,
-    onAgain: () -> Unit,
+    onView: () -> Unit,
+    onAgain: (LocalDate, String) -> Unit,
 ) {
     val food = meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }.joinToString(", ")
-    val outline = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-    // Tighter than usual, so all four buttons fit on one line of a phone
-    val inButton = PaddingValues(horizontal = 10.dp)
     OutlinedAppCard(Modifier.padding(horizontal = Dimens.page)) {
         Column(Modifier.padding(start = Dimens.card, top = Dimens.card, end = Dimens.card, bottom = Dimens.related)) {
             Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
@@ -182,17 +182,32 @@ private fun MealCard(
                 FavouriteButton(meal.name, meal.favourite, onFavourite, Modifier.offset(x = 14.dp, y = (-11).dp))
             }
             HorizontalDivider(color = cardLine())
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = Dimens.related),
-                Arrangement.spacedBy(Dimens.related),
-            ) {
-                // Takes up what the others leave, up to a point
-                Button(onCook, Modifier.weight(1f, fill = false).widthIn(max = 120.dp).fillMaxWidth(), contentPadding = inButton) { Text("Cook") }
-                StartNow(data, meal, today, onStartNow) { onClick ->
-                    OutlinedButton(onClick, border = outline, contentPadding = inButton) { Text("Start now") }
-                }
-                OutlinedButton(onEdit, border = outline, contentPadding = inButton) { Text("Edit") }
-                TextButton(onAgain, contentPadding = PaddingValues(horizontal = 2.dp)) { Text("Cook again") }
+            MakeAgain(meal, today, onAgain, Modifier.padding(top = Dimens.related)) { onMakeAgain ->
+                Buttons(meal, meal.isPast(today), onCook, onEdit, onView, onMakeAgain)
+            }
+        }
+    }
+}
+
+/** The main thing to do with a meal, and a menu for the rest. A past meal is there to look at, so Edit is tucked away. */
+@Composable
+private fun Buttons(meal: Meal, past: Boolean, onCook: () -> Unit, onEdit: () -> Unit, onView: () -> Unit, onMakeAgain: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+
+    @Composable
+    fun Item(label: String, onClick: () -> Unit) = DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onClick() })
+
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Dimens.related), Alignment.CenterVertically) {
+        Button(if (past) onView else onCook, Modifier.widthIn(min = 120.dp)) { Text(if (past) "View" else "Cook") }
+        if (!past) OutlinedButton(onEdit, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)) { Text("Edit") }
+        Spacer(Modifier.weight(1f))
+        // In line with the heart above
+        Box(Modifier.offset(x = 12.dp)) {
+            IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More for ${meal.name}") }
+            DropdownMenu(open, { open = false }) {
+                if (!past) Item("View", onView)
+                Item("Make again…", onMakeAgain)
+                if (past) Item("Edit", onEdit)
             }
         }
     }

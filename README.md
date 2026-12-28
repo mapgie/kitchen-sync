@@ -48,12 +48,16 @@ next time.
    add the foods. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
    moves to **Past meals** once its day is over.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
-   off as you go. To cook before or after the time you planned, choose **Start now** there or in
-   **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,
-   and the rest moves to fit.
+   off as you go. To cook before or after the time you planned, choose
+   **Start now** there, and every time moves so that the first step is now. If you run
+   late, tap a time and enter when you really did it, and the rest moves to fit.
 
 Tap the heart on a food or meal to make it a favourite. Favourite foods come first when you
-plan a meal, and **Cook again** on a favourite meal plans it for another day.
+plan a meal.
+
+To have a meal again, open the menu on its card and choose **Make again…**, then pick a day and
+time. The first one stays as it was. **View** shows a meal's foods and steps, and what was
+ticked, without changing anything.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an

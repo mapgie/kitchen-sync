@@ -5,6 +5,10 @@ import android.graphics.Canvas
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -53,6 +57,7 @@ class WholeAppTest {
 
     private val tabs = listOf("Cook", "Meals", "Foods", "Settings")
     private val preferences get() = (app.activity.application as KitchenSyncApplication).preferencesStore
+    private val planner get() = (app.activity.application as KitchenSyncApplication).plannerRepository
 
     private fun openTab(name: String) {
         val tab = hasText(name) and hasClickAction()
@@ -100,25 +105,77 @@ class WholeAppTest {
         assertTabsUse("the custom theme", AppTheme.CUSTOM, scheme)
     }
 
-    @Test
-    @Decision("Start now makes the first step this minute, and all the other times shift with it.")
-    fun `starting a planned meal from Meals opens it on Cook with its first step due`() {
-        val planner = (app.activity.application as KitchenSyncApplication).plannerRepository
+    /** The only meal there is: rice, [daysAway] from today. Leaves the app on Meals. */
+    private fun planRice(daysAway: Long): Meal {
+        val meal = Meal("curry", "Curry", LocalDate.now().plusDays(daysAway).toString(), "00:00", items = listOf(MealItem("rice")))
         runBlocking {
+            // The database outlives each test
+            planner.data.first().meals.forEach { planner.deleteMeal(it.id) }
             planner.saveSettings(PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB))))
             planner.saveFood(Food("rice", "Rice", cook = listOf(CookStep("hob", 12.0))))
-            planner.addMeal(Meal("curry", "Curry", LocalDate.now().plusDays(3).toString(), "18:00", items = listOf(MealItem("rice"))))
+            planner.addMeal(meal)
         }
         openTab("Meals")
-        app.waitUntil(10_000) { app.onAllNodesWithText("Start now").fetchSemanticsNodes().isNotEmpty() }
-        app.onNodeWithText("Start now").performClick()
-        app.onNodeWithText("Start Curry now?").assertIsDisplayed()
-        app.onNode(hasText("Start now") and hasAnyAncestor(isDialog())).performClick()
+        app.waitUntil(10_000) { app.onAllNodesWithText(if (daysAway < 0) "Past meals" else "Edit").fetchSemanticsNodes().size == 1 }
+        return meal
+    }
 
-        app.waitUntil(10_000) { app.onAllNodesWithText("Now", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    /** Opens a planned meal on Cook from its card, and checks only Cook has Start now. */
+    private fun cookFromMeals(daysAway: Long) {
+        planRice(daysAway)
+        app.onAllNodesWithText("Start now").assertCountEquals(0)
+        app.onNode(hasText("Cook") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        waitForStartNow()
+    }
+
+    private fun waitForStartNow() {
+        app.waitUntil(10_000) { app.onAllNodesWithText("Start now").fetchSemanticsNodes().isNotEmpty() }
+        app.onNodeWithText("Curry").assertIsDisplayed()
+        app.onNodeWithText("Start now").assertIsDisplayed()
+    }
+
+    private fun startNow(name: String) {
+        app.onNodeWithText("Start now").performClick()
+        app.onNodeWithText("Start $name now?").assertIsDisplayed()
+        app.onNode(hasText("Start now") and hasAnyAncestor(isDialog())).performClick()
+        app.waitUntil(10_000) { app.onAllNodesWithText("Done").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    @Decision("Start now makes the first step this minute, and all the other times shift with it.")
+    fun `starting a planned meal on Cook makes its first step due`() {
+        cookFromMeals(3)
+        startNow("Curry")
         app.onNodeWithText("Curry").assertIsDisplayed()
         app.onNodeWithText("Done").assertIsDisplayed()
         app.onAllNodesWithText("Rice onto the hob").onFirst().assertIsDisplayed()
+    }
+
+    @Test
+    @Decision("Start now is part of cooking a meal: it's on the Cook screen, not on the cards in Meals.")
+    fun `today's meal can be started from Cook, not from its card`() {
+        cookFromMeals(0)
+    }
+
+    @Test
+    @Decision("Start now is part of cooking a meal: it's on the Cook screen, not on the cards in Meals.")
+    fun `an upcoming meal can be started from Cook, not from its card`() {
+        cookFromMeals(3)
+    }
+
+    @Test
+    @Decision("Start now is part of cooking a meal: it's on the Cook screen, not on the cards in Meals.")
+    fun `a past meal can be made again today and started, from its View`() {
+        val old = planRice(-7)
+        app.onNodeWithText("Past meals").performClick()
+        app.onNodeWithText("View").performClick()
+        app.onNodeWithText("Make again…").performClick()
+        app.onNodeWithText("Cook today").performClick()
+        waitForStartNow()
+        startNow("Curry")
+        val meals = runBlocking { planner.data.first().meals }
+        assertEquals(2, meals.size)
+        assertEquals(old, meals.single { it.id == old.id })
     }
 
     /** Anything that fills a good part of a tab has to be one of the theme's own colours. */

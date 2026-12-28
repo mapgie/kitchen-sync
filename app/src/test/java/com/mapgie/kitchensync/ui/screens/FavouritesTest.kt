@@ -41,6 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 /** Runs the real Foods and Meals screens with two of each. */
 @RunWith(RobolectricTestRunner::class)
@@ -71,7 +72,7 @@ class FavouritesTest {
             KitchenSyncTheme {
                 Surface {
                     viewModel.data.collectAsState().value?.let {
-                        if (foods) FoodsScreen(it, viewModel, onEdit = {}) else MealsScreen(it, viewModel, onEdit = {}, onCook = {})
+                        if (foods) FoodsScreen(it, viewModel, onEdit = {}) else MealsScreen(it, viewModel, onEdit = {}, onView = {}, onCook = {})
                     }
                 }
             }
@@ -143,12 +144,13 @@ class FavouritesTest {
     }
 
     @Test
-    fun `copying a favourite food, or cooking a favourite meal again, doesn't make another favourite`() {
+    fun `copying a favourite food, or making a favourite meal again, doesn't make another favourite`() {
         viewModel.editFood(Food("peas", "Peas", favourite = true))
         viewModel.copyFood()
         assertFalse(viewModel.foodDraft!!.favourite)
 
-        viewModel.cookAgain(Meal("tea", "Tea", favourite = true))
-        assertFalse(viewModel.mealDraft!!.favourite)
+        viewModel.makeAgain(Meal("tea", "Tea", favourite = true), LocalDate.now(), "18:00")
+        waitFor { saved.meals.size == 3 }
+        assertFalse(saved.meals.any { it.favourite })
     }
 }
