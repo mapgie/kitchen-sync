@@ -21,9 +21,22 @@ import kotlin.math.min
  * planner's engine.js, and MealPlannerParityTest holds it to the same answers.
  *
  * Times inside are minutes before serving, so a bigger number is earlier.
+ *
+ * A step in [Meal.log] has happened and never moves. The plan is only worked out again
+ * around the ones that differ from it, earliest first, so a step done on time changes nothing.
  */
-fun planMeal(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings): MealPlan =
-    MealPlanner(meal, foods, settings).plan()
+fun planMeal(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings): MealPlan {
+    val serve = minuteOfDay(meal.serve)
+    val news = mutableMapOf<String, Int>()
+    while (true) {
+        val plan = MealPlanner(meal.copy(log = news), foods, settings).plan()
+        val planned = plan.jobs.flatMap { job -> job.keys.map { it to job.before } }.toMap()
+        val differing = meal.log.filter { (key, time) -> key !in news && planned[key] != nearest(serve - time) }
+        val earliest = differing.values.maxOfOrNull { nearest(serve - it) }
+            ?: return plan.copy(jobs = plan.jobs.map { job -> job.copy(logged = job.keys.all { it in meal.log }) })
+        news += differing.filterValues { nearest(serve - it) == earliest }
+    }
+}
 
 /** A food in this meal, with everything about it that doesn't depend on timing. */
 private class Dish(

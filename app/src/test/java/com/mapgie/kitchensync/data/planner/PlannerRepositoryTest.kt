@@ -1,12 +1,20 @@
 package com.mapgie.kitchensync.data.planner
 
 import com.mapgie.kitchensync.data.db.entities.PlannerDoc
+import com.mapgie.kitchensync.data.model.CookMethod
+import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.engine.clockTime
+import com.mapgie.kitchensync.engine.planMeal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,6 +38,27 @@ class PlannerRepositoryTest {
 
         assertEquals(mapOf("a" to true, "b" to true), data().meals.single().ticks)
         assertEquals("""{"ticks":{"a":true,"b":true}}""", (pending("tea") as PendingChange.Patch).data.toString())
+    }
+
+    @Test
+    fun `ticking a step sets its time, so moving dinner doesn't move it`() = runBlocking {
+        repository.saveSettings(PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB))))
+        repository.saveFood(Food("peas", "Peas", cook = listOf(CookStep("hob", 10.0))))
+        repository.addMeal(Meal("tea", "Tea", serve = "18:00", items = listOf(MealItem("peas"))))
+        suspend fun start(): String {
+            val now = data()
+            val plan = planMeal(now.meals.single(), now.foods.associateBy { it.id }, now.settings)
+            return clockTime(plan.serve, plan.jobs.first { "peas-c0" in it.keys }.before)
+        }
+        val planned = start()
+
+        repository.tick("tea", listOf("peas-c0"), true)
+        repository.setServe("tea", "18:30")
+        assertEquals(planned, start())
+
+        repository.tick("tea", listOf("peas-c0"), false)
+        assertTrue(data().meals.single().log.isEmpty())
+        assertNotEquals(planned, start())
     }
 
     @Test

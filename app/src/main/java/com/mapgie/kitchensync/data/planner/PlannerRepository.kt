@@ -7,9 +7,11 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.engine.planMeal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -50,8 +52,28 @@ class PlannerRepository(private val dao: PlannerDocDao) {
 
     suspend fun setExtraMeals(mealId: String, extra: Int) = patchMeal(mealId) { put("extra", extra) }
 
-    suspend fun tick(mealId: String, keys: List<String>, done: Boolean) = patchMeal(mealId) {
-        put("ticks", JsonObject(keys.associateWith { JsonPrimitive(done) }))
+    /**
+     * Ticks jobs off, or takes the ticks away. A ticked job is done, so the time the plan
+     * shows for it is saved too, and nothing entered later can move it.
+     */
+    suspend fun tick(mealId: String, keys: List<String>, done: Boolean) {
+        val times = if (done) plannedTimes(mealId, keys) else loggedKeys(mealId, keys).associateWith { JsonNull }
+        patchMeal(mealId) {
+            put("ticks", JsonObject(keys.associateWith { JsonPrimitive(done) }))
+            if (times.isNotEmpty()) put("log", JsonObject(times))
+        }
+    }
+
+    private suspend fun loggedKeys(mealId: String, keys: List<String>): Set<String> =
+        data.first().meals.find { it.id == mealId }?.log.orEmpty().keys.intersect(keys.toSet())
+
+    /** The minute of the day the plan shows for each of [keys]. Jobs without a time, such as prep to do first, are left out. */
+    private suspend fun plannedTimes(mealId: String, keys: List<String>): Map<String, JsonPrimitive> {
+        val now = data.first()
+        val meal = now.meals.find { it.id == mealId } ?: return emptyMap()
+        val plan = planMeal(meal, now.foods.associateBy { it.id }, now.settings)
+        return plan.jobs.flatMap { job -> job.keys.map { it to JsonPrimitive((plan.serve - job.before).mod(24 * 60)) } }
+            .toMap().filterKeys { it in keys }
     }
 
     /** Records when jobs really happened, as a minute of the day. Null takes the time away again. */

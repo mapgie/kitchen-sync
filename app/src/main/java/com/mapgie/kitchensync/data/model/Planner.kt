@@ -87,7 +87,7 @@ data class Meal(
     val days: Int = 1,
     val items: List<MealItem> = emptyList(),
     val ticks: Map<String, Boolean> = emptyMap(),
-    /** Job key to the minute of the day it really happened. */
+    /** Job key to the minute of the day it happened: the time entered, or the planned one when it was just ticked. */
     val log: Map<String, Int> = emptyMap(),
     /** How many more meals the leftovers will make. */
     val extra: Int = 0,
