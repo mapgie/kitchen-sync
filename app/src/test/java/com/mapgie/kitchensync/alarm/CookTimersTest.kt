@@ -1,0 +1,141 @@
+package com.mapgie.kitchensync.alarm
+
+import com.mapgie.kitchensync.data.model.CookMethod
+import com.mapgie.kitchensync.data.model.CookStep
+import com.mapgie.kitchensync.data.model.FinishStep
+import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.Kitchen
+import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.SpecialFrom
+import com.mapgie.kitchensync.data.model.SpecialStep
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
+import com.mapgie.kitchensync.engine.planMeal
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** Which timers a cook is offered. Potatoes go in at 17:15, get turned at 17:35 and come out at 17:55. */
+class CookTimersTest {
+
+    @get:Rule
+    val decisions = ProtectsDecisions()
+
+    private val zone = ZoneId.of("Europe/London")
+    private val today = LocalDate.of(2026, 6, 10)
+    private val settings = PlannerSettings(
+        methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN), CookMethod("hob", "Hob", MethodKind.HOB)),
+        kitchen = Kitchen(preheat = 20, plate = 5),
+    )
+    private val potatoes = Food(
+        "potatoes", "Potatoes",
+        cook = listOf(CookStep("oven", 40.0, temp = "200")),
+        special = listOf(SpecialStep("Turn", from = SpecialFrom.HALF)),
+    )
+
+    private fun at(time: String): Instant = today.atTime(LocalTime.parse(time)).atZone(zone).toInstant()
+
+    private fun offers(food: Food, vararg ticked: String): List<TimerOffer> {
+        val meal = Meal("m", "Dinner", date = "$today", serve = "18:00", items = listOf(MealItem(food.id)), ticks = ticked.associateWith { true })
+        return timerOffers(planMeal(meal, mapOf(food.id to food), settings), meal, today, zone)
+    }
+
+    @Test
+    fun `nothing is offered before a step is ticked`() {
+        assertTrue(offers(potatoes).isEmpty())
+    }
+
+    @Test
+    @Decision("Set timer stays until the step it's for is ticked off.")
+    fun `each step offers a timer for the next one, until that one is ticked`() {
+        assertEquals(listOf("Potatoes: turn"), offers(potatoes, "potatoes-c0").map { it.title })
+        assertEquals(listOf("Potatoes out"), offers(potatoes, "potatoes-c0", "potatoes-s0").map { it.title })
+        assertTrue(offers(potatoes, "potatoes-c0", "potatoes-s0", "potatoes-out").isEmpty())
+        // The turn was skipped, but the potatoes are out
+        assertTrue(offers(potatoes, "potatoes-c0", "potatoes-out").isEmpty())
+    }
+
+    @Test
+    @Decision("A timer can be the whole wait, or the time remaining as if it had been set straight away.")
+    fun `a timer set late can run the whole wait or only what remains`() {
+        val turn = offers(potatoes, "potatoes-c0").single()
+        val late = at("17:19")
+        assertEquals(20, turn.minutes)
+        assertEquals(at("17:39"), turn.full(late).ends)
+        assertEquals(16, turn.remaining(late))
+        assertEquals(at("17:35"), turn.rest().ends)
+    }
+
+    @Test
+    fun `time remaining isn't offered when it's the same as the whole wait, or gone`() {
+        val turn = offers(potatoes, "potatoes-c0").single()
+        assertNull(turn.remaining(at("17:15")))
+        assertNull(turn.remaining(at("17:40")))
+    }
+
+    @Test
+    @Decision("Only long waits offer a timer, not steps that lead straight on to the next.")
+    fun `searing a steak before the oven offers no timer, but its time in the oven does`() {
+        val steak = Food(
+            "steak", "Steak",
+            cook = listOf(CookStep("hob", 4.0, label = "Sear"), CookStep("oven", 12.0, temp = "200")),
+            finish = listOf(FinishStep("Rest", 8.0)),
+        )
+        assertTrue(offers(steak, "steak-c0").isEmpty())
+        assertEquals(listOf(12), offers(steak, "steak-c0", "steak-c1").map { it.minutes })
+        assertEquals(listOf("Steak ready" to 8), offers(steak, "steak-c0", "steak-c1", "steak-out").map { it.title to it.minutes })
+    }
+
+    @Test
+    fun `a long step you stand over offers no timer`() {
+        val risotto = Food("risotto", "Risotto", cook = listOf(CookStep("hob", 20.0, stay = true)))
+        assertTrue(offers(risotto, "risotto-c0").isEmpty())
+        assertEquals(1, offers(risotto.copy(cook = listOf(CookStep("hob", 20.0))), "risotto-c0").size)
+    }
+
+    @Test
+    fun `heating the oven offers a timer for what goes in first`() {
+        assertEquals("Potatoes into the oven", offers(potatoes, "heat0").single().title)
+        assertTrue(offers(potatoes, "heat0", "potatoes-c0").none { "heat0" in it.from })
+    }
+
+    @Test
+    fun `the top of the Cook screen shows only the timers for what was done last`() {
+        assertEquals(listOf("Potatoes: turn"), latestOffers(offers(potatoes, "potatoes-c0")).map { it.title })
+        val both = listOf(offers(potatoes, "heat0").single(), offers(potatoes, "potatoes-c0").single())
+        assertEquals(listOf("Potatoes: turn"), latestOffers(both).map { it.title })
+    }
+
+    @Test
+    fun `running timers survive being saved, and damaged ones are left out rather than crashing`() {
+        val timers = listOf(offers(potatoes, "potatoes-c0").single().full(at("17:15")), quickTimer(5, at("17:15")))
+        assertEquals(timers, decodeTimers(timers.encode()))
+        assertEquals(emptyList<CookTimer>(), decodeTimers("not json"))
+        assertEquals(emptyList<CookTimer>(), decodeTimers(null))
+    }
+
+    @Test
+    fun `a countdown reads like a clock`() {
+        val now = at("17:15")
+        assertEquals("5:00", countdownText(now.plusSeconds(300), now))
+        assertEquals("0:09", countdownText(now.plusMillis(8_100), now))
+        assertEquals("1:06:40", countdownText(now.plusSeconds(4000), now))
+        assertEquals("0:00", countdownText(now.minusSeconds(5), now))
+    }
+
+    @Test
+    fun `quick timers are kept shortest first, without repeats or nonsense`() {
+        assertEquals(listOf(3, 5, 10), withPreset(listOf(5, 10), 3))
+        assertEquals(listOf(5, 10), withPreset(listOf(5, 10), 5))
+        assertEquals(listOf(5, 10), withPreset(listOf(5, 10), 0))
+    }
+}

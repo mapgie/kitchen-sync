@@ -15,7 +15,7 @@
          Nothing is sent until someone types in an address and signs in. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Shows each cooking step when it's due (asked for on Android 13+) -->
+    <!-- Shows when a timer has finished (asked for on Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Rings on the minute. USE_EXACT_ALARM needs no permission page, but only Android 13+
@@ -23,12 +23,12 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
-    <!-- Sets the alarms again after the phone restarts, because Android forgets them -->
+    <!-- Sets running timers again after the phone restarts, because Android forgets them -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Shows a ringing alarm over the lock screen. People can turn this off on Android 14+. -->
+    <!-- Shows a ringing timer over the lock screen. People can turn this off on Android 14+. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <!-- The ring comes from a foreground service, the one thing Android lets a closed app start
@@ -74,9 +74,8 @@
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
 
-        <receiver android:name=".alarm.AlarmReceiver"       android:exported="false" />
-        <receiver android:name=".alarm.AlarmActionReceiver" android:exported="false" />
-        <receiver android:name=".alarm.BootReceiver"        android:exported="true">
+        <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
+        <receiver android:name=".alarm.BootReceiver"  android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

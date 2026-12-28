@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,50 +20,40 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.mapgie.kitchensync.alarm.Alert
-import com.mapgie.kitchensync.notification.NotificationHelper
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import com.mapgie.kitchensync.alarm.CookTimer
+import com.mapgie.kitchensync.ui.theme.Dimens
 
-/** Readable from across the kitchen, with buttons big enough for a floury thumb. */
+/** Readable from across the kitchen, with one button, big enough for a floury thumb. */
 @Composable
-fun AlarmScreen(alert: Alert, onDone: () -> Unit, onSnooze: () -> Unit, onStop: () -> Unit) {
+fun AlarmScreen(ringing: List<CookTimer>, onDismiss: () -> Unit) {
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.safeDrawingPadding().padding(Dimens.section), Arrangement.spacedBy(Dimens.section)) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                Arrangement.spacedBy(Dimens.section, Alignment.CenterVertically),
                 Alignment.CenterHorizontally,
             ) {
-                Text(
-                    alert.at.atZone(ZoneId.systemDefault()).format(TIME),
-                    style = MaterialTheme.typography.displayLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    alert.title,
-                    Modifier.semantics { heading(); liveRegion = LiveRegionMode.Assertive },
-                    style = MaterialTheme.typography.headlineLarge,
-                    textAlign = TextAlign.Center,
-                )
-                if (alert.text.isNotEmpty()) {
-                    Text(alert.text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Text("Time’s up", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                ringing.forEach { timer ->
+                    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(Dimens.related), Alignment.CenterHorizontally) {
+                        Text(
+                            timer.title,
+                            Modifier.semantics { heading(); liveRegion = LiveRegionMode.Assertive },
+                            style = MaterialTheme.typography.displaySmall,
+                            textAlign = TextAlign.Center,
+                        )
+                        // A quick timer's own text only repeats the line at the top
+                        if (timer.mealId.isNotEmpty() && timer.detail.isNotEmpty()) {
+                            Text(timer.detail, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
             }
-            val big = Modifier.fillMaxWidth().heightIn(min = 72.dp)
-            if (alert.tickIds.isNotEmpty()) {
-                Button(onDone, big) { Text("Done", style = MaterialTheme.typography.titleLarge) }
+            Button(onDismiss, Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
+                Text("Dismiss", style = MaterialTheme.typography.headlineMedium)
             }
-            if (alert.ids.isNotEmpty()) {
-                OutlinedButton(onSnooze, big) { Text(NotificationHelper.snoozeLabel, style = MaterialTheme.typography.titleLarge) }
-            }
-            OutlinedButton(onStop, big) { Text("Stop", style = MaterialTheme.typography.titleLarge) }
         }
     }
 }
-
-private val TIME = DateTimeFormatter.ofPattern("HH:mm")

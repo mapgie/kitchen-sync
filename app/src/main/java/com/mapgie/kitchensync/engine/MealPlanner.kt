@@ -174,6 +174,7 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
             late = late,
             warnings = warnings.distinct(),
             serve = serve,
+            countdowns = countdowns(jobs, layouts),
         )
     }
 
@@ -665,6 +666,47 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
         )
     }
 
+    // Waits worth a timer
+
+    /** Only for food that's left alone for a while. Steps you stand over, or that lead straight on, need no timer. */
+    private fun countdowns(jobs: List<Job>, layouts: Map<String, Layout>): List<Countdown> {
+        val cooking = dishes.flatMap { dish ->
+            val own = jobs.filter { it.dish === dish && it.kind != JobKind.PREP }
+            own.filter { (it.kind in TIMED || it.rests) && !standingOver(it, layouts.getValue(dish.id)) }.map { job ->
+                val later = own.filter { it.before < job.before }
+                val next = later.maxOfOrNull { it.before }
+                val layout = layouts.getValue(dish.id)
+                Countdown(
+                    from = job.key,
+                    to = later.filter { it.before == next }.map { it.key },
+                    starts = job.before,
+                    ends = max(next ?: Int.MIN_VALUE, if (job.rests) layout.done else layout.endOf(job)),
+                    food = dish.name,
+                    overWhen = later.map { it.key },
+                )
+            }
+        }
+        val heating = jobs.filter { it.kind == JobKind.HEAT }.mapNotNull { heat ->
+            val going = jobs.filter { it.kind == JobKind.IN && it.oven == heat.oven && it.before < heat.before }
+            val first = going.maxOfOrNull { it.before } ?: return@mapNotNull null
+            val keys = going.filter { it.before == first }.map { it.key }
+            Countdown(heat.key, keys, heat.before, first, "Oven", overWhen = going.map { it.key })
+        }
+        return (heating + cooking).filter { it.starts - it.ends >= LONG_WAIT }
+    }
+
+    /** The plan can leave a minute to move food on, but it's ready to move before that. */
+    private fun Layout.endOf(job: Job): Int =
+        waits.find { it.key == job.key }?.end
+            ?: stages.find { job.before <= it.start && job.before > it.end }?.end
+            ?: cooked
+
+    private fun standingOver(job: Job, layout: Layout) = when (job.kind) {
+        JobKind.IN -> job.minutes > 1
+        JobKind.TURN -> layout.main.step.stay
+        else -> false
+    }
+
     // Things worth knowing before you start
 
     private fun addWarnings(layouts: Map<String, Layout>, end: Int) {
@@ -759,6 +801,10 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
         val COOKING_KEY = Regex("c\\d+|out")
         val STARTED_KEY = Regex("c\\d+|out|w\\d+")
         val HOT_BOXES = setOf(MethodKind.OVEN, MethodKind.GRILL, MethodKind.MICROWAVE)
+        const val LONG_WAIT = 5
+
+        /** Jobs that leave the food to get on with it. */
+        val TIMED = setOf(JobKind.WAIT, JobKind.IN, JobKind.TURN)
         val OVEN_TRIPS = setOf(JobKind.OUT, JobKind.TURN)
 
         /** Tags and categories that must never be served pink. */

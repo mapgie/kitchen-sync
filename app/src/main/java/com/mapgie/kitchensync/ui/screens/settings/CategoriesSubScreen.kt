@@ -276,9 +276,13 @@ private fun IconChoice(chosen: CategoryIcon, onChoose: (CategoryIcon) -> Unit) {
                     .selectable(on, role = Role.RadioButton) { onChoose(icon) },
                 Alignment.Center,
             ) {
-                // Filled when chosen, like everything else that's chosen
-                Box(Modifier.size(42.dp).background(if (on) scheme.primary else Color.Transparent, CircleShape), Alignment.Center) {
-                    Icon(CategoryIcons[icon], contentDescription = null, Modifier.size(28.dp), tint = if (on) scheme.onPrimary else scheme.onSurface)
+                Box(Modifier.size(42.dp).background(if (on) scheme.primaryContainer else Color.Transparent, CircleShape), Alignment.Center) {
+                    Icon(CategoryIcons[icon], contentDescription = null, Modifier.size(28.dp), tint = if (on) scheme.onPrimaryContainer else scheme.onSurface)
+                }
+                if (on) {
+                    Box(Modifier.align(Alignment.TopEnd).size(18.dp).background(scheme.onPrimaryContainer, CircleShape), Alignment.Center) {
+                        Icon(Icons.Default.Check, contentDescription = null, Modifier.size(14.dp), tint = scheme.primaryContainer)
+                    }
                 }
             }
         }

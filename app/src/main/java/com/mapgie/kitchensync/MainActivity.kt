@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SoupKitchen
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -36,7 +37,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.mapgie.kitchensync.alarm.AlarmRingService
+import com.mapgie.kitchensync.alarm.AlarmActivity
+import com.mapgie.kitchensync.alarm.CookingTimers
 import com.mapgie.kitchensync.ui.AppState
 import com.mapgie.kitchensync.ui.MainViewModel
 import com.mapgie.kitchensync.ui.components.AlarmPermissions
@@ -50,6 +52,8 @@ import com.mapgie.kitchensync.ui.screens.licenses.LicensesScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.screens.settings.SettingsScreen
+import com.mapgie.kitchensync.ui.screens.timers.TimersScreen
+import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -66,6 +70,15 @@ class MainActivity : ComponentActivity() {
         // Keeps up with the other phone while the app is on screen
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { app.kitchenSharing.keepUpToDate() }
+        }
+
+        // Android only fills the screen by itself on a locked phone
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.cookingTimers.ringing.collect {
+                    if (it.isNotEmpty()) startActivity(Intent(this@MainActivity, AlarmActivity::class.java))
+                }
+            }
         }
 
         setContent {
@@ -89,22 +102,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Opening the app answers a ringing alarm. Its notification stays until the step is done.
-    override fun onStart() {
-        super.onStart()
-        AlarmRingService.quieten()
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        AlarmRingService.quieten()
-    }
 }
 
 private data class Tab(val screen: Screen, val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
-    Tab(Screen.Cook, "Cook", Icons.Default.Timer),
+    Tab(Screen.Cook, "Cook", Icons.Default.SoupKitchen),
+    Tab(Screen.Timers, "Timers", Icons.Default.Timer),
     Tab(Screen.Meals, "Meals", Icons.Default.CalendarMonth),
     Tab(Screen.Foods, "Foods", Icons.Default.Restaurant),
     Tab(Screen.Settings, "Settings", Icons.Default.Settings),
@@ -114,6 +118,9 @@ private val TABS = listOf(
 private fun MainNavHost(app: KitchenSyncApplication) {
     val planner: PlannerViewModel = viewModel(factory = PlannerViewModel.Factory(app))
     val data = planner.data.collectAsState().value
+    val timers by app.cookingTimers.running.collectAsState(initial = emptyList())
+    // In the app's scope, so leaving the screen can't cut a change short
+    val changeTimers = { change: suspend CookingTimers.() -> Unit -> app.appScope.launch { app.cookingTimers.change() }; Unit }
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
@@ -126,7 +133,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
     Scaffold(
         topBar = {
             // Settings shows its own, as its pages have a back button there instead
-            if (currentRoute in listOf(Screen.Cook.route, Screen.Meals.route, Screen.Foods.route)) AppNameBar()
+            if (currentRoute in listOf(Screen.Cook.route, Screen.Timers.route, Screen.Meals.route, Screen.Foods.route)) AppNameBar()
         },
         bottomBar = {
             if (TABS.any { it.screen.route == currentRoute }) {
@@ -157,14 +164,15 @@ private fun MainNavHost(app: KitchenSyncApplication) {
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
             composable(Screen.Cook.route) {
-                val prefs by app.preferencesStore.preferences.collectAsState(initial = null)
                 Column {
-                    // Asked for once there's a meal for the alarms to be about
-                    if (prefs?.alarmsOn == true && data.meals.isNotEmpty()) {
-                        AlarmPermissions(rings = false, Modifier.padding(16.dp))
-                    }
-                    CookScreen(data, planner, onEditMeal = editMeal)
+                    // Asked for once there's a timer that needs it
+                    if (timers.isNotEmpty()) AlarmPermissions(Modifier.padding(Dimens.page))
+                    CookScreen(data, planner, timers, changeTimers, onEditMeal = editMeal)
                 }
+            }
+            composable(Screen.Timers.route) {
+                val prefs by app.preferencesStore.preferences.collectAsState(initial = null)
+                TimersScreen(timers, prefs?.timerPresets.orEmpty(), changeTimers)
             }
             composable(Screen.Meals.route) { MealsScreen(data, planner, onEdit = editMeal, onCook = { openTab(Screen.Cook) }) }
             composable(Screen.Foods.route) { FoodsScreen(data, planner, onEdit = editFood) }
