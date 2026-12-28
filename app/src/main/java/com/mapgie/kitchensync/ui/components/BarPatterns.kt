@@ -14,42 +14,34 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.engine.BarKind
+import com.mapgie.kitchensync.ui.theme.BarPattern
+import com.mapgie.kitchensync.ui.theme.ChartColors
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import com.mapgie.kitchensync.ui.theme.LocalTimelineLook
+import com.mapgie.kitchensync.ui.theme.TimelineLook
+import com.mapgie.kitchensync.ui.theme.TimelineSlot
+
+/** How much of the ground shows through preheating, so it's paler than its oven. */
+private const val PALE = .45f
 
 /**
- * What a section of the cooking chart is filled with when "WCAG accessible colours" is on.
- * None is an outline, because that means the section is selected.
- */
-enum class BarPattern { SOLID, DIAGONAL, DOTS, UPRIGHT, ZIGZAG, PLUSES, ARROWS, LEVEL, CHECKED }
-
-/** Every kind has a pattern of its own, so none needs its colour to be recognised. */
-val BarKind.pattern: BarPattern
-    get() = when (this) {
-        BarKind.OVEN -> BarPattern.SOLID
-        BarKind.HEAT -> BarPattern.DIAGONAL
-        BarKind.HOB -> BarPattern.DOTS
-        BarKind.GRILL -> BarPattern.UPRIGHT
-        BarKind.MICROWAVE -> BarPattern.ZIGZAG
-        BarKind.OTHER -> BarPattern.PLUSES
-        BarKind.WAIT -> BarPattern.ARROWS
-        BarKind.REST -> BarPattern.LEVEL
-        BarKind.PREP -> BarPattern.CHECKED
-    }
-
-/**
- * A section filled with [colour] and its kind's pattern in [ink], the colour behind it.
+ * A bar filled with [colour], and [pattern] in [ink], the colour behind it, if it has one.
  * Every bar colour has at least 3:1 contrast with the chart's panel, so the pattern has too.
  */
-fun DrawScope.drawPatterned(pattern: BarPattern, colour: Color, ink: Color, origin: Offset, size: Size, corner: CornerRadius) {
+private fun DrawScope.drawPatterned(pattern: BarPattern?, colour: Color, ink: Color, origin: Offset, size: Size, corner: CornerRadius) {
     drawRoundRect(colour, origin, size, corner)
+    if (pattern == null) return
     val area = Rect(origin, size)
     val line = 2.dp.toPx()
     val step = 7.dp.toPx()
     clipPath(Path().apply { addRoundRect(RoundRect(area, corner)) }) {
         when (pattern) {
-            BarPattern.SOLID -> Unit
+            BarPattern.DASHES -> dashes(area, ink, line, rows = 1)
+            BarPattern.DOUBLE_DASHES -> dashes(area, ink, line, rows = 2)
+            BarPattern.TRIPLE_DASHES -> dashes(area, ink, line, rows = 3)
             BarPattern.DIAGONAL -> along(area.left - area.height / 2, area.right, step) { x ->
                 drawLine(ink, Offset(x, area.bottom), Offset(x + area.height / 2, area.top), line)
             }
@@ -111,11 +103,40 @@ private inline fun along(from: Float, to: Float, step: Float, draw: (Float) -> U
     }
 }
 
-/** A small sample of how a kind looks on the chart, to go beside its name. */
+/** Every other row starts half a dash along, like bricks. */
+private fun DrawScope.dashes(area: Rect, ink: Color, line: Float, rows: Int) {
+    val dash = 8.dp.toPx()
+    for (row in 1..rows) {
+        val y = area.top + area.height * row / (rows + 1)
+        along(area.left + if (row % 2 == 1) dash / 4 else -dash / 2, area.right, dash * 1.5f) { x ->
+            drawLine(ink, Offset(x, y), Offset(x + dash, y), line)
+        }
+    }
+}
+
+/** One bar of the timeline, in the colour and pattern it has on this phone. */
+fun DrawScope.drawTimelineBar(
+    kind: BarKind,
+    oven: Int?,
+    colours: ChartColors,
+    look: TimelineLook,
+    origin: Offset,
+    size: Size,
+    corner: CornerRadius,
+) {
+    val slot = TimelineSlot.of(kind, oven)
+    val pattern = slot.pattern.takeIf { slot in look.patterns }
+    val colour = colours.bar(kind, oven)
+    val shade = if (kind == BarKind.HEAT && pattern == null) lerp(colour, colours.panel, PALE) else colour
+    drawPatterned(pattern, shade, colours.panel, origin, size, corner)
+}
+
+/** A small sample of a bar, to go beside its name. */
 @Composable
-fun PatternSwatch(kind: BarKind, modifier: Modifier = Modifier) {
+fun BarSwatch(kind: BarKind, oven: Int? = null, modifier: Modifier = Modifier) {
     val colours = LocalChartColors.current
+    val look = LocalTimelineLook.current
     Canvas(modifier.size(28.dp, 16.dp)) {
-        drawPatterned(kind.pattern, colours.bar(kind, 0), colours.panel, Offset.Zero, size, CornerRadius(4.dp.toPx()))
+        drawTimelineBar(kind, oven, colours, look, Offset.Zero, size, CornerRadius(4.dp.toPx()))
     }
 }

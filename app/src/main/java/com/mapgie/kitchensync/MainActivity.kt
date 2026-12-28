@@ -47,6 +47,7 @@ import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.screens.settings.SettingsScreen
 import com.mapgie.kitchensync.ui.theme.AppTheme as AppThemeEnum
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
+import com.mapgie.kitchensync.ui.theme.timelineLook
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
             KitchenSyncTheme(
                 appTheme   = currentTheme,
                 wcag       = appPrefs.wcagMode,
+                timeline   = appPrefs.timelineLook(),
                 customHues = Triple(
                     appPrefs.customPrimaryHue,
                     appPrefs.customSecondaryHue,

@@ -14,6 +14,7 @@ import androidx.core.view.WindowCompat
 fun KitchenSyncTheme(
     appTheme:   AppTheme  = AppTheme.PEACH_LILAC,
     wcag:       Boolean   = false,
+    timeline:   TimelineLook = TimelineLook(),
     customHues: Triple<Float, Float, Float>? = null,
     customArgbs: Triple<Int, Int, Int>? = null,
     customThemeMode: String = "SYSTEM",
@@ -62,6 +63,7 @@ fun KitchenSyncTheme(
 
     val chartColors = chartColorsFor(appTheme, colorScheme)
         .let { if (wcag) it.withWcagContrast() else it }
+        .withLook(timeline)
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -87,6 +89,7 @@ fun KitchenSyncTheme(
         CompositionLocalProvider(
             LocalChartColors provides chartColors,
             LocalBeyondColour provides wcag,
+            LocalTimelineLook provides timeline,
             content = content,
         )
     }

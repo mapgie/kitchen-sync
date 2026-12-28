@@ -27,6 +27,7 @@ import com.mapgie.kitchensync.ui.planner.stageLines
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalBeyondColour
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import com.mapgie.kitchensync.ui.theme.LocalTimelineLook
 import com.mapgie.kitchensync.ui.theme.PillShape
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 
@@ -73,8 +74,8 @@ fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modi
 
 @Composable
 private fun StageDot(kind: MethodKind?) {
-    if (LocalBeyondColour.current) {
-        PatternSwatch(
+    if (LocalBeyondColour.current || LocalTimelineLook.current.patterns.isNotEmpty()) {
+        BarSwatch(
             when (kind) {
                 MethodKind.OVEN -> BarKind.OVEN
                 MethodKind.HOB -> BarKind.HOB

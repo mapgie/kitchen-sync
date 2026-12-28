@@ -14,24 +14,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -56,15 +52,16 @@ import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.chartBoxes
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.drawnSpans
-import com.mapgie.kitchensync.ui.components.PatternSwatch
-import com.mapgie.kitchensync.ui.components.drawPatterned
-import com.mapgie.kitchensync.ui.components.pattern
+import com.mapgie.kitchensync.ui.components.BarSwatch
+import com.mapgie.kitchensync.ui.components.drawTimelineBar
 import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.theme.ChartColors
 import com.mapgie.kitchensync.ui.theme.LocalBeyondColour
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
-import kotlin.math.ceil
+import com.mapgie.kitchensync.ui.theme.LocalTimelineLook
+import com.mapgie.kitchensync.ui.theme.TimelineLook
+import com.mapgie.kitchensync.ui.theme.TimelineSlot
 import kotlin.math.max
 
 private val LABEL_WIDTH = 108.dp
@@ -75,7 +72,7 @@ private val SHORTEST_PREP = 14.dp
 /**
  * What's in each oven and on the hob over time. Tapping a coloured section shows its times below.
  *
- * With "WCAG accessible colours" on, each kind of section has its own pattern and its name above it.
+ * Each bar has the look chosen in Settings. With "WCAG accessible colours" on, its name is above it too.
  *
  * @param now minutes before serving, for the line showing the time now, or null to leave it off.
  */
@@ -131,7 +128,7 @@ private fun gridTimes(plan: MealPlan): List<Int> {
 }
 
 @Composable
-private fun ChartRow(
+internal fun ChartRow(
     name: String,
     bars: List<PlanBar>,
     plan: MealPlan,
@@ -141,6 +138,7 @@ private fun ChartRow(
 ) {
     val colours = LocalChartColors.current
     val beyondColour = LocalBeyondColour.current
+    val look = LocalTimelineLook.current
     val grid = gridTimes(plan)
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colours.onDeck)
@@ -171,7 +169,7 @@ private fun ChartRow(
             val middle = if (beyondColour) size.height - 4.dp.toPx() - BAR_HEIGHT.toPx() / 2 else size.height / 2
             // Prep goes on top, in case there was no room to widen it without covering something
             bars.zip(spans(bars, plan, size.width)).sortedBy { (bar, _) -> bar.kind == BarKind.PREP }
-                .forEach { (bar, span) -> drawBar(bar, span, plan, bar == selected, colours, middle, beyondColour) }
+                .forEach { (bar, span) -> drawBar(bar, span, plan, bar == selected, colours, look, middle, beyondColour) }
             if (now != null) {
                 val x = plan.across(now) * size.width
                 drawLine(colours.onDeck, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
@@ -208,6 +206,7 @@ private fun DrawScope.drawBar(
     plan: MealPlan,
     selected: Boolean,
     colours: ChartColors,
+    look: TimelineLook,
     middle: Float,
     beyondColour: Boolean,
 ) {
@@ -216,44 +215,14 @@ private fun DrawScope.drawBar(
     val height = BAR_HEIGHT.toPx()
     val origin = Offset(left, middle - height / 2)
     val corner = CornerRadius(6.dp.toPx())
-    val colour = colours.bar(bar.kind, bar.oven)
-
-    if (beyondColour) {
-        // Stops just short of the next one, so two that touch are seen as two
-        val drawn = max(3.dp.toPx(), width - 1.5.dp.toPx())
-        drawPatterned(bar.kind.pattern, colour, colours.panel, origin, Size(drawn, height), corner)
-    } else if (bar.kind == BarKind.HEAT) {
-        // Striped, so preheating isn't told apart from cooking by shade alone
-        drawRoundRect(colour.copy(alpha = .35f), origin, Size(width, height), corner)
-        clipRect(left, origin.y, left + width, origin.y + height) {
-            var x = left - height
-            while (x < left + width) {
-                drawLine(colour, Offset(x, origin.y + height), Offset(x + height / 2, origin.y), 4.dp.toPx())
-                x += 9.dp.toPx()
-            }
-        }
-    } else if (bar.kind == BarKind.PREP) {
-        // Checked, so prep isn't told apart from the cooking it leads into by colour alone
-        val shape = Path().apply { addRoundRect(RoundRect(Rect(origin, Size(width, height)), corner)) }
-        drawPath(shape, colour)
-        clipPath(shape) { drawChecks(origin, Size(width, height), height / 4, lerp(colour, colours.panel, .3f)) }
-    } else {
-        drawRoundRect(colour, origin, Size(width, height), corner)
-    }
+    // With patterns it stops just short of the next one, so two that touch are seen as two
+    val drawn = if (beyondColour || look.patterns.isNotEmpty()) max(3.dp.toPx(), width - 1.5.dp.toPx()) else width
+    drawTimelineBar(bar.kind, bar.oven, colours, look, origin, Size(drawn, height), corner)
     if (selected) drawRoundRect(colours.onDeck, origin, Size(width, height), corner, Stroke(3.dp.toPx()))
     bar.marks.forEach { mark ->
         val centre = Offset(plan.across(mark.before) * size.width, middle)
         drawCircle(colours.deck, 6.dp.toPx(), centre)
         drawCircle(colours.onDeck, 6.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
-    }
-}
-
-/** Every other square of a [side] sized grid, in [light]. */
-private fun DrawScope.drawChecks(origin: Offset, area: Size, side: Float, light: Color) {
-    for (row in 0 until ceil(area.height / side).toInt()) {
-        for (column in 0 until ceil(area.width / side).toInt()) {
-            if ((row + column) % 2 == 0) drawRect(light, origin + Offset(column * side, row * side), Size(side, side))
-        }
     }
 }
 
@@ -284,33 +253,21 @@ private fun TimeAxis(plan: MealPlan) {
 @Composable
 private fun ChartKey(plan: MealPlan) {
     val colours = LocalChartColors.current
-    val beyondColour = LocalBeyondColour.current
-    val kinds = listOf(
-        BarKind.HEAT, BarKind.OVEN, BarKind.HOB, BarKind.GRILL, BarKind.MICROWAVE,
-        BarKind.OTHER, BarKind.WAIT, BarKind.REST, BarKind.PREP,
-    ).filter { kind -> plan.bars.any { it.kind == kind } && (beyondColour || kind != BarKind.OVEN) }
+    // With patterns the key needs bigger samples, and the ovens too
+    val patterned = LocalBeyondColour.current || LocalTimelineLook.current.patterns.isNotEmpty()
+    val bars = plan.bars.map { it.kind to it.oven.takeIf { _ -> it.kind == BarKind.OVEN } }.distinct()
+        .filter { (kind, _) -> patterned || kind != BarKind.OVEN }
+        .sortedBy { (kind, oven) -> TimelineSlot.of(kind, oven) }
     // On the same ground as the chart, so its patterns look the same here
-    val ground = if (beyondColour) {
+    val ground = if (patterned) {
         Modifier.fillMaxWidth().background(colours.panel, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp)
     } else {
         Modifier
     }
     FlowRow(ground, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        kinds.forEach { kind ->
-            if (beyondColour) {
-                KeyItem(kind.title) { PatternSwatch(kind) }
-                return@forEach
-            }
-            KeyDot(kind.title) {
-                val colour = colours.bar(kind, 0)
-                drawCircle(if (kind == BarKind.HEAT) colour.copy(alpha = .35f) else colour)
-                if (kind == BarKind.PREP) {
-                    clipPath(Path().apply { addOval(Rect(Offset.Zero, size)) }) {
-                        drawChecks(Offset.Zero, size, size.height / 3, lerp(colour, colours.panel, .3f))
-                    }
-                }
-                if (kind == BarKind.HEAT) drawLine(colour, Offset(0f, size.height), Offset(size.width, 0f), 4.dp.toPx())
-            }
+        bars.forEach { (kind, oven) ->
+            val name = oven?.let { plan.ovens.getOrNull(it)?.name } ?: kind.title
+            KeyItem(name) { BarSwatch(kind, oven, if (patterned) Modifier else Modifier.size(12.dp).clip(CircleShape)) }
         }
         if (plan.bars.any { it.marks.isNotEmpty() }) {
             KeyDot("Turn, stir or add") { drawCircle(colours.onDeck, size.minDimension / 2 - 1, style = Stroke(1.5.dp.toPx())) }
