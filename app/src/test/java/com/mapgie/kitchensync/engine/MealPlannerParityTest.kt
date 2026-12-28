@@ -29,7 +29,7 @@ class MealPlannerParityTest {
         assert(cases.isNotEmpty())
         cases.forEach { case ->
             val o = case.jsonObject
-            assertEquals(o.getValue("name").jsonPrimitive.content, o.getValue("expected").tidied(), planFor(o).tidied())
+            assertEquals(o.getValue("name").jsonPrimitive.content, o.getValue("expected").tidied().withoutWaitLengths(), planFor(o).tidied().withoutWaitLengths())
         }
     }
 }
@@ -78,6 +78,17 @@ internal fun planFor(case: JsonObject): JsonElement {
 }
 
 private fun obj(vararg pairs: Pair<String, JsonElement>) = JsonObject(pairs.toMap())
+
+/**
+ * For a wait whose time was changed, the web planner gives the gap until the next step, such as
+ * "For -3 minutes." The app gives the food's own minutes, which CookTimersTest checks.
+ */
+private fun JsonElement.withoutWaitLengths(): JsonElement = JsonObject(jsonObject + ("jobs" to JsonArray(
+    jsonObject.getValue("jobs").jsonArray.map { it.jsonObject }.map { job ->
+        val isChangedWait = job["kind"]?.jsonPrimitive?.content == "wait" && job["logged"]?.jsonPrimitive?.content == "true"
+        if (isChangedWait) JsonObject(job - "detail") else job
+    },
+)))
 
 /** Makes 180 and 180.0 equal, since JavaScript only has one kind of number. */
 internal fun JsonElement.tidied(): JsonElement = when (this) {

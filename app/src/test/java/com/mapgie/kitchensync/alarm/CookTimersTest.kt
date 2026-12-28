@@ -9,10 +9,12 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.model.SpecialFrom
 import com.mapgie.kitchensync.data.model.SpecialStep
 import com.mapgie.kitchensync.decisions.Decision
 import com.mapgie.kitchensync.decisions.ProtectsDecisions
+import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.planMeal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -118,6 +120,68 @@ class CookTimersTest {
         assertTrue(offers(potatoes, "heat0", "potatoes-c0").none { "heat0" in it.from })
     }
 
+    /** Seared at 17:41 for serving at 18:00, so it's due out of the fridge at 17:21. */
+    private val chilled = Food(
+        "steak", "Steak",
+        prep = listOf(PrepStep("Out of the fridge", 20.0, wait = true)),
+        cook = listOf(CookStep("hob", 14.0, label = "Sear")),
+    )
+
+    private fun chilledPlan(food: Food, out: String): Pair<MealPlan, Meal> {
+        val time = LocalTime.parse(out)
+        val meal = Meal(
+            "m", "Dinner", date = "$today", serve = "18:00", items = listOf(MealItem(food.id)),
+            ticks = mapOf("steak-w0" to true), log = mapOf("steak-w0" to time.hour * 60 + time.minute),
+        )
+        return planMeal(meal, mapOf(food.id to food), settings) to meal
+    }
+
+    @Test
+    @Decision("A timer lasts as long as the food's own step, even when the next step is much later.")
+    fun `food taken out of the fridge early gets its own 20 minutes, not the time until it's cooked`() {
+        val (plan, meal) = chilledPlan(chilled, out = "16:10")
+        assertEquals("For 20 minutes.", plan.jobs.single { "steak-w0" in it.keys }.detail)
+        val timer = timerOffers(plan, meal, today, zone).single()
+        assertEquals(20, timer.minutes)
+        assertEquals(at("16:30"), timer.due)
+        assertEquals("Steak: out of the fridge for 20 minutes", timer.title)
+        assertEquals("Next: Sear the steak.", timer.detail)
+        assertNull(timer.remaining(at("16:48")))
+    }
+
+    @Test
+    fun `food taken out of the fridge late still gets its own 20 minutes`() {
+        val (plan, meal) = chilledPlan(chilled, out = "17:35")
+        assertEquals("For 20 minutes.", plan.jobs.single { "steak-w0" in it.keys }.detail)
+        val timer = timerOffers(plan, meal, today, zone).single()
+        assertEquals(20, timer.minutes)
+        assertEquals("Sear the steak", timer.title)
+    }
+
+    @Test
+    @Decision("A timer lasts as long as the food's own step, whatever time the step is marked done.")
+    fun `cooking and preheating keep their length when marked done earlier or later`() {
+        val plain = potatoes.copy(special = emptyList())
+        for ((key, minutes) in listOf("potatoes-c0" to 40, "heat0" to 20)) {
+            for (time in listOf("16:30", "17:05", "17:25")) {
+                val done = LocalTime.parse(time)
+                val meal = Meal(
+                    "m", "Dinner", date = "$today", serve = "18:00", items = listOf(MealItem("potatoes")),
+                    ticks = mapOf(key to true), log = mapOf(key to done.toSecondOfDay() / 60),
+                )
+                val timer = timerOffers(planMeal(meal, mapOf("potatoes" to plain), settings), meal, today, zone).single()
+                assertEquals("$key at $time", minutes, timer.minutes)
+                assertEquals("$key at $time", at(time).plusSeconds(minutes * 60L), timer.due)
+            }
+        }
+    }
+
+    @Test
+    fun `two waits in a row each get their own time`() {
+        val (plan, meal) = chilledPlan(chilled.copy(prep = chilled.prep + chilled.prep), out = "16:10")
+        assertEquals(listOf(20), timerOffers(plan, meal, today, zone).map { it.minutes })
+    }
+
     @Test
     fun `the top of the Cook screen shows only the timers for what was done last`() {
         assertEquals(listOf("Potatoes: turn"), latestOffers(offers(potatoes, "potatoes-c0")).map { it.title })
@@ -127,7 +191,8 @@ class CookTimersTest {
 
     @Test
     fun `running timers survive being saved, and damaged ones are left out rather than crashing`() {
-        val timers = listOf(offers(potatoes, "potatoes-c0").single().full(at("17:15")), quickTimer(5, at("17:15")))
+        val potatoTimer = offers(potatoes, "potatoes-c0").single()
+        val timers = listOf(potatoTimer.full(at("17:15")), potatoTimer.rest(), quickTimer(5, at("17:15")))
         assertEquals(timers, decodeTimers(timers.encode()))
         assertEquals(emptyList<CookTimer>(), decodeTimers("not json"))
         assertEquals(emptyList<CookTimer>(), decodeTimers(null))
