@@ -16,12 +16,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.ViewTimeline
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -62,7 +65,7 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 import com.mapgie.kitchensync.ui.theme.timelineLook
 
-private enum class SettingsSubScreen { SHARING, KITCHEN, LISTS, DATA, APPEARANCE, TIMELINE, ABOUT }
+private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, DATA, APPEARANCE, TIMELINE, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,11 +88,13 @@ fun SettingsScreen(
     when (subScreen) {
         null -> SettingsMainList(onNavigate = { subScreen = it })
         SettingsSubScreen.SHARING -> SharingSubScreen(sharing, onBack = { subScreen = null })
+        SettingsSubScreen.TIMERS -> TimersSubScreen(viewModel, onBack = { subScreen = null })
         SettingsSubScreen.KITCHEN -> KitchenSubScreen(
             settings = data.settings,
             onSave = planner::saveSettings,
             onBack = { subScreen = null },
         )
+        SettingsSubScreen.CATEGORIES -> CategoriesSubScreen(data, planner, onBack = { subScreen = null })
         SettingsSubScreen.LISTS -> ListsSubScreen(data, planner, onBack = { subScreen = null })
         SettingsSubScreen.DATA -> DataSubScreen(planner, onBack = { subScreen = null })
         SettingsSubScreen.APPEARANCE -> AppearanceSubScreen(
@@ -139,14 +144,26 @@ private fun SettingsMainList(
                     onClick  = { onNavigate(SettingsSubScreen.SHARING) },
                 )
                 SettingsNavItem(
+                    title    = "Timers",
+                    subtitle = "Choose your quick timers",
+                    icon     = Icons.Filled.Timer,
+                    onClick  = { onNavigate(SettingsSubScreen.TIMERS) },
+                )
+                SettingsNavItem(
                     title    = "Kitchen",
                     subtitle = "Ovens, hob, and who you cook for",
                     icon     = Icons.Filled.Kitchen,
                     onClick  = { onNavigate(SettingsSubScreen.KITCHEN) },
                 )
                 SettingsNavItem(
+                    title    = "Food categories",
+                    subtitle = "Their order, icons and colours",
+                    icon     = Icons.Filled.Restaurant,
+                    onClick  = { onNavigate(SettingsSubScreen.CATEGORIES) },
+                )
+                SettingsNavItem(
                     title    = "Lists and tags",
-                    subtitle = "Categories, methods and jobs",
+                    subtitle = "Cooking methods, jobs and tags",
                     icon     = Icons.AutoMirrored.Filled.List,
                     onClick  = { onNavigate(SettingsSubScreen.LISTS) },
                 )
@@ -213,7 +230,7 @@ private fun AppearanceSubScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
                 .padding(Dimens.page),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.cardGap),
         ) {
             CompactThemePicker(
                 currentTheme        = currentTheme,
@@ -235,48 +252,12 @@ private fun AppearanceSubScreen(
                     viewModel.setCustomBackgroundArgbs(light, dark)
                 },
                 onCustomThemeModeChange = { viewModel.setCustomThemeMode(it) },
+                customExtra = {
+                    SaveTheme(themeName, { themeName = it }, saved = activeProfileId != -1L, viewModel)
+                },
             )
 
-            HorizontalDivider()
-
-            // ── Save current custom theme ─────────────────────────────────────
-            Text(
-                "Saved themes",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            if (currentTheme == AppTheme.CUSTOM) {
-                OutlinedTextField(
-                    value         = themeName,
-                    onValueChange = { themeName = it },
-                    label         = { Text("Theme name") },
-                    singleLine    = true,
-                    modifier      = Modifier.fillMaxWidth(),
-                )
-                if (activeProfileId != -1L) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick  = { if (themeName.isNotBlank()) viewModel.saveCustomColorTheme(themeName.trim()) },
-                            enabled  = themeName.isNotBlank(),
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Save as new") }
-                        FilledTonalButton(
-                            onClick  = { if (themeName.isNotBlank()) viewModel.updateCustomColorTheme(themeName.trim()) },
-                            enabled  = themeName.isNotBlank(),
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Update") }
-                    }
-                } else {
-                    FilledTonalButton(
-                        onClick  = { if (themeName.isNotBlank()) viewModel.saveCustomColorTheme(themeName.trim()) },
-                        enabled  = themeName.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Save") }
-                }
-            }
-
-            // ── Saved themes list ─────────────────────────────────────────────
+            if (savedThemes.isNotEmpty()) GroupLabel("Saved themes", Modifier.padding(top = Dimens.related))
             SavedThemesList(
                 themes          = savedThemes,
                 activeProfileId = activeProfileId,
@@ -287,6 +268,23 @@ private fun AppearanceSubScreen(
         }
     }
 
+}
+
+/** Names and saves the custom colours. [saved] is true when they came from a saved theme, which can then be updated. */
+@Composable
+private fun SaveTheme(name: String, onName: (String) -> Unit, saved: Boolean, viewModel: SettingsViewModel) {
+    val ready = name.isNotBlank()
+    Column(Modifier.padding(vertical = Dimens.related), Arrangement.spacedBy(Dimens.related)) {
+        OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("Theme name") }, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
+            if (saved) {
+                Button(onClick = { viewModel.updateCustomColorTheme(name.trim()) }, enabled = ready) { Text("Update") }
+                OutlinedButton(onClick = { viewModel.saveCustomColorTheme(name.trim()) }, enabled = ready) { Text("Save as new") }
+            } else {
+                Button(onClick = { viewModel.saveCustomColorTheme(name.trim()) }, enabled = ready) { Text("Save") }
+            }
+        }
+    }
 }
 
 @Composable

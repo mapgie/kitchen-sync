@@ -50,6 +50,42 @@ A dynamic colour scheme builder called with a hardcoded flag (`buildCustomColorS
 **Never hardcode colours in TextStyle / typography**
 Hardcoded colours in `TextStyle` entries override Material3's `LocalContentColor`, breaking contrast in non-default themes. Always omit `color` from `TextStyle` and let the theme propagate it.
 
+**Alarms minutes apart need `setAlarmClock`: the "allow while idle" kind is held back on a sleeping phone**
+`setExactAndAllowWhileIdle` sounds like the answer for a locked phone, but in Doze Android delivers it only once every several minutes per app. Two steps a minute apart would ring late with no error. `setAlarmClock` has no such limit and brings the phone out of Doze first. Keep the other kind for quiet background checks.
+
+**Set one alarm for the next moment and work out what to ring when it goes off**
+One alarm per item means finding and cancelling the old ones whenever the plan changes, and any that's missed rings for something already done. Instead keep a single alarm for the earliest moment, recompute from the data when it fires, ring what's due, and set the next. Remember what rang and when, so that an item moved later can ring again and one that hasn't moved can't.
+
+**Each phone remembers its own ringing. Never write it to the shared data**
+In choreDash, one phone's alarm marked a shared reminder as done, which silenced every other device. Ringing isn't doing. Only a person pressing Done may change what others see. What has rung stays on the phone that rang. When taking such a write out, find everything that reads it first: choreDash's restart pass relied on the shared mark, and without it would have rung every past reminder again.
+
+**An alert counts as sent only once it has been delivered**
+choreDash marked an alert as sent even when sending failed, so it was never tried again. Record it after delivery succeeds and try again if it doesn't, with a pause so that a lasting failure can't loop. Setting the next alarm mustn't depend on this one working. Android drops a notification without an error when notifications are off, so check for that rather than wait for an exception.
+
+**Remember when something rang, not just that it did**
+A yes or no "has fired" flag stays set when the time is changed, so choreDash didn't ring again at the new time. Compare the time it rang with the time it's due now: moved later means ring again. Something ticked off never rings, whatever its time does. Compare times, not text, because Supabase returns the same time written differently, and compare in milliseconds, because that's what alarms are set in.
+
+**A new or restarted phone doesn't know what it missed, so limit how late an alarm may ring**
+With no record of past rings, everything overdue looks due. choreDash allows 7 days. A cooking step is no use after 10 minutes (`TOO_LATE`).
+
+**Editing something mustn't lose the record of its alarm**
+choreDash rebuilt the record on every edit, so renaming a task made its old alarm ring again. Update records in place. Here a timer keeps the meal and step ids it's for, which a rename leaves alone.
+
+**Save first, then silence the alarm**
+If answering an alarm also changes something, such as marking it done, save that before stopping the sound. The other way round, a failed save leaves something that isn't done and no longer rings.
+
+**Let sound, screen and notification follow one "ringing now" value, and make Dismiss empty it**
+Each alarm here had its own notification and its own Stop, matched by id. When a second one took over the ring, Stop on the first left the sound going. Now there's one list of what's ringing, one notification for all of it, and the service and the screen stop when the list is empty. There's no id to get wrong.
+
+**Two ways for a ring to carry on with no way to stop it**
+`startForeground` ignores a notification numbered 0, so the sound plays with nothing on screen to dismiss. And a notification channel with an alarm sound plays it as well as the service, often on a loop that stopping the service doesn't touch. Never use 0, and give the channel no sound when a service makes it. `DismissTest` checks both.
+
+**Don't ring for something nobody asked for**
+Ringing at every step of a plan sounded helpful. With steps minutes apart and up to 2 minutes of ringing each, it was unbearable in a real kitchen. Offer an alarm where there's a long wait, and let people choose.
+
+**supabase-kt puts the sign-in down when the app leaves the screen, so background syncs aren't signed in**
+Its lifecycle callbacks set the session to `LoadingFromStorage` on stop and only reload it on start. Until then `awaitInitialization()` never returns and requests go out without a user. Work that runs in the background has to call `loadFromStorage(autoRefresh = false)` itself, and renew the session if it has expired. A freshly started process does load it, so testing with the app force-closed hides this.
+
 **A palette that skips the `surfaceContainer` roles gets Material's lilac grey**
 `lightColorScheme()` fills any role you leave out with Material's own purple-tinted default. Cards, the tab bar and menus are drawn with `surfaceContainer*`, so a teal or green palette that only sets `surface` and `surfaceVariant` shows lilac-grey cards. Nothing fails, it just never looks quite right. Derive the roles from the palette's own surface (`withOwnGrounds()`), before any contrast lifting, since that step reads them. The same goes for a feature with fixed colours of its own: let the background follow the theme and keep only the colours that carry meaning.
 
@@ -112,6 +148,9 @@ A Room DAO query like `AND (:id IS NULL OR col = :id)` evaluates to `AND TRUE` w
 
 **Non-reactive suspend calls inside a `combine` lambda silently break reactivity**
 Calling a `suspend` DAO function inside a `combine { }` transform reads data once at emission time and never again. If the queried table changes, the outer flow won't re-emit. Fix: promote the query to a `Flow` and include it as an additional `combine` argument so the pipeline re-fires on every table change.
+
+**A default worked out from an item's place in a list changes when the list does**
+Categories without a saved colour took one from their position, which held up until they could be reordered: moving one would have recoloured most of the others. Before the first change to a list's order or length, save what each item is showing (`withCategories()`).
 
 **Design data models for anticipated features before you need the UI**
 For features you know are coming (e.g. user export, audit logging, sharing), design the schema to accommodate them even if the UI isn't built. Retrofitting relational structure after data has accumulated is expensive and risky; an extra nullable column now costs nothing.

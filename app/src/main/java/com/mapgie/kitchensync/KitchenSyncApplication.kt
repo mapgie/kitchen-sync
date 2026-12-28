@@ -3,6 +3,8 @@ package com.mapgie.kitchensync
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.mapgie.kitchensync.alarm.AndroidPhone
+import com.mapgie.kitchensync.alarm.CookingTimers
 import com.mapgie.kitchensync.data.db.AppDatabase
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.data.preferences.AppPreferencesStore
@@ -13,6 +15,7 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -38,14 +41,11 @@ class KitchenSyncApplication : Application(), Configuration.Provider {
 
     val kitchenSharing by lazy { KitchenSharing(preferencesStore, database.plannerDocDao(), appScope) }
 
+    val cookingTimers by lazy { CookingTimers(AndroidPhone(this), plannerRepository, sync = kitchenSharing::syncOnce) }
+
     override fun onCreate() {
         super.onCreate()
         NotificationHelper.createChannels(this)
-        // TODO: Uncomment to enable daily background rescheduling of alarms after reboot:
-        // WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-        //     "boot_reschedule",
-        //     ExistingPeriodicWorkPolicy.KEEP,
-        //     PeriodicWorkRequestBuilder<BootWorker>(1, TimeUnit.DAYS).build()
-        // )
+        appScope.launch { cookingTimers.follow() }
     }
 }

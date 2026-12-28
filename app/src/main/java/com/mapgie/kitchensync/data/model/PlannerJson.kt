@@ -107,7 +107,7 @@ object PlannerJson {
         val kitchen = o.obj("kitchen")
         return PlannerSettings(
             categories = o.objects("categories").map {
-                Category(it.str("id"), it.str("name"), it.flag("raw"), it.str("course"), it.str("colour"))
+                Category(it.str("id"), it.str("name"), it.flag("raw"), it.str("course"), it.str("colour"), it.str("icon"))
             },
             methods = o.objects("methods").map { CookMethod(it.str("id"), it.str("name"), methodKind(it.str("kind"))) },
             preps = named(o, "preps"),
@@ -201,6 +201,7 @@ object PlannerJson {
                 put("raw", it.raw)
                 if (it.course.isNotEmpty()) put("course", it.course)
                 if (it.colour.isNotEmpty()) put("colour", it.colour)
+                if (it.icon.isNotEmpty()) put("icon", it.icon)
             }
         }))
         put("methods", JsonArray(settings.methods.map {

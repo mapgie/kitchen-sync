@@ -1,7 +1,7 @@
 # Settings screen pattern
 
-This is the reference structure for the Settings feature, modelled on GoFlo's
-implementation. New apps built from this template should follow this pattern
+This is the reference structure for the Settings feature, modelled on GoFlo's and choreDash-Android's
+implementations. New apps built from this template should follow this pattern
 rather than inventing a one-off layout, so Settings looks and behaves the same
 across apps.
 
@@ -274,73 +274,35 @@ matches the released history. The build's `syncChangelog` task makes the copy.
 
 ## Notification Infrastructure
 
-The template ships a ready-to-wire notification skeleton. Uncomment the manifest blocks
-and permission declarations in `AndroidManifest.xml` when your app needs reminders or
-alarms.
+`alarm/` runs the timers people set. Nothing rings that nobody set.
 
-### Three-channel pattern
+### Channels
 
-`notification/NotificationHelper.kt` creates three notification channels on first run
-(and on every cold start via `KitchenSyncApplication.onCreate`):
+`NotificationHelper.createChannels` runs on every cold start:
 
 | Constant | Channel ID | Behaviour |
 |---|---|---|
-| `CHANNEL_APP_REMINDERS_ALARM` | `app_reminders_alarm_v1` | Alarm sound, vibration, DND bypass if granted |
-| `CHANNEL_APP_REMINDERS_NOTIF` | `app_reminders_notif_v1` | Notification sound, vibration |
-| `CHANNEL_APP_REMINDERS_SILENT` | `app_reminders_silent_v1` | No sound, no vibration |
+| `CHANNEL_RINGING` | `timers_ringing_v1` | High importance, but silent. `AlarmRingService` makes the sound |
+| `CHANNEL_PLAIN` | `timers_plain_v1` | One short sound, for when Android won't start the service |
 
 Channel properties are immutable once created on a device. If you need to change
-importance, sound, or vibration on existing installs, use a new channel ID and delete the
-old one in `createChannels()`.
+importance, sound, or vibration on existing installs, use a new channel ID and add the
+old one to `OLD_CHANNELS`.
 
-Pass `deliveryMode = "ALARM"`, `"NOTIFICATION"` (default), or `"SILENT"` to
-`AlarmScheduler.schedule()`. `AlarmReceiver` maps this string to the matching channel
-constant before calling `NotificationHelper.showReminder()`.
+### How a timer happens
 
-### AlarmScheduler
+1. `CookTimers.kt` works out which waits can have a timer. It has no Android in it, and
+   `CookTimersTest` is its spec.
+2. `CookingTimers` keeps the running ones on this phone and wakes it for the next, with
+   `AlarmScheduler`. There's never one alarm per timer.
+3. `AlarmReceiver` wakes, asks the shared copy whether the step has been ticked, and rings.
+4. `CookingTimers.ringing` is what's ringing now. `AlarmRingService` (sound) and `AlarmActivity`
+   (screen) both follow it and stop when it's empty, so `dismiss()` can't miss one of them.
 
-`alarm/AlarmScheduler.kt` is a Hilt `@Singleton` that wraps `AlarmManager`:
+`BootReceiver` sets the next one again after a restart or an update.
 
-```kotlin
-alarmScheduler.schedule(id, title, fireAt)           // defaults to NOTIFICATION channel
-alarmScheduler.schedule(id, title, fireAt, "ALARM")  // alarm channel
-alarmScheduler.cancel(id)
-```
-
-`schedule()` is a no-op if `fireAt` is in the past or if `canScheduleExactAlarms()`
-returns false (Android 12+). Surface the permission prompt via `PermissionHelper` before
-calling `schedule()` if your app targets API 31+.
-
-### AlarmActionReceiver: snooze and dismiss
-
-`alarm/AlarmActionReceiver.kt` handles two broadcast actions sent from notification
-action buttons:
-
-- `ACTION_SNOOZE` (`com.mapgie.kitchensync.ACTION_SNOOZE`): cancels the notification and
-  reschedules it 15 minutes later via `AlarmScheduler.schedule()`.
-- `ACTION_DISMISS` (`com.mapgie.kitchensync.ACTION_DISMISS`): cancels the notification only.
-
-Add `ACTION_DONE` to mark items complete in your data layer (see the TODO comment in the
-file). Wire up `PendingIntent.getBroadcast(...)` targeting `AlarmActionReceiver` inside
-`NotificationHelper.showReminder()` (or your own app-specific notification method) and
-pass the ID and title as extras matching `AlarmReceiver.EXTRA_ID` /
-`AlarmReceiver.EXTRA_TITLE`.
-
-### BootWorker: rescheduling after reboot
-
-`alarm/BootReceiver.kt` listens for `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`, calls
-`NotificationHelper.createChannels()`, and enqueues a one-time `BootWorker`.
-
-`alarm/BootWorker.kt` is a `@HiltWorker` (requires the Hilt WorkManager integration).
-Fill in the TODO block to reload pending reminders from your repository and call
-`AlarmScheduler.schedule()` for each one — the OS cancels all `AlarmManager` alarms on
-reboot, so this is the only way to restore them.
-
-To activate the boot path:
-1. Uncomment the permission and receiver blocks in `AndroidManifest.xml`.
-2. Add `@HiltAndroidApp` to `KitchenSyncApplication` and set up the Hilt `WorkManagerInitializer`
-   (see `HiltWorkerFactory` docs).
-3. Fill in the repository call in `BootWorker.doWork()`.
+`AlarmPermissions` asks for whatever is still missing, one thing at a time, using
+`PermissionWarningBanner`.
 
 ## Accessibility checklist for Settings
 

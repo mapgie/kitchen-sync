@@ -55,12 +55,8 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesStore.setTimelinePatterns(slots.map { it.name }.toSet(), on) }
     }
 
-    fun setDeliveryMode(mode: String) {
-        viewModelScope.launch { preferencesStore.setDeliveryMode(mode) }
-    }
-
-    fun setReminderEnabled(enabled: Boolean) {
-        viewModelScope.launch { preferencesStore.setReminderEnabled(enabled) }
+    fun setTimerPresets(minutes: List<Int>) {
+        viewModelScope.launch { preferencesStore.setTimerPresets(minutes) }
     }
 
     fun setCustomHues(primaryHue: Float, secondaryHue: Float, tertiaryHue: Float) {

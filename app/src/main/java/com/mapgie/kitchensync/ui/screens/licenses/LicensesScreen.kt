@@ -6,6 +6,9 @@ package com.mapgie.kitchensync.ui.screens.licenses
 //
 // Excluded — not shipped in the release APK:
 //   junit                   (testImplementation only)
+//   androidx-ui-test-junit4 (testImplementation only)
+//   robolectric             (testImplementation only)
+//   embedded-postgres       (testImplementation only)
 //   androidx-room-compiler  (ksp — annotation processor, compile-time only)
 //   hilt-android-compiler   (ksp — annotation processor, compile-time only)
 //   hilt-compiler           (ksp — annotation processor, compile-time only)
@@ -108,7 +111,7 @@ fun LicensesScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Open-source licences") },
+                title = { Text("Licences", style = MaterialTheme.typography.headlineMedium) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")

@@ -57,7 +57,10 @@ class KitchenSharing(
     private val dao: PlannerDocDao,
     private val scope: CoroutineScope,
 ) {
-    private class Connection(val url: String, val key: String, val client: SupabaseClient?)
+    private class Connection(val url: String, val key: String, val client: SupabaseClient?) {
+        /** True once the saved sign-in has been read, which happens by itself only the first time. */
+        @Volatile var opened = false
+    }
 
     private val connection = MutableStateFlow<Connection?>(null)
     private val syncing = Mutex()
@@ -80,6 +83,7 @@ class KitchenSharing(
             connection.filterNotNull()
                 .flatMapLatest { it.client?.auth?.sessionStatus ?: flowOf(null) }
                 .collect { status ->
+                    if (status != SessionStatus.LoadingFromStorage) connection.value?.opened = true
                     when (status) {
                         is SessionStatus.Authenticated -> {
                             val email = status.session.user?.email.orEmpty()
@@ -175,6 +179,26 @@ class KitchenSharing(
         wanted.trySend(Unit)
     }
 
+    /** Shares changes both ways once, for when the app isn't on screen. Does nothing when signed out. */
+    suspend fun syncOnce() {
+        val current = connection.filterNotNull().first()
+        val client = current.client ?: return
+        if (!current.opened) client.auth.awaitInitialization()
+        // Finishes in the app's scope, so a caller that can't wait doesn't cut it off
+        scope.launch { sync(client) }.join()
+    }
+
+    /**
+     * Makes sure there's a sign-in that hasn't run out. The library puts the sign-in down when
+     * the app leaves the screen and stops renewing it, so an alarm has to pick it up again.
+     */
+    private suspend fun signedIn(auth: Auth): Boolean {
+        if (auth.currentSessionOrNull() == null) auth.loadFromStorage(autoRefresh = false)
+        val session = auth.currentSessionOrNull() ?: return false
+        if (session.expiresAt.toEpochMilliseconds() < System.currentTimeMillis() + RENEW_WITHIN_MS) auth.refreshCurrentSession()
+        return true
+    }
+
     /** Runs until cancelled. Shares changes as they're made, here or on the other phone. */
     suspend fun keepUpToDate() {
         state.map { it is SharingState.SignedIn }.distinctUntilChanged().collectLatest { signedIn ->
@@ -214,6 +238,7 @@ class KitchenSharing(
     private suspend fun sync(client: SupabaseClient) = syncing.withLock {
         val url = connection.value?.takeIf { it.client === client }?.url ?: return@withLock
         val problem = try {
+            if (!signedIn(client.auth)) return@withLock
             PlannerSync(dao, SupabaseKitchen(client)).sync(joining = preferences.sharing.first().sharedWith != url)
             preferences.setSharedWith(url)
             null
@@ -242,6 +267,7 @@ class KitchenSharing(
         const val TAG = "KitchenSharing"
         const val MIN_PASSWORD = 8
         const val CHECK_EVERY_MS = 60_000L
+        const val RENEW_WITHIN_MS = 60_000L
 
         /** Waits a moment so that several quick taps go together. */
         const val GATHER_MS = 300L

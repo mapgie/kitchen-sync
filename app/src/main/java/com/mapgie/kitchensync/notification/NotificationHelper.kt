@@ -1,140 +1,100 @@
 package com.mapgie.kitchensync.notification
 
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.media.AudioAttributes
-import android.media.RingtoneManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
-import com.mapgie.kitchensync.MainActivity
 import com.mapgie.kitchensync.R
+import com.mapgie.kitchensync.alarm.AlarmActivity
+import com.mapgie.kitchensync.alarm.AlarmReceiver
+import com.mapgie.kitchensync.alarm.AlarmRingService
+import com.mapgie.kitchensync.alarm.CookTimer
+import com.mapgie.kitchensync.alarm.ringingText
+import com.mapgie.kitchensync.alarm.ringingTitle
 
 object NotificationHelper {
-    // Three-channel split for different delivery modes.
-    // Channel settings (importance, sound, vibration) are immutable once created on a device,
-    // so new channel IDs are required whenever those settings need to change on existing installs.
-    const val CHANNEL_APP_REMINDERS_ALARM  = "app_reminders_alarm_v1"
-    const val CHANNEL_APP_REMINDERS_NOTIF  = "app_reminders_notif_v1"
-    const val CHANNEL_APP_REMINDERS_SILENT = "app_reminders_silent_v1"
+    // A channel's importance, sound and vibration can't be changed once it exists on a phone,
+    // so changing any of them needs a new channel ID, and the old one added to OLD_CHANNELS.
+    /** Silent on purpose. [AlarmRingService] makes the sound, and a channel's own alarm sound can go on looping after it stops. */
+    private const val CHANNEL_RINGING = "timers_ringing_v1"
 
-    const val EXTRA_NOTIFICATION_ID = "notification_id"
+    /** For when Android won't start the service. One short sound. */
+    private const val CHANNEL_PLAIN = "timers_plain_v1"
+    private val OLD_CHANNELS = listOf("app_reminders_alarm_v1", "app_reminders_notif_v1", "app_reminders_silent_v1")
+
+    /** There's one notification, whatever is ringing, so Dismiss can't be for the wrong one. Never 0: Android ignores that for a service. */
+    const val TIMER_ID = 1
+
+    private const val CLEAR_AFTER_MS = 30 * 60_000L
 
     fun createChannels(context: Context) {
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        // Alarm channel: uses alarm sound, vibration, and DND bypass if access is granted.
-        val alarmSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        val alarmAudioAttributes = AudioAttributes.Builder()
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .build()
-
+        val nm = context.getSystemService(NotificationManager::class.java)
+        OLD_CHANNELS.forEach(nm::deleteNotificationChannel)
         nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_APP_REMINDERS_ALARM,
-                context.getString(R.string.channel_app_reminders_alarm_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.channel_app_reminders_alarm_desc)
-                setSound(alarmSoundUri, alarmAudioAttributes)
-                enableVibration(true)
-                // Only takes effect if the user has granted Do Not Disturb access.
-                // Wire up ACCESS_NOTIFICATION_POLICY permission and a settings deep-link
-                // if your app needs DND bypass (see AndroidManifest.xml comments).
-                if (nm.isNotificationPolicyAccessGranted) {
-                    setBypassDnd(true)
-                }
-            }
-        )
-
-        // Notification channel: standard notification sound, vibration, no DND bypass.
-        val notifSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val notifAudioAttributes = AudioAttributes.Builder()
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-            .build()
-
-        nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_APP_REMINDERS_NOTIF,
-                context.getString(R.string.channel_app_reminders_notif_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.channel_app_reminders_notif_desc)
-                setSound(notifSoundUri, notifAudioAttributes)
-                enableVibration(true)
-            }
-        )
-
-        // Silent channel: low importance, no sound, no vibration.
-        nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_APP_REMINDERS_SILENT,
-                context.getString(R.string.channel_app_reminders_silent_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = context.getString(R.string.channel_app_reminders_silent_desc)
+            NotificationChannel(CHANNEL_RINGING, context.getString(R.string.channel_timers_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.channel_timers_desc)
                 setSound(null, null)
                 enableVibration(false)
-            }
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_PLAIN, context.getString(R.string.channel_timers_plain_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.channel_timers_plain_desc)
+                enableVibration(true)
+            },
         )
     }
 
     /**
-     * Shows a generic reminder notification. Tapping opens the app's main activity.
-     *
-     * @param id     Stable identifier for this notification (used for cancel/update).
-     * @param title  Notification title.
-     * @param body   Notification body text.
-     * @param channelId  One of the CHANNEL_APP_REMINDERS_* constants. Defaults to the
-     *                   standard notification channel.
+     * Shows [ringing] and starts the sound. Only call it as an alarm goes off: that's what lets
+     * the sound start with the app closed. Returns false if nobody will notice it.
      */
-    // POST_NOTIFICATIONS is off until the app sends notifications (commented out in AndroidManifest.xml).
-    // The runtime guard below ensures notify() is a no-op until the app declares and holds
-    // the permission. Lint suppressions acknowledge this intentional opt-in design.
-    @SuppressLint("MissingPermission", "NotificationPermission")
-    fun showReminder(
-        context: Context,
-        id: String,
-        title: String,
-        body: String,
-        channelId: String = CHANNEL_APP_REMINDERS_NOTIF,
-    ) {
-        val notifyId = id.hashCode()
-        val openIntent = PendingIntent.getActivity(
-            context,
-            notifyId,
-            Intent(context, MainActivity::class.java).apply {
-                setPackage(context.packageName)
-                putExtra(EXTRA_NOTIFICATION_ID, id)
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setContentIntent(openIntent)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .build()
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
-                == PackageManager.PERMISSION_GRANTED) {
-            NotificationManagerCompat.from(context).notify(notifyId, notification)
-        }
+    // Without permission Android drops the notification. The Timers and Cook screens ask for it.
+    @SuppressLint("MissingPermission")
+    fun ring(context: Context, ringing: List<CookTimer>): Boolean {
+        if (AlarmRingService.start(context, notificationFor(context, ringing, CHANNEL_RINGING))) return true
+        val notifications = NotificationManagerCompat.from(context)
+        if (!notifications.areNotificationsEnabled()) return false
+        notifications.notify(TIMER_ID, notificationFor(context, ringing, CHANNEL_PLAIN))
+        return true
     }
 
-    // TODO: Add app-specific notification methods here.
+    fun clear(context: Context) = NotificationManagerCompat.from(context).cancel(TIMER_ID)
+
+    private fun notificationFor(context: Context, ringing: List<CookTimer>, channel: String): Notification {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val dismiss = PendingIntent.getBroadcast(
+            context, 0,
+            Intent(context, AlarmReceiver::class.java).setPackage(context.packageName).setAction(AlarmReceiver.ACTION_DISMISS),
+            flags,
+        )
+        val fullScreen = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, AlarmActivity::class.java).setPackage(context.packageName).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            flags,
+        )
+        val text = ringingText(ringing)
+        return NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_alarm)
+            .setContentTitle(ringingTitle(ringing))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setWhen(ringing.minOf { it.ends }.toEpochMilli())
+            .setShowWhen(true)
+            .setContentIntent(fullScreen)
+            .setFullScreenIntent(fullScreen, true)
+            .setDeleteIntent(dismiss)
+            .addAction(0, "Dismiss", dismiss)
+            .setAutoCancel(true)
+            .setTimeoutAfter(CLEAR_AFTER_MS)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
 }

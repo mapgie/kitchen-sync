@@ -18,8 +18,8 @@ private val Context.prefsDataStore by preferencesDataStore(name = "kitchensync_p
 data class AppPreferences(
     val theme: String = "PEACH_LILAC",
     val wcagMode: Boolean = false,
-    val deliveryMode: String = "NOTIFICATION",
-    val reminderEnabled: Boolean = false,
+    /** The quick timers on the Timers screen, in minutes. */
+    val timerPresets: List<Int> = DEFAULT_TIMER_PRESETS,
     // Custom theme: legacy HSL hues, kept as fallback for pre-ARGB installs
     val customPrimaryHue: Float = 0f,
     val customSecondaryHue: Float = 120f,
@@ -57,13 +57,14 @@ data class SharingPreferences(
     val sharedWith: String = "",
 )
 
+val DEFAULT_TIMER_PRESETS = listOf(5, 10, 15, 20)
+
 class AppPreferencesStore(private val context: Context) {
 
     private object Keys {
         val THEME                    = stringPreferencesKey("theme")
         val WCAG_MODE                = booleanPreferencesKey("wcag_mode")
-        val DELIVERY_MODE            = stringPreferencesKey("delivery_mode")
-        val REMINDER_ENABLED         = booleanPreferencesKey("reminder_enabled")
+        val TIMER_PRESETS            = stringPreferencesKey("timer_presets")
         val CUSTOM_PRIMARY_HUE       = floatPreferencesKey("custom_primary_hue")
         val CUSTOM_SECONDARY_HUE     = floatPreferencesKey("custom_secondary_hue")
         val CUSTOM_TERTIARY_HUE      = floatPreferencesKey("custom_tertiary_hue")
@@ -88,8 +89,7 @@ class AppPreferencesStore(private val context: Context) {
         AppPreferences(
             theme                     = prefs[Keys.THEME] ?: "PEACH_LILAC",
             wcagMode                  = prefs[Keys.WCAG_MODE] ?: false,
-            deliveryMode              = prefs[Keys.DELIVERY_MODE] ?: "NOTIFICATION",
-            reminderEnabled           = prefs[Keys.REMINDER_ENABLED] ?: false,
+            timerPresets              = prefs[Keys.TIMER_PRESETS]?.split(",")?.mapNotNull(String::toIntOrNull) ?: DEFAULT_TIMER_PRESETS,
             customPrimaryHue          = prefs[Keys.CUSTOM_PRIMARY_HUE] ?: 0f,
             customSecondaryHue        = prefs[Keys.CUSTOM_SECONDARY_HUE] ?: 120f,
             customTertiaryHue         = prefs[Keys.CUSTOM_TERTIARY_HUE] ?: 240f,
@@ -178,12 +178,8 @@ class AppPreferencesStore(private val context: Context) {
         }
     }
 
-    suspend fun setDeliveryMode(mode: String) {
-        context.prefsDataStore.edit { it[Keys.DELIVERY_MODE] = mode }
-    }
-
-    suspend fun setReminderEnabled(enabled: Boolean) {
-        context.prefsDataStore.edit { it[Keys.REMINDER_ENABLED] = enabled }
+    suspend fun setTimerPresets(minutes: List<Int>) {
+        context.prefsDataStore.edit { it[Keys.TIMER_PRESETS] = minutes.joinToString(",") }
     }
 
     suspend fun setCustomHues(primaryHue: Float, secondaryHue: Float, tertiaryHue: Float) {

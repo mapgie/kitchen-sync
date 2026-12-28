@@ -1,0 +1,176 @@
+package com.mapgie.kitchensync.alarm
+
+import com.mapgie.kitchensync.data.model.CookMethod
+import com.mapgie.kitchensync.data.model.CookStep
+import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.planner.FakeDao
+import com.mapgie.kitchensync.data.planner.PlannerRepository
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
+import com.mapgie.kitchensync.engine.planMeal
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** Two phones cooking the same dinner. Peas need 15 minutes, and go on at 17:45. */
+class CookingTimersTest {
+
+    @get:Rule
+    val decisions = ProtectsDecisions()
+
+    private class FakePhone : TimerPhone {
+        override val timers = MutableStateFlow(emptyList<CookTimer>())
+        var wake: Instant? = null
+        var working = true
+        var rings = 0
+        var showing = emptyList<CookTimer>()
+
+        override suspend fun save(timers: List<CookTimer>) { this.timers.value = timers }
+        override fun wakeAt(at: Instant?) { wake = at }
+        override fun ring(ringing: List<CookTimer>): Boolean {
+            if (working) { rings++; showing = ringing }
+            return working
+        }
+        override fun clear() { showing = emptyList() }
+    }
+
+    private val today = LocalDate.of(2026, 6, 10)
+    private val zone = ZoneId.systemDefault()
+    private var now = at("17:45")
+
+    /** What sharing sends between the phones. */
+    private val shared = FakeDao()
+    private val repository = PlannerRepository(shared)
+
+    private inner class Cook {
+        val phone = FakePhone()
+        val timers = CookingTimers(phone, repository, sync = {}, clock = { now })
+    }
+
+    private val mine = Cook()
+    private val theirs = Cook()
+
+    private fun at(time: String): Instant = today.atTime(LocalTime.parse(time)).atZone(zone).toInstant()
+
+    @Before
+    fun planDinner() = runBlocking {
+        repository.saveSettings(PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB))))
+        repository.saveFood(Food("peas", "Peas", cook = listOf(CookStep("hob", 15.0))))
+        repository.addMeal(Meal("tea", "Tea", date = "$today", serve = "18:00", items = listOf(MealItem("peas"))))
+    }
+
+    private suspend fun offer(): TimerOffer {
+        val data = repository.data.first()
+        val meal = data.meals.single()
+        return timerOffers(planMeal(meal, data.foods.associateBy { it.id }, data.settings), meal, today, zone).single()
+    }
+
+    /** Opens the app and wakes it at each of [times]. */
+    private suspend fun Cook.carryOn(vararg times: String) = times.forEach {
+        now = at(it)
+        timers.refresh()
+        timers.ring()
+    }
+
+    @Test
+    @Decision("No alarm starts unless someone sets a timer.")
+    fun `cooking a whole meal without setting a timer never rings`() = runBlocking {
+        mine.carryOn("17:40", "17:45")
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.carryOn("17:45", "18:00", "18:20")
+        assertEquals(0, mine.phone.rings)
+        assertNull(mine.phone.wake)
+    }
+
+    @Test
+    fun `a timer rings once when it runs out, and dismissing it is the end of it`() = runBlocking {
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.timers.set(offer().full(now))
+        assertEquals(at("18:00"), mine.phone.wake)
+
+        mine.carryOn("17:50", "18:00")
+        assertEquals(1, mine.phone.rings)
+        assertEquals("tea", mine.phone.showing.single().mealId)
+
+        mine.timers.dismiss()
+        mine.carryOn("18:00", "18:01", "18:05", "19:00")
+        assertEquals(1, mine.phone.rings)
+        assertNull(mine.phone.wake)
+        assertTrue(mine.timers.ringing.value.isEmpty() && mine.phone.showing.isEmpty())
+    }
+
+    @Test
+    fun `one Dismiss silences every timer that's ringing, including one that joined late`() = runBlocking {
+        mine.timers.set(quickTimer(1, now))
+        mine.timers.set(quickTimer(2, now))
+        mine.carryOn("17:46", "17:47")
+        assertEquals(2, mine.phone.showing.size)
+
+        mine.timers.dismiss()
+        assertTrue(mine.timers.ringing.value.isEmpty())
+        assertTrue(mine.timers.running.first().isEmpty())
+    }
+
+    @Test
+    fun `opening the app long after a timer ran out doesn't set it off`() = runBlocking {
+        mine.timers.set(quickTimer(5, now))
+        mine.carryOn("18:30")
+        assertEquals(0, mine.phone.rings)
+        assertNull(mine.phone.wake)
+        assertTrue(mine.timers.running.first().isEmpty())
+    }
+
+    @Test
+    fun `a timer that can't be shown is tried again a minute later, but not for ever`() = runBlocking {
+        mine.phone.working = false
+        mine.timers.set(quickTimer(5, now))
+        mine.carryOn("17:50")
+        assertEquals(at("17:51"), mine.phone.wake)
+        mine.carryOn("18:01")
+        assertNull(mine.phone.wake)
+    }
+
+    @Test
+    @Decision("A ticked step never rings.")
+    fun `ticking the step a timer is for ends it, whichever phone ticks it`() = runBlocking {
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.timers.set(offer().full(now))
+        theirs.timers.set(offer().full(now))
+        theirs.carryOn("18:00")
+        assertEquals(1, theirs.phone.showing.size)
+
+        repository.tick("tea", listOf("peas-out"), true)
+        mine.carryOn("18:00")
+        theirs.timers.refresh()
+        assertEquals(0, mine.phone.rings)
+        assertTrue(theirs.timers.ringing.value.isEmpty() && theirs.phone.showing.isEmpty())
+    }
+
+    @Test
+    @Decision("A timer rings only on the phone that set it.")
+    fun `nothing about a timer reaches the other phone`() = runBlocking {
+        repository.tick("tea", listOf("peas-c0"), true)
+        val before = shared.docs.value
+        mine.timers.set(offer().full(now))
+        mine.carryOn("18:00")
+        theirs.carryOn("18:00")
+        mine.timers.dismiss()
+        assertEquals(1, mine.phone.rings)
+        assertEquals(0, theirs.phone.rings)
+        assertEquals(before, shared.docs.value)
+    }
+}

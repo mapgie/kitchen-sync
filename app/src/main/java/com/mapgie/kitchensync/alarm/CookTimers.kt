@@ -1,0 +1,175 @@
+package com.mapgie.kitchensync.alarm
+
+import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.engine.Countdown
+import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.ui.planner.day
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/*
+ * Which timers a cook can set, and what one is. Free of Android, so CookTimersTest can hold it
+ * to its word. Nothing here ever rings unless somebody sets it.
+ */
+
+/** The key the Cook screen ticks for "Serve up". */
+const val SERVE_KEY = "serve"
+
+/** A timer someone could set, now that the step it counts from is ticked. */
+data class TimerOffer(
+    val mealId: String,
+    val mealName: String,
+    /** The ticked jobs it counts from. */
+    val from: List<String>,
+    /** When the wait began, in minutes before serving. */
+    val starts: Int,
+    /** What to do when it rings. */
+    val title: String,
+    val detail: String,
+    /** The whole wait. */
+    val minutes: Int,
+    /** When the wait ends, had the timer been set as the step was done. */
+    val due: Instant,
+    /** Ticking any of these jobs means the wait is over. */
+    val overWhen: List<String>,
+) {
+    /** Minutes to go, or null when that's no different from the whole wait, or it has passed. */
+    fun remaining(now: Instant): Int? = minutesLeft(due, now).takeIf { it in 1 until minutes }
+
+    fun full(now: Instant) = timer(now.plus(Duration.ofMinutes(minutes.toLong())))
+    fun rest() = timer(due)
+
+    private fun timer(ends: Instant) = CookTimer(mealId, mealName, from, title, detail, ends, overWhen)
+}
+
+/** A timer that's running on this phone. */
+data class CookTimer(
+    val mealId: String,
+    val mealName: String,
+    val from: List<String>,
+    val title: String,
+    val detail: String,
+    val ends: Instant,
+    val overWhen: List<String>,
+) {
+    /** The same wait, whichever length was chosen. */
+    fun isSameWait(meal: String, jobs: List<String>) = mealId == meal && jobs.any { it in from }
+}
+
+fun CookTimer.isFor(offer: TimerOffer) = isSameWait(offer.mealId, offer.from)
+
+/** Steps that are ticked, whose next step isn't. Each stays until the step it's for is ticked off. */
+fun timerOffers(plan: MealPlan, meal: Meal, today: LocalDate, zone: ZoneId): List<TimerOffer> {
+    fun ticked(key: String) = meal.ticks[key] == true
+    fun jobOf(key: String?) = key?.let { plan.jobs.find { job -> key in job.keys } }
+    val serve = (meal.day() ?: today).atStartOfDay().plusMinutes(plan.serve.toLong()).atZone(zone).toInstant()
+
+    return plan.countdowns
+        .filter { ticked(it.from) && it.over().none(::ticked) }
+        // Foods turned or taken out in one trip share a timer
+        .groupBy { Triple(jobOf(it.from)?.keys, jobOf(it.to.firstOrNull())?.keys ?: listOf(it.food), it.ends) }
+        .values.map { together ->
+            val first = together.first()
+            val next = jobOf(first.to.firstOrNull())
+            TimerOffer(
+                mealId = meal.id,
+                mealName = meal.name,
+                from = together.map { it.from },
+                starts = first.starts,
+                title = next?.title ?: "${first.food} ready",
+                detail = next?.detail.orEmpty(),
+                minutes = first.starts - first.ends,
+                due = serve.minus(Duration.ofMinutes(first.ends.toLong())),
+                overWhen = together.flatMap { it.over() }.distinct(),
+            )
+        }
+}
+
+/** The ones for whatever was done last. */
+fun latestOffers(offers: List<TimerOffer>): List<TimerOffer> {
+    val last = offers.minOfOrNull { it.starts }
+    return offers.filter { it.starts == last }
+}
+
+private fun Countdown.over() = overWhen + SERVE_KEY
+
+/** The step it was for has been done, here or on the other phone, or its meal has gone. */
+fun CookTimer.isOver(data: PlannerData): Boolean {
+    if (mealId.isEmpty()) return false
+    val meal = data.meals.find { it.id == mealId } ?: return true
+    return overWhen.any { meal.ticks[it] == true }
+}
+
+/**
+ * A timer this late, say because the phone was off, is dropped. Ringing long afterwards
+ * helps nobody, and opening the app must never set off old timers.
+ */
+val TOO_LATE: Duration = Duration.ofMinutes(10)
+
+/** Rounded up, so that it says 1 until the last second has gone. */
+fun minutesLeft(ends: Instant, now: Instant): Int = ceilDiv(Duration.between(now, ends).toMillis(), 60_000L).toInt()
+
+private fun ceilDiv(a: Long, b: Long) = -Math.floorDiv(-a, b)
+
+/** "4:05", or "1:04:05". */
+fun countdownText(ends: Instant, now: Instant): String {
+    val seconds = ceilDiv(Duration.between(now, ends).toMillis(), 1000L).coerceAtLeast(0)
+    val (hours, minutes, rest) = Triple(seconds / 3600, seconds / 60 % 60, "%02d".format(seconds % 60))
+    return if (hours > 0) "$hours:%02d:$rest".format(minutes) else "$minutes:$rest"
+}
+
+/** What a ringing phone says. */
+fun ringingTitle(ringing: List<CookTimer>) = ringing.singleOrNull()?.title ?: "${ringing.size} timers finished"
+fun ringingText(ringing: List<CookTimer>) =
+    ringing.singleOrNull()?.detail ?: ringing.joinToString("\n") { "• ${it.title}" }
+
+/** A plain kitchen timer that belongs to no meal, so nothing but Cancel ends it early. */
+fun quickTimer(minutes: Int, now: Instant) = CookTimer(
+    "", "", emptyList(), "$minutes minute timer", "Time’s up.", now.plus(Duration.ofMinutes(minutes.toLong())), emptyList(),
+)
+
+/** The longest quick timer. */
+const val MAX_MINUTES = 24 * 60
+
+/** [presets] with [minutes] added, shortest first. */
+fun withPreset(presets: List<Int>, minutes: Int): List<Int> =
+    if (minutes in 1..MAX_MINUTES) (presets + minutes).distinct().sorted() else presets
+
+fun List<CookTimer>.encode(): String = buildJsonArray {
+    forEach { timer ->
+        add(
+            buildJsonObject {
+                put("meal", timer.mealId)
+                put("mealName", timer.mealName)
+                put("from", buildJsonArray { timer.from.forEach { add(it) } })
+                put("title", timer.title)
+                put("detail", timer.detail)
+                put("ends", timer.ends.toEpochMilli())
+                put("overWhen", buildJsonArray { timer.overWhen.forEach { add(it) } })
+            },
+        )
+    }
+}.toString()
+
+fun decodeTimers(text: String?): List<CookTimer> = runCatching {
+    Json.parseToJsonElement(text!!).jsonArray.map { it.jsonObject }.map { saved ->
+        fun text(name: String) = saved.getValue(name).jsonPrimitive.content
+        fun texts(name: String) = saved.getValue(name).jsonArray.map { it.jsonPrimitive.content }
+        CookTimer(
+            text("meal"), text("mealName"), texts("from"), text("title"), text("detail"),
+            Instant.ofEpochMilli(saved.getValue("ends").jsonPrimitive.long), texts("overWhen"),
+        )
+    }
+}.getOrDefault(emptyList())

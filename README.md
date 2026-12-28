@@ -52,7 +52,21 @@ You can add your own methods, food categories and prep jobs in **Settings > List
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an
 oven or a hob ring.
 
-The app doesn't sound an alarm or send notifications, so keep an eye on the Cook screen.
+### Timers
+
+Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after
+it, **Set timer** appears until you tick off the step it's for. Choose the whole wait or the time
+remaining. Steps you stand over don't offer one.
+
+The **Timers** tab has quick timers for anything else, and lists what's running. Choose your own
+quick timers in **Settings > Timers**.
+
+- A finished timer rings for up to 2 minutes, or until you choose **Dismiss**. It fills the
+  screen on a locked phone or in the app. If you're using another app, it's a notification.
+- Allow notifications when the app asks. Without them it may not ring.
+- After a restart, unlock the phone once so running timers can be set again.
+- Some phones stop apps running in the background to save battery. If a timer doesn't ring, let
+  Kitchen Sync use the battery without limits in your phone's own settings.
 
 Meals and foods stay on your phone, and Android's own backup is turned off for them. Use
 **Settings > Import and export > Save a copy** now and then.
@@ -61,6 +75,9 @@ Meals and foods stay on your phone, and Android's own backup is turned off for t
 
 This needs a free Supabase project, set up once. Follow
 [supabase/README.md](supabase/README.md). You can do it any time and keep what's on your phone.
+
+While the app is open, ticks and times from the other phone arrive within seconds. A timer rings
+only on the phone that set it. Ticking off the step it's for ends it, on either phone.
 
 ---
 
@@ -75,6 +92,7 @@ app/src/main/java/com/mapgie/kitchensync/
 │   ├── OvenChooser.kt        #   Which oven and temperature each tray gets
 │   ├── Timing.kt             #   Minutes, clock times and pack portions
 │   └── MealPlan.kt           #   What a plan is made of
+├── alarm/                    # Timers people set. CookTimers.kt says which are offered, without Android
 ├── data/
 │   ├── model/                # Foods, meals and settings, and the web planner's JSON
 │   ├── planner/              # Saving foods and meals, and changes waiting to be shared
@@ -180,7 +198,7 @@ Every PR that touches app code must add a changelog fragment in `changelog/unrel
 These checks run on every pull request:
 
 - **Colours:** `WcagContrastTest` reads the real palettes and the timeline on the Cook screen, and fails if text is too close to its background. With "WCAG accessible colours" on, text has to reach 7:1 in every built-in palette and in custom themes.
-- **Not colour alone:** with that setting on, every bar on the timeline also has its own pattern, and its name above it. `TimelineLookTest` and `BarLabelsTest` fail if two share one.
+- **Not colour alone:** with that setting on, every bar on the timeline also has its own pattern, and its name above it. `TimelineLookTest` and `BarLabelsTest` fail if two share one, and `TimelineBarsTest` checks the names are drawn.
 - **Screen readers:** `a11y_check.py` will fail if any `.clickable {}` or `.combinedClickable {}` modifier lacks a `.semantics { role = Role.* }` declaration in the same modifier chain.
 
 `a11y_check.py` is shared by a few apps, so it lives in [android-Actions](https://github.com/mapgie/android-Actions). To run it yourself, clone that beside this repository:

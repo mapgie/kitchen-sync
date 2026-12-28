@@ -19,6 +19,21 @@ data class MealPlan(
     val warnings: List<String>,
     /** Serving time as a minute of the day. */
     val serve: Int,
+    /** The long waits between steps, which someone may want a timer for. */
+    val countdowns: List<Countdown> = emptyList(),
+)
+
+/** A long wait from one step to the next thing to do with that food, such as from putting it in to taking it out. */
+data class Countdown(
+    /** The job that starts it. */
+    val from: String,
+    /** The jobs it's waiting for. Empty when there's nothing left to do but serve. */
+    val to: List<String>,
+    val starts: Int,
+    val ends: Int,
+    val food: String,
+    /** Jobs that show the wait is over once any is ticked: the ones it's for, and whatever follows them. */
+    val overWhen: List<String>,
 )
 
 enum class JobKind { WAIT, IN, OUT, TURN, DO, HEAT, PREP, SERVE }
