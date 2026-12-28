@@ -64,6 +64,16 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "2g"
+                it.inputs.file(rootProject.file("supabase/schema.sql"))
+            }
+        }
+    }
+
     lint {
         baseline = file("lint-baseline.xml")
         abortOnError = true
@@ -102,6 +112,12 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     debugImplementation(libs.androidx.ui.tooling)
     testImplementation(libs.junit)
+    // Runs the real screens in unit tests
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    // Runs supabase/schema.sql on a real database in unit tests
+    testImplementation(libs.embedded.postgres)
 }
 
 // ── Keep assets/CHANGELOG.md in sync with the root copy ──────────────────────
