@@ -29,6 +29,7 @@ import com.mapgie.kitchensync.ui.screens.cook.PlanChart
 import com.mapgie.kitchensync.ui.theme.ChartColors
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import com.mapgie.kitchensync.ui.theme.TimelineLook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -69,8 +70,8 @@ class TimelineBarsTest {
     private var selected by mutableStateOf<PlanBar?>(null)
     private var accessible by mutableStateOf(false)
 
-    private fun showTimeline() = screen.setContent {
-        KitchenSyncTheme(wcag = accessible) {
+    private fun showTimeline(look: TimelineLook = TimelineLook()) = screen.setContent {
+        KitchenSyncTheme(wcag = accessible, timeline = look) {
             view = LocalView.current
             colours = LocalChartColors.current
             PlanChart(plan, "°C", now = null, selected = selected, onSelect = {})
@@ -101,6 +102,25 @@ class TimelineBarsTest {
                 assertEquals("accessible colours: $on", listOfNotNull(chosen?.what), outlined)
             }
         }
+    }
+
+    @Test
+    @Decision("With \"WCAG accessible colours\" on, nothing is told apart by colour alone.")
+    fun `every bar has its name above it with accessible colours on, even without its pattern`() {
+        showTimeline()
+        listOf(false, true).forEach { on ->
+            accessible = on
+            val picture = picture()
+            plan.bars.forEach { bar -> assertEquals("${bar.what}, accessible colours: $on", on, hasNameAbove(bar, picture)) }
+        }
+    }
+
+    /** Whether there's anything written between the top of the row and [bar]. */
+    private fun hasNameAbove(bar: PlanBar, picture: Bitmap): Boolean {
+        val ink = colours.onDeck.toArgb()
+        val (top, _) = edges(bar, picture)
+        val across = columns(bar).let { it.first()..it.last() }
+        return (row(bar).boundsInRoot.top.toInt() until top).any { y -> across.any { picture.getPixel(it, y) == ink } }
     }
 
     private fun picture(): Bitmap {

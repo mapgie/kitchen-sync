@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.ViewTimeline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -62,8 +63,9 @@ import com.mapgie.kitchensync.ui.theme.AppTheme
 import com.mapgie.kitchensync.ui.theme.CompactThemePicker
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
+import com.mapgie.kitchensync.ui.theme.timelineLook
 
-private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, DATA, APPEARANCE, ABOUT }
+private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, DATA, APPEARANCE, TIMELINE, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,6 +101,18 @@ fun SettingsScreen(
             onBack = { subScreen = null },
             viewModel = viewModel,
         )
+        SettingsSubScreen.TIMELINE -> {
+            val prefs by viewModel.preferences.collectAsState()
+            TimelineSubScreen(
+                look = prefs.timelineLook(),
+                wcag = prefs.wcagMode,
+                ovens = data.settings.kitchen.ovens.map { it.name },
+                onColour = viewModel::setTimelineColour,
+                onUsualColours = viewModel::clearTimelineColours,
+                onPatterns = viewModel::setTimelinePatterns,
+                onBack = { subScreen = null },
+            )
+        }
         SettingsSubScreen.ABOUT -> AboutSubScreen(
             onBack = { subScreen = null },
             onNavigateToLicenses = onNavigateToLicenses,
@@ -166,6 +180,12 @@ private fun SettingsMainList(
                     subtitle = "Colour themes, light and dark",
                     icon     = Icons.Filled.Palette,
                     onClick  = { onNavigate(SettingsSubScreen.APPEARANCE) },
+                )
+                SettingsNavItem(
+                    title    = "Timeline",
+                    subtitle = "Colours and patterns for each oven, the hob and more",
+                    icon     = Icons.Filled.ViewTimeline,
+                    onClick  = { onNavigate(SettingsSubScreen.TIMELINE) },
                 )
             }
             SettingsGroup("The app") {
