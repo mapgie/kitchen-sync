@@ -4,6 +4,7 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.engine.Countdown
 import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.planner.day
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
@@ -49,7 +50,7 @@ data class TimerOffer(
     fun remaining(now: Instant): Int? = minutesLeft(due, now).takeIf { it in 1 until minutes }
 
     fun full(now: Instant) = timer(now.plus(Duration.ofMinutes(minutes.toLong())))
-    fun rest() = timer(due)
+    fun rest() = timer(due).copy(due = due)
 
     private fun timer(ends: Instant) = CookTimer(mealId, mealName, from, title, detail, ends, overWhen)
 }
@@ -63,6 +64,8 @@ data class CookTimer(
     val detail: String,
     val ends: Instant,
     val overWhen: List<String>,
+    /** For "time remaining", when the plan says the wait ends. It moves if the step's done time does. */
+    val due: Instant? = null,
 ) {
     /** The same wait, whichever length was chosen. */
     fun isSameWait(meal: String, jobs: List<String>) = mealId == meal && jobs.any { it in from }
@@ -79,7 +82,7 @@ fun timerOffers(plan: MealPlan, meal: Meal, today: LocalDate, zone: ZoneId): Lis
     return plan.countdowns
         .filter { ticked(it.from) && it.over().none(::ticked) }
         // Foods turned or taken out in one trip share a timer
-        .groupBy { Triple(jobOf(it.from)?.keys, jobOf(it.to.firstOrNull())?.keys ?: listOf(it.food), it.ends) }
+        .groupBy { listOf(jobOf(it.from)?.keys, jobOf(it.to.firstOrNull())?.keys ?: it.food, it.ends, it.title) }
         .values.map { together ->
             val first = together.first()
             val next = jobOf(first.to.firstOrNull())
@@ -110,6 +113,19 @@ fun CookTimer.isOver(data: PlannerData): Boolean {
     if (mealId.isEmpty()) return false
     val meal = data.meals.find { it.id == mealId } ?: return true
     return overWhen.any { meal.ticks[it] == true }
+}
+
+/**
+ * "Time remaining" counts from when the step was done, so correcting that time moves it. If the
+ * wait turns out to be over already, it ends now. A timer for a number of minutes stays as set.
+ */
+fun CookTimer.following(data: PlannerData, now: Instant, zone: ZoneId): CookTimer {
+    val meal = data.meals.find { it.id == mealId }?.takeIf { due != null } ?: return this
+    val plan = planMeal(meal, data.foods.associateBy { it.id }, data.settings)
+    val moved = timerOffers(plan, meal, now.atZone(zone).toLocalDate(), zone).find(::isFor)?.due ?: return this
+    // A meal without a date is always today's, so after midnight it seems to be a day later
+    val isAnotherDay = Duration.between(due, moved).abs() > Duration.ofHours(12)
+    return if (moved == due || isAnotherDay) this else copy(due = moved, ends = maxOf(moved, now))
 }
 
 /**
@@ -157,6 +173,7 @@ fun List<CookTimer>.encode(): String = buildJsonArray {
                 put("title", timer.title)
                 put("detail", timer.detail)
                 put("ends", timer.ends.toEpochMilli())
+                timer.due?.let { put("due", it.toEpochMilli()) }
                 put("overWhen", buildJsonArray { timer.overWhen.forEach { add(it) } })
             },
         )
@@ -170,6 +187,7 @@ fun decodeTimers(text: String?): List<CookTimer> = runCatching {
         CookTimer(
             text("meal"), text("mealName"), texts("from"), text("title"), text("detail"),
             Instant.ofEpochMilli(saved.getValue("ends").jsonPrimitive.long), texts("overWhen"),
+            saved["due"]?.let { Instant.ofEpochMilli(it.jsonPrimitive.long) },
         )
     }
 }.getOrDefault(emptyList())

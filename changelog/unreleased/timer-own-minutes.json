@@ -1,0 +1,9 @@
+{
+  "bump": "patch",
+  "changed": [
+    "Changing when a step was done also moves a running time remaining timer for it. An alarm set for a number of minutes stays as it is"
+  ],
+  "fixed": [
+    "Changing when a step was done no longer makes its timer too long or too short. The timer always lasts as long as the step does, counted from when it was done"
+  ]
+}

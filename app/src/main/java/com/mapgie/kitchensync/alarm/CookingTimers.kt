@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /**
  * The timers somebody has set on this phone. Nothing rings that wasn't set.
@@ -38,7 +39,7 @@ class CookingTimers(
      */
     val ringing: StateFlow<List<CookTimer>> = ringingNow.asStateFlow()
 
-    /** Runs for as long as the app does, ending timers whose step gets ticked. */
+    /** Runs for as long as the app does, ending timers whose step gets ticked and moving those whose done time changes. */
     suspend fun follow() = combine(repository.data, running) { _, _ -> }.collect { refresh() }
 
     /** Drops what's over and sets the phone to wake for the next one. */
@@ -99,7 +100,9 @@ class CookingTimers(
             if (ringing.value.isEmpty()) phone.clear()
         }
         val saved = running.first()
-        val left = saved.filter { !it.isOver(data) && it.ends >= clock().minus(TOO_LATE) }
+        val now = clock()
+        val left = saved.map { it.following(data, now, ZoneId.systemDefault()) }
+            .filter { !it.isOver(data) && it.ends >= now.minus(TOO_LATE) }
         if (left != saved) phone.save(left)
         return left
     }

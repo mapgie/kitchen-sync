@@ -84,7 +84,8 @@ private class Stage(val step: CookStep, val kind: MethodKind, val minutes: Int) 
     var logged = false
 }
 
-private class Wait(val key: String, val what: String, val start: Int, val end: Int)
+/** [end] is when the next step is planned. [enough] is when the food has waited as long as it asks for. */
+private class Wait(val key: String, val what: String, val start: Int, val end: Int, val enough: Int)
 
 /** Where one dish sits in time. */
 private class Layout(
@@ -279,8 +280,9 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
         val waits = mutableListOf<Wait>()
         dish.food.prep.filter { it.wait && it.minutes > 0 }.withIndex().reversed().forEach { (i, prep) ->
             val key = "${dish.id}-w$i"
-            val start = log[key] ?: (begin + wholeMinutes(prep.minutes))
-            waits.add(0, Wait(key, prep.what, start, begin))
+            val minutes = wholeMinutes(prep.minutes)
+            val start = log[key] ?: (begin + minutes)
+            waits.add(0, Wait(key, prep.what, start, begin, enough = start - minutes))
             begin = start
         }
         return Layout(dish, stages, waits, cooked, cooked - dish.rest, begin)
@@ -385,7 +387,7 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
         val jobs = mutableListOf<Job>()
 
         layout.waits.forEach {
-            jobs += Job(it.key, it.start, "$name: ${it.what.lowerFirst()}", "For ${minutesText(it.start - it.end)}.", kind = JobKind.WAIT, dish = dish)
+            jobs += Job(it.key, it.start, "$name: ${it.what.lowerFirst()}", "For ${minutesText(it.start - it.enough)}.", kind = JobKind.WAIT, dish = dish)
         }
         layout.stages.forEachIndexed { i, stage ->
             val step = stage.step
@@ -676,24 +678,33 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
                 val later = own.filter { it.before < job.before }
                 val next = later.maxOfOrNull { it.before }
                 val layout = layouts.getValue(dish.id)
+                val wait = layout.waits.find { it.key == job.key }
+                // Started early, so it's done before there's anything to do with it
+                val early = wait != null && next != null && wait.enough > next
                 Countdown(
                     from = job.key,
                     to = later.filter { it.before == next }.map { it.key },
                     starts = job.before,
-                    ends = max(next ?: Int.MIN_VALUE, if (job.rests) layout.done else layout.endOf(job)),
+                    // A wait lasts as long as the food asks for, however far off the next step is
+                    ends = wait?.enough ?: max(next ?: Int.MIN_VALUE, if (job.rests) layout.done else layout.endOf(job)),
                     food = dish.name,
                     overWhen = later.map { it.key },
+                    title = if (early) "${job.title} for ${minutesText(job.before - wait.enough)}" else null,
+                    detail = if (early) "Next: ${later.first { it.before == next }.title}." else "",
                 )
             }
         }
         val heating = jobs.filter { it.kind == JobKind.HEAT }.mapNotNull { heat ->
-            val going = jobs.filter { it.kind == JobKind.IN && it.oven == heat.oven && it.before < heat.before }
+            // Heated late, food can be due in already. It still waits for the oven.
+            val going = jobs.filter {
+                it.kind == JobKind.IN && it.oven == heat.oven && (it.before < heat.before || heat.logged && !it.logged)
+            }
             val first = going.maxOfOrNull { it.before } ?: return@mapNotNull null
             val keys = going.filter { it.before == first }.map { it.key }
             val oven = heat.oven?.takeIf { ovens.size > 1 }?.let { ovens[it].name } ?: "Oven"
             val names = going.filter { it.key in keys }.mapNotNull { it.dish?.name }.distinct()
             Countdown(
-                heat.key, keys, heat.before, max(first, heat.before - kitchen.preheat), oven,
+                heat.key, keys, heat.before, heat.before - kitchen.preheat, oven,
                 overWhen = going.map { it.key },
                 // Not the food going in, because the food may need something else doing first
                 title = "$oven hot",
@@ -709,8 +720,7 @@ private class MealPlanner(private val meal: Meal, foods: Map<String, Food>, priv
 
     /** The plan can leave a minute to move food on, but it's ready to move before that. */
     private fun Layout.endOf(job: Job): Int =
-        waits.find { it.key == job.key }?.end
-            ?: stages.find { job.before <= it.start && job.before > it.end }?.end
+        stages.find { job.before <= it.start && job.before > it.end }?.end
             ?: cooked
 
     private fun standingOver(job: Job, layout: Layout) = when (job.kind) {

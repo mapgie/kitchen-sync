@@ -161,6 +161,35 @@ class CookingTimersTest {
     }
 
     @Test
+    @Decision("Changing when a step was done moves its time remaining. An x minute alarm stays as it was set.")
+    fun `correcting a step's done time moves time remaining, but not an x minute alarm`() = runBlocking {
+        repository.tick("tea", listOf("peas-c0"), true)
+        mine.timers.set(offer().rest())
+        theirs.timers.set(offer().full(now))
+
+        fun time(text: String) = LocalTime.parse(text).toSecondOfDay() / 60
+        suspend fun done(text: String) {
+            repository.logTime("tea", listOf("peas-c0"), time(text))
+            mine.timers.refresh()
+            theirs.timers.refresh()
+        }
+        done("17:50")
+        assertEquals(15, offer().minutes)
+        assertEquals(at("18:05"), mine.phone.wake)
+        assertEquals(at("18:00"), theirs.phone.wake)
+        done("17:35")
+        assertEquals(15, offer().minutes)
+        assertEquals(at("17:50"), mine.phone.wake)
+        assertEquals(at("18:00"), theirs.phone.wake)
+
+        // It went on so long ago that it's overdue, so it rings straight away
+        done("17:00")
+        assertEquals(now, mine.phone.wake)
+        mine.timers.ring()
+        assertEquals(1, mine.phone.rings)
+    }
+
+    @Test
     @Decision("A timer rings only on the phone that set it.")
     fun `nothing about a timer reaches the other phone`() = runBlocking {
         repository.tick("tea", listOf("peas-c0"), true)
