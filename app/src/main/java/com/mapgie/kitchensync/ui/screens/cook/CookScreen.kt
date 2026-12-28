@@ -165,7 +165,7 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
                 }
             }
             SoftText(
-                "Tap a time to enter when you really did it. What follows from it will move.",
+                "Ticking a step sets it at the time shown. If you did it at another time, tap the time to change it, and what follows will move.",
                 Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related),
             )
         }
@@ -485,7 +485,7 @@ private fun StepRow(
                         style = MaterialTheme.typography.titleMedium,
                         textDecoration = if (done) TextDecoration.LineThrough else null,
                     )
-                    if (logged) Text("Your time", style = MaterialTheme.typography.labelLarge)
+                    if (logged) Text("Time set", style = MaterialTheme.typography.labelLarge)
                     if (detail.isNotEmpty()) SoftText(detail)
                     label()
                 }

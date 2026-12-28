@@ -56,6 +56,9 @@ Hardcoded colours in `TextStyle` entries override Material3's `LocalContentColor
 **Denied "exact alarms" / notifications permissions need a Settings link, not a retry**
 `AlarmManager.canScheduleExactAlarms()` (API 31+) and the `POST_NOTIFICATIONS` runtime permission can't be re-prompted with the normal permission dialog once denied — calling the same request again is a no-op. If your app schedules reminders, a denied permission silently means "nothing fires", with no indication to the user why. Use `permission/PermissionHelper.kt` to deep-link into the right Settings screen (`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` with a `package:` URI, or `Settings.ACTION_APP_NOTIFICATION_SETTINGS`), and surface the current state in your settings screen. Re-check the permission state on `ON_RESUME` (via a `LifecycleEventObserver`) since the user returns from the Settings app without the Activity restarting.
 
+**Fixing a value in place must not re-plan around it**
+Ticking a step stores the time the plan shows for it. Fed straight back into the planner as "this really happened", even an unchanged time took a different path through it, which nudged other steps and sometimes called dinner late. Feed back only what differs from the plan, earliest first, and check it with a test that confirms every step at its planned time and expects an identical plan.
+
 ---
 
 ### UI / UX
