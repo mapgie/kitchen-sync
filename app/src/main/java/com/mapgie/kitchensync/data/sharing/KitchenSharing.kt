@@ -23,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -30,12 +31,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -72,7 +75,11 @@ class KitchenSharing(
     /** The address and key typed in before, to fill in the form. */
     val saved = preferences.sharing
 
+    /** How many want this phone kept up to date. */
+    private val askers = MutableStateFlow(0)
+
     init {
+        scope.launch { stayConnected() }
         scope.launch {
             preferences.sharing.map { it.url to it.key }.distinctUntilChanged().collect { (url, key) ->
                 val current = connection.value
@@ -199,13 +206,32 @@ class KitchenSharing(
         return true
     }
 
-    /** Runs until cancelled. Shares changes as they're made, here or on the other phone. */
+    /**
+     * Runs until cancelled. Shares changes as they're made, here or on the other phone. The screen,
+     * a ringing timer and [com.mapgie.kitchensync.alarm.CookingTogetherService] can all ask for
+     * this at once, and share one connection.
+     */
     suspend fun keepUpToDate() {
-        state.map { it is SharingState.SignedIn }.distinctUntilChanged().collectLatest { signedIn ->
-            val client = connection.value?.client
-            if (!signedIn || client == null) return@collectLatest
+        askers.update { it + 1 }
+        try {
+            awaitCancellation()
+        } finally {
+            askers.update { it - 1 }
+        }
+    }
+
+    private suspend fun stayConnected() {
+        // Only signing out ends it. When the app leaves the screen the library puts the sign-in
+        // down, which shows as Loading, and the next sync picks it up again.
+        combine(askers, state, connection) { asking, state, connection ->
+            connection?.takeIf { asking > 0 && state !is SharingState.SignedOut && it.client != null }
+        }.distinctUntilChanged().collectLatest { current ->
+            val client = current?.client ?: return@collectLatest
+            if (!current.opened) client.auth.awaitInitialization()
             coroutineScope {
                 launch { dao.observeAll().map { docs -> docs.any { it.pending != null } to docs }.collect { (waiting, _) -> if (waiting) syncNow() } }
+                // First, because with the app off screen this is what picks the sign-in back up to listen with
+                scope.launch { sync(client) }.join()
                 launch { listen(client) }
                 while (true) {
                     // Finishes in the app's scope, so leaving the app doesn't cut off a change being sent
@@ -267,7 +293,7 @@ class KitchenSharing(
         const val TAG = "KitchenSharing"
         const val MIN_PASSWORD = 8
         const val CHECK_EVERY_MS = 60_000L
-        const val RENEW_WITHIN_MS = 60_000L
+        const val RENEW_WITHIN_MS = 2 * CHECK_EVERY_MS
 
         /** Waits a moment so that several quick taps go together. */
         const val GATHER_MS = 300L

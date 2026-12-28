@@ -57,6 +57,8 @@ fun TimersScreen(
     past: List<PastTimer>,
     presets: List<Int>,
     change: (suspend CookingTimers.() -> Unit) -> Unit,
+    /** Says whether the other phone has a timer, when it should. */
+    otherPhone: (CookTimer) -> String? = { null },
 ) {
     val now by produceState(Instant.now()) {
         while (true) {
@@ -75,7 +77,7 @@ fun TimersScreen(
                 timers.sortedBy { it.ends }.forEach { timer ->
                     // Keyed, so a name half typed stays with its timer when another one ends
                     key(timer.started, timer.title) {
-                        RunningTimer(timer, now, onRename = { change { rename(timer, it) } }, onCancel = { change { cancel(timer) } })
+                        RunningTimer(timer, now, otherPhone(timer), onRename = { change { rename(timer, it) } }, onCancel = { change { cancel(timer) } })
                     }
                 }
             }
@@ -115,7 +117,7 @@ private fun QuickTimer(presets: List<Int>, onStart: (minutes: Int, name: String)
 }
 
 @Composable
-private fun RunningTimer(timer: CookTimer, now: Instant, onRename: (String) -> Unit, onCancel: () -> Unit) {
+private fun RunningTimer(timer: CookTimer, now: Instant, otherPhone: String?, onRename: (String) -> Unit, onCancel: () -> Unit) {
     // The name being typed, while it's being changed
     var name by remember { mutableStateOf<String?>(null) }
     AppCard {
@@ -125,6 +127,7 @@ private fun RunningTimer(timer: CookTimer, now: Instant, onRename: (String) -> U
                 Text(timer.title, style = MaterialTheme.typography.titleMedium)
                 val at = "Rings at ${timer.ends.atZone(ZoneId.systemDefault()).format(TIME)}"
                 SoftText(if (timer.mealName.isEmpty()) at else "$at. ${timer.mealName}")
+                otherPhone?.let { SoftText(it) }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 OutlinedButton(onCancel, Modifier.semantics { contentDescription = "Cancel ${timer.title}" }) { Text("Cancel") }

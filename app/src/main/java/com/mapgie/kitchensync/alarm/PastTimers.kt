@@ -19,7 +19,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** How a timer ended. */
-enum class Ending { RANG, CANCELLED, STEP_DONE, STEP_SKIPPED, MEAL_DELETED, MISSED }
+enum class Ending { RANG, CANCELLED, STEP_DONE, STEP_SKIPPED, MEAL_DELETED, MISSED, DISMISSED }
 
 /** A timer that has ended on this phone. */
 data class PastTimer(
@@ -63,6 +63,8 @@ fun PastTimer.text(today: LocalDate, zone: ZoneId): String {
         Ending.STEP_DONE -> "Stopped $whenever, when the step was done"
         Ending.STEP_SKIPPED -> "Stopped $whenever, when the step was skipped"
         Ending.MEAL_DELETED -> "Stopped $whenever, when the meal was deleted"
+        // It hadn't rung here yet
+        Ending.DISMISSED -> "Dismissed on the other phone $whenever"
         Ending.MISSED -> "Didn’t ring. It was due $whenever"
     }
 }

@@ -1,0 +1,8 @@
+{
+  "bump": "minor",
+  "added": [
+    "Ring on both phones: turn it on for a meal and its timers ring on every phone sharing it. Dismiss on one stops both. Off unless you choose it",
+    "Each shared timer says whether the other phone has it yet",
+    "While you cook a meal that rings on both, your phone listens for the other one's timers with the screen off, and a quiet notification says so"
+  ]
+}

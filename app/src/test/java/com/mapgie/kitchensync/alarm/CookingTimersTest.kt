@@ -6,6 +6,7 @@ import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.SpecialFrom
 import com.mapgie.kitchensync.data.model.SpecialStep
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,7 +36,8 @@ class CookingTimersTest {
     @get:Rule
     val decisions = ProtectsDecisions()
 
-    private class FakePhone : TimerPhone {
+    private class FakePhone(private val name: String) : TimerPhone {
+        override suspend fun id() = name
         override val timers = MutableStateFlow(emptyList<CookTimer>())
         var wake: Instant? = null
         var working = true
@@ -60,13 +63,13 @@ class CookingTimersTest {
     private val shared = FakeDao()
     private val repository = PlannerRepository(shared)
 
-    private inner class Cook {
-        val phone = FakePhone()
+    private inner class Cook(name: String) {
+        val phone = FakePhone(name)
         val timers = CookingTimers(phone, repository, sync = {}, clock = { now })
     }
 
-    private val mine = Cook()
-    private val theirs = Cook()
+    private val mine = Cook("mine")
+    private val theirs = Cook("theirs")
 
     private fun at(time: String): Instant = today.atTime(LocalTime.parse(time)).atZone(zone).toInstant()
 
@@ -383,5 +386,207 @@ class CookingTimersTest {
         assertEquals(1, mine.phone.rings)
         assertEquals(0, theirs.phone.rings)
         assertEquals(before, shared.docs.value)
+    }
+
+    // ── Meals set to ring on both phones ──────────────────────────────────
+
+    /** Peas on, with the meal set to ring on both. */
+    private suspend fun together(on: Boolean = true) {
+        repository.updateMealPlan(repository.data.first().meals.single().copy(ringBoth = on))
+        repository.tick("tea", listOf("peas-c0"), true)
+    }
+
+    private suspend fun Cook.has() = timers.running.first().map { it.title }
+    private suspend fun Cook.recent() = timers.past.first().map { "${it.title}: ${it.text(today, zone)}" }
+    private suspend fun bothRefresh() { mine.timers.refresh(); theirs.timers.refresh() }
+
+    @Test
+    @Decision("Meals ring on one phone unless they're set to ring on both.")
+    fun `a new meal is set to ring on one phone`() = runBlocking {
+        assertFalse(repository.data.first().meals.single().ringBoth)
+        together()
+        assertTrue(repository.data.first().meals.single().ringBoth)
+        together(on = false)
+        assertFalse(repository.data.first().meals.single().ringBoth)
+    }
+
+    @Test
+    @Decision("When a meal is set to ring on both phones, a timer set on one rings on both.")
+    fun `a timer for a meal that rings on both rings on both, once each`() = runBlocking {
+        together()
+        mine.timers.set(offer().full(now))
+        theirs.timers.refresh()
+        assertEquals(at("18:00"), theirs.phone.wake)
+
+        mine.carryOn("18:00")
+        theirs.carryOn("18:00")
+        assertEquals("Peas done", theirs.phone.showing.single().title)
+        // Nobody answers, and neither phone starts again
+        mine.timers.unanswered()
+        theirs.timers.unanswered()
+        mine.carryOn("18:01", "18:05")
+        theirs.carryOn("18:01", "18:05")
+        assertEquals(1 to 1, mine.phone.rings to theirs.phone.rings)
+    }
+
+    @Test
+    @Decision("Dismissing a timer that rings on both phones silences the other one too.")
+    fun `dismissing on either phone silences the other, or stops it ringing at all`() = runBlocking {
+        together()
+        mine.timers.set(offer().full(now))
+        theirs.timers.refresh()
+        mine.carryOn("18:00")
+        theirs.carryOn("18:00")
+        theirs.timers.dismiss()
+        mine.timers.refresh()
+        assertTrue(mine.timers.ringing.value.isEmpty() && mine.phone.showing.isEmpty())
+
+        // A phone that's a little late never starts
+        now = now.plusSeconds(1)
+        mine.timers.set(offer().full(now))
+        theirs.timers.refresh()
+        mine.carryOn("18:16")
+        mine.timers.dismiss()
+        theirs.carryOn("18:16")
+        assertEquals(1, theirs.phone.rings)
+        assertEquals("Peas done: Dismissed on the other phone at 18:16", theirs.recent().first())
+    }
+
+    @Test
+    fun `dismissing tells the other phone straight away, but only about shared timers`() = runBlocking {
+        var sent = 0
+        val timers = CookingTimers(mine.phone, repository, sync = { sent++ }, clock = { now })
+        timers.set(quickTimer(1, now))
+        now = at("17:46")
+        timers.ring()
+        sent = 0
+        timers.dismiss()
+        assertEquals(0, sent)
+        together()
+        timers.set(offer().full(now))
+        now = at("18:01")
+        timers.ring()
+        sent = 0
+        timers.dismiss()
+        assertEquals(1, sent)
+    }
+
+    @Test
+    @Decision("Quick timers ring only on the phone that set them.")
+    fun `a quick timer stays on its phone, even beside a meal that rings on both`() = runBlocking {
+        together()
+        val before = shared.docs.value
+        mine.timers.set(quickTimer(5, now, "Eggs"))
+        bothRefresh()
+        assertTrue(theirs.has().isEmpty())
+        assertEquals(before, shared.docs.value)
+    }
+
+    @Test
+    fun `cancelling, renaming and replacing a shared timer happen on both phones`() = runBlocking {
+        together()
+        mine.timers.set(offer().full(now))
+        theirs.timers.refresh()
+        theirs.timers.rename(theirs.timers.running.first().single(), "Petits pois")
+        bothRefresh()
+        assertEquals(listOf("Petits pois"), mine.has())
+
+        now = at("17:47")
+        theirs.timers.set(offer().rest())
+        bothRefresh()
+        assertEquals(1 to 1, mine.has().size to theirs.has().size)
+        assertEquals(at("17:55") to at("17:55"), mine.phone.wake to theirs.phone.wake)
+        assertEquals(mine.timers.running.first().single().id, theirs.timers.running.first().single().id)
+
+        mine.timers.cancel(mine.timers.running.first().single())
+        bothRefresh()
+        assertTrue(mine.has().isEmpty() && theirs.has().isEmpty())
+        assertEquals(listOf("Peas done: Cancelled at 17:47"), theirs.recent())
+        assertNull(theirs.phone.wake)
+    }
+
+    @Test
+    fun `time remaining moves on both phones when the done time changes`() = runBlocking {
+        together()
+        mine.timers.set(offer().rest())
+        theirs.timers.refresh()
+        repository.logTime("tea", listOf("peas-c0"), 17 * 60 + 50)
+        bothRefresh()
+        assertEquals(at("18:05") to at("18:05"), mine.phone.wake to theirs.phone.wake)
+    }
+
+    @Test
+    fun `turning the setting on or off part-way changes which phones ring`() = runBlocking {
+        together(on = false)
+        mine.timers.set(offer().full(now))
+        bothRefresh()
+        assertTrue(theirs.has().isEmpty())
+        together()
+        bothRefresh()
+        assertEquals(1, theirs.has().size)
+        together(on = false)
+        bothRefresh()
+        assertEquals(1 to 0, mine.has().size to theirs.has().size)
+        together()
+        bothRefresh()
+        assertEquals(1 to 1, mine.has().size to theirs.has().size)
+    }
+
+    @Test
+    fun `a shared timer that's over doesn't come back when its step is unticked`() = runBlocking {
+        together()
+        mine.timers.set(offer().full(now))
+        repository.tick("tea", listOf("peas-out"), true)
+        mine.timers.refresh()
+        repository.tick("tea", listOf("peas-out"), false)
+        bothRefresh()
+        assertTrue(mine.has().isEmpty() && theirs.has().isEmpty())
+    }
+
+    @Test
+    fun `a phone that opens the app hours later doesn't ring for an old timer`() = runBlocking {
+        together()
+        mine.timers.set(offer().rest())
+        repository.logTime("tea", listOf("peas-c0"), 17 * 60 + 40)
+        theirs.carryOn("20:00")
+        assertEquals(0, theirs.phone.rings)
+        assertTrue(theirs.recent().isEmpty())
+    }
+
+    @Test
+    @Decision("The app never suggests the other phone will ring until that phone has the timer.")
+    fun `a timer says whether the other phone has it`() = runBlocking {
+        suspend fun said() = mine.timers.running.first().single().otherPhone(repository.data.first())
+        together()
+        mine.timers.set(offer().full(now))
+        assertEquals("Not on the other phone yet. It needs Kitchen Sync open there.", said())
+        theirs.timers.refresh()
+        assertEquals("On both phones.", said())
+        together(on = false)
+        assertNull(said())
+    }
+
+    @Test
+    fun `saving the timers on a phone and in a backup keeps what each needs`() = runBlocking {
+        together()
+        mine.timers.set(offer().rest())
+        theirs.timers.refresh()
+        val saved = theirs.timers.running.first()
+        assertEquals(saved, decodeTimers(saved.encode()))
+        assertTrue(saved.single().theirs)
+        // Timers are for this cook, so a backup leaves them out
+        val backup = PlannerJson.parseExport(PlannerJson.export(repository.data.first())).meals.single()
+        assertTrue(backup.ringBoth && backup.timers.isEmpty())
+        assertTrue(repository.data.first().meals.single().uncooked().let { it.ringBoth && it.timers.isEmpty() })
+    }
+
+    @Test
+    fun `phones listen from half an hour before a shared meal starts until it's served`() = runBlocking {
+        suspend fun listening(time: String) = cookingTogether(repository.data.first(), today.atTime(LocalTime.parse(time))) != null
+        assertFalse(listening("17:45"))
+        repository.updateMealPlan(repository.data.first().meals.single().copy(ringBoth = true))
+        assertEquals(listOf(false, true, true, false), listOf("17:05", "17:15", "19:50", "20:10").map { listening(it) })
+        repository.tick("tea", listOf("serve"), true)
+        assertFalse(listening("17:45"))
     }
 }

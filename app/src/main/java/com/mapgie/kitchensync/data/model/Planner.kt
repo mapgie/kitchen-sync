@@ -1,5 +1,7 @@
 package com.mapgie.kitchensync.data.model
 
+import kotlinx.serialization.json.JsonObject
+
 /** What a cooking method uses. Decides which rules and limits the plan applies to it. */
 enum class MethodKind { NONE, OVEN, GRILL, HOB, MICROWAVE, OTHER }
 
@@ -109,9 +111,13 @@ data class Meal(
     val ovens: Map<String, Int> = emptyMap(),
     /** How many more meals the leftovers will make. */
     val extra: Int = 0,
+    /** Timers for this meal ring on every phone that shares it, not only the one that set them. */
+    val ringBoth: Boolean = false,
+    /** Those timers by id, as saved. alarm/SharedTimers.kt reads them. */
+    val timers: Map<String, JsonObject> = emptyMap(),
 ) {
     /** The same plan with nothing done yet, for cooking it from the beginning. */
-    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0, timers = emptyMap())
 
     fun isDone(key: String) = ticks[key] == true
     /** A tick wins, in case one phone skips a step as the other does it. */

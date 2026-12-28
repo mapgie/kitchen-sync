@@ -13,7 +13,7 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_RING -> finishLater(context) { ring() }
             // Swiping the notification away lands here too
-            ACTION_DISMISS -> (context.applicationContext as KitchenSyncApplication).cookingTimers.dismiss()
+            ACTION_DISMISS -> finishLater(context) { dismiss() }
         }
     }
 

@@ -10,9 +10,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Instant
+import java.util.UUID
 
-/** What [CookingTimers] needs from the phone it runs on. Nothing here ever reaches the other phone. */
+/** What [CookingTimers] needs from the phone it runs on. Of all this, only [id] reaches the other phone, and only with a shared timer. */
 interface TimerPhone {
+    /** Tells this phone from the others. Made up, so it says nothing about the phone or who has it. */
+    suspend fun id(): String
+
     val timers: Flow<List<CookTimer>>
     suspend fun save(timers: List<CookTimer>)
 
@@ -35,7 +39,10 @@ private val Context.timerDataStore by preferencesDataStore(name = "kitchensync_t
 class AndroidPhone(private val context: Context) : TimerPhone {
     private val key = stringPreferencesKey("timers")
     private val pastKey = stringPreferencesKey("past")
+    private val idKey = stringPreferencesKey("phone")
     private val scheduler = AlarmScheduler(context)
+
+    override suspend fun id() = context.timerDataStore.edit { if (it[idKey] == null) it[idKey] = UUID.randomUUID().toString() }[idKey]!!
 
     override val timers = context.timerDataStore.data.map { decodeTimers(it[key]) }.distinctUntilChanged()
 

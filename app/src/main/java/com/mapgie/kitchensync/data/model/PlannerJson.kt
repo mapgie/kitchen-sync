@@ -42,7 +42,7 @@ object PlannerJson {
             put("version", 1)
             put("settings", toJson(data.settings))
             put("foods", JsonArray(data.foods.map(::toJson)))
-            put("meals", JsonArray(data.meals.map(::toJson)))
+            put("meals", JsonArray(data.meals.map { toJson(it.copy(timers = emptyMap())) }))
         },
     )
 
@@ -102,6 +102,8 @@ object PlannerJson {
         }.toMap(),
         ovens = o.obj("ovens").mapNotNull { (key, value) -> value.text()?.toIntOrNull()?.let { key to it } }.toMap(),
         extra = o.num("extra")?.toInt() ?: 0,
+        ringBoth = o.flag("ringBoth"),
+        timers = o.obj("timers").mapNotNull { (id, timer) -> (timer as? JsonObject)?.let { id to it } }.toMap(),
     )
 
     fun settings(o: JsonObject): PlannerSettings {
@@ -186,10 +188,14 @@ object PlannerJson {
         put("log", JsonObject(meal.log.mapValues { JsonPrimitive(it.value) }))
         if (meal.ovens.isNotEmpty()) put("ovens", JsonObject(meal.ovens.mapValues { JsonPrimitive(it.value) }))
         put("extra", meal.extra)
+        if (meal.ringBoth) put("ringBoth", true)
+        if (meal.timers.isNotEmpty()) put("timers", JsonObject(meal.timers))
     }
 
     /** The parts of a meal its form edits. What has been done is left out so saving the form can't undo them. */
-    fun planPatch(meal: Meal) = JsonObject(toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra"))
+    fun planPatch(meal: Meal) = JsonObject(
+        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra", "timers") + ("ringBoth" to JsonPrimitive(meal.ringBoth)),
+    )
 
     private fun itemsJson(items: List<MealItem>) = JsonArray(items.map {
         buildJsonObject {

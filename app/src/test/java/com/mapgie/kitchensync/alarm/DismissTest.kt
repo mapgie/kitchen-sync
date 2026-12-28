@@ -71,7 +71,7 @@ class DismissTest {
     @Test
     fun `dismissing before the sound has started keeps it from starting`() {
         val start = runOut()
-        timers.dismiss()
+        runBlocking { timers.dismiss() }
         val service = service(start)
         assertFalse(service.isSounding)
         assertTrue(shadowOf(service).isStoppedBySelf)
