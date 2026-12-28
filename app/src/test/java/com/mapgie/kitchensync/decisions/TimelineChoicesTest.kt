@@ -6,7 +6,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import com.mapgie.kitchensync.MainActivity
@@ -57,6 +60,7 @@ class TimelineChoicesTest {
     fun `a colour and a pattern picked in Settings are the ones drawn`() {
         tap(hasText("Settings") and hasClickAction())
         openTimeline()
+        assertEquals("What starts with a pattern", listOf("Preheating", "Waiting", "Resting"), patterned())
         assertEquals(0, amountOf(TimelineColour.GOLD))
         assertTrue(amountOf(TimelineColour.PINK) > 0)
 
@@ -71,5 +75,12 @@ class TimelineChoicesTest {
         tap(hasContentDescription("Hob: dots"))
         app.waitUntil(10_000) { amountOf(TimelineColour.GOLD) < plain }
         assertTrue(amountOf(TimelineColour.GOLD) > 0)
+
+        tap(hasContentDescription("Waiting: arrows"))
+        app.waitUntil(10_000) { patterned() == listOf("Preheating", "Hob", "Resting") }
     }
+
+    /** The bars whose pattern switch is on. */
+    private fun patterned(): List<String> = app.onAllNodes(isToggleable() and isOn() and hasContentDescription(": ", substring = true))
+        .fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].first().substringBefore(":") }
 }

@@ -198,6 +198,26 @@ class WcagContrastTest {
     }
 
     @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
+    fun `accessible colours keep preheating's stripes at 3 to 1 on their tint and on the panel, in any colour`() = check {
+        val custom = listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFFB06040, 0xFFFFD580).map { it.toInt() }.flatMap { ground ->
+            listOf(false, true).map { dark ->
+                val scheme = accessibleCustomColorScheme({ buildCustomColorScheme(0f, 120f, 240f, 0, 0, 0, it, dark) }, ground)
+                "custom %08X".format(ground) to chartColorsFor(AppTheme.CUSTOM, scheme)
+            }
+        }
+        (charts(wcag = true) + custom).forEach { (label, chart) ->
+            TimelineColour.entries.forEach { colour ->
+                val look = AppPreferences(wcagMode = true, timelineColours = mapOf("OVEN_1" to colour.name)).timelineLook()
+                val c = chart.withWcagContrast().withLook(look)
+                val stripes = c.ink(BarKind.HEAT, 0, look)
+                reads("$label ${colour.title} stripes on their tint", stripes, c.fill(BarKind.HEAT, 0, look), GRAPHICS)
+                reads("$label ${colour.title} stripes on the panel", stripes, c.panel, GRAPHICS)
+            }
+        }
+    }
+
+    @Test
     fun `every colour a bar can be given stands out from its panel`() = check {
         charts(wcag = false).forEach { (label, c) ->
             TimelineColour.entries.forEach { reads("$label ${it.title} on the panel", c.shown(it), c.panel, GRAPHICS) }

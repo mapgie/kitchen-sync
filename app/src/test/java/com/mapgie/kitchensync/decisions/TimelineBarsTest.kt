@@ -7,6 +7,7 @@ import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsNode
@@ -30,6 +31,7 @@ import com.mapgie.kitchensync.ui.theme.ChartColors
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.TimelineLook
+import com.mapgie.kitchensync.ui.theme.TimelineSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -112,6 +114,22 @@ class TimelineBarsTest {
             accessible = on
             val picture = picture()
             plan.bars.forEach { bar -> assertEquals("${bar.what}, accessible colours: $on", on, hasNameAbove(bar, picture)) }
+        }
+    }
+
+    @Test
+    @Decision("Preheating's pattern is broad stripes of its oven's colour on a paler tint of it.")
+    fun `preheating has broad stripes of its oven's colour, with a tint between them`() {
+        showTimeline(TimelineLook(patterns = setOf(TimelineSlot.PREHEATING)))
+        val picture = picture()
+        val bar = plan.bars.first { it.kind == BarKind.HEAT }
+        val (top, bottom) = edges(bar, picture)
+        val along = columns(bar).let { it.first()..it.last() }.map { picture.getPixel(it, (top + bottom) / 2) }
+        val oven = colours.oven(0)
+        val tint = oven.copy(alpha = .35f).compositeOver(colours.panel)
+        listOf("stripes" to oven, "tint" to tint).forEach { (name, colour) ->
+            val share = along.count { it == colour.toArgb() } / along.size.toFloat()
+            assertTrue("The $name cover only $share of it", share > .3f)
         }
     }
 
