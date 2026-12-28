@@ -20,11 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.ui.theme.Dimens
 
 /** A scrolling form with Save always in reach at the bottom. [more] adds buttons beside Cancel. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -39,15 +39,12 @@ fun FormScreen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().imePadding()) {
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-            Arrangement.spacedBy(28.dp),
-        ) {
-            title?.let { Text(it, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium) }
-            content()
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            title?.let { ScreenTitle(it, underName = false) }
+            Column(Modifier.padding(Dimens.page), Arrangement.spacedBy(Dimens.section), content = content)
         }
-        Surface(tonalElevation = 3.dp) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.page, vertical = 8.dp)) {
                 problem?.let {
                     Text(
                         it,

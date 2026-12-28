@@ -1,7 +1,9 @@
 package com.mapgie.kitchensync.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.mapgie.kitchensync.engine.BarKind
 
@@ -9,6 +11,11 @@ import com.mapgie.kitchensync.engine.BarKind
 object PlannerColors {
     /** Text on any of the bar or category colours. */
     val onColour = Color(0xFF2B1429)
+
+    /** Text on [colour], which may have been darkened to stand out in someone's theme. */
+    fun on(colour: Color): Color =
+        if (contrastRatio(onColour, colour) >= TEXT_RATIO) onColour
+        else listOf(Color.Black, Color.White).maxBy { contrastRatio(it, colour) }
 
     /** The colours a food category can have, by the name saved with it. */
     val categories: Map<String, Color> = linkedMapOf(
@@ -26,14 +33,13 @@ object PlannerColors {
 }
 
 /**
- * The colours of the cooking chart and the panel it sits on. They mean something
- * in the plan, so they don't change with the palette, only between light and dark.
+ * The colours of the cooking chart, and of the band across the top of every screen.
  *
- * Every bar colour has at least 3:1 contrast with [panel], and at least 4.5:1 with
- * the [PlannerColors.onColour] text used on labels.
+ * The bars mean something in the plan, so each oven keeps its colour whatever the
+ * theme. What they sit on follows the theme: see [inTheme].
  */
 data class ChartColors(
-    /** Behind the whole chart, and behind the date on the Meals screen. */
+    /** The band across the top of every screen, and behind the whole chart. */
     val deck: Color,
     val onDeck: Color,
     /** The starting time and other highlights on [deck]. */
@@ -60,6 +66,31 @@ data class ChartColors(
         BarKind.WAIT -> wait
         BarKind.REST -> rest
         BarKind.PREP -> prep
+    }
+
+    /**
+     * This chart on [scheme]'s own backgrounds. A bar only changes if it would be hard
+     * to see there, and then only in how light it is, so an orange oven stays orange.
+     */
+    fun inTheme(scheme: ColorScheme, deck: Color): ChartColors {
+        val dark = scheme.background.luminance() < 0.5f
+        val panel = scheme.surface
+        val ground = worstGround(listOf(deck, panel), dark)
+        fun Color.visible() = adjustedForContrast(panel, BAR_RATIO, darken = !dark)
+        return copy(
+            deck = deck,
+            onDeck = scheme.onBackground.adjustedForContrast(ground, TEXT_RATIO, darken = !dark),
+            accent = scheme.primary.adjustedForContrast(ground, TEXT_RATIO, darken = !dark),
+            panel = panel,
+            ovens = ovens.map { it.visible() },
+            hob = hob.visible(),
+            grill = grill.visible(),
+            microwave = microwave.visible(),
+            other = other.visible(),
+            wait = wait.visible(),
+            rest = rest.visible(),
+            prep = prep.visible(),
+        )
     }
 
     /** The same chart for "WCAG accessible colours": its text reads at 7:1 on both grounds. */
@@ -102,6 +133,15 @@ internal val DarkChartColors = ChartColors(
     rest = Color(0xFFA3929F),
     prep = Color(0xFFE8C9A0),
 )
+
+/** The chart and top band for a theme. */
+fun chartColorsFor(theme: AppTheme, scheme: ColorScheme): ChartColors {
+    val dark = scheme.background.luminance() < 0.5f
+    // Peach & Lilac has a colour for each half of its name, and the light one leads with peach
+    val peach = theme == AppTheme.PEACH_LILAC || theme == AppTheme.PEACH_LILAC_SYSTEM
+    val tint = if (peach && !dark) scheme.tertiaryContainer else scheme.primaryContainer
+    return (if (dark) DarkChartColors else LightChartColors).inTheme(scheme, lerp(scheme.background, tint, .55f))
+}
 
 val LocalChartColors = staticCompositionLocalOf { LightChartColors }
 

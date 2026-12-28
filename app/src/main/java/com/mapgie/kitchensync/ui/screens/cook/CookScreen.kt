@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
@@ -57,7 +59,7 @@ import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.SoftText
-import com.mapgie.kitchensync.ui.components.TimeDialog
+import com.mapgie.kitchensync.ui.components.TimeEntry
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.day
@@ -70,6 +72,7 @@ import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlin.math.ceil
 
 private const val SERVE_KEY = "serve"
@@ -142,7 +145,8 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
     val today = now.toLocalDate()
     val progress = progress(plan, meal, now)
     var selected by remember(meal.id) { mutableStateOf<String?>(null) }
-    var timing by remember(meal.id) { mutableStateOf<PlanJob?>(null) }
+    // The job whose real time is being entered, by its keys, because a new time makes new jobs
+    var timing by rememberSaveable(meal.id) { mutableStateOf<String?>(null) }
     val leftovers = leftoversText(meal, today)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -177,17 +181,27 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
                 Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
             )
         }
-        items(plan.jobs, key = { it.keys.joinToString("|") }) { job ->
+        items(plan.jobs, key = { it.id }) { job ->
             StepRow(
                 title = job.title,
                 detail = job.detail,
                 done = job.keys.all { meal.ticks[it] == true },
                 onTick = { viewModel.tick(meal.id, job.keys, it) },
                 time = clockTime(plan.serve, job.before),
-                onTime = { timing = job },
+                onTime = { timing = job.id.takeIf { it != timing } },
                 logged = job.logged,
                 status = if (job != progress.next) null else if (job.before == progress.left) "Now" else "Next",
                 oven = job.oven?.takeIf { plan.ovens.size > 1 }?.let { it to plan.ovens[it].name },
+                timeEditor = if (timing != job.id) null else {
+                    {
+                        RealTime(
+                            minuteOfDay = (plan.serve - job.before).mod(24 * 60),
+                            logged = job.logged,
+                            onLog = { viewModel.logTime(meal.id, job.keys, it); timing = null },
+                            onCancel = { timing = null },
+                        )
+                    }
+                },
             )
         }
         item {
@@ -200,22 +214,16 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
         }
         item { Afterwards(data, meal, viewModel) }
     }
+}
 
-    timing?.let { job ->
-        fun log(minuteOfDay: Int?) {
-            viewModel.logTime(meal.id, job.keys, minuteOfDay)
-            timing = null
-        }
-        TimeDialog(
-            title = "When did you do this?",
-            minuteOfDay = (plan.serve - job.before).mod(24 * 60),
-            onDone = ::log,
-            onDismiss = { timing = null },
-            extra = {
-                if (job.logged) TextButton(onClick = { log(null) }) { Text("Remove") }
-                TextButton(onClick = { LocalDateTime.now().let { log(it.hour * 60 + it.minute) } }) { Text("Just now") }
-            },
-        )
+private val PlanJob.id get() = keys.joinToString("|")
+
+/** Opens under a step to enter when it really happened. [onLog] gets null to take the time away again. */
+@Composable
+private fun RealTime(minuteOfDay: Int, logged: Boolean, onLog: (Int?) -> Unit, onCancel: () -> Unit) {
+    TimeEntry("I did this at", minuteOfDay, onLog, onCancel, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+        OutlinedButton(onClick = { LocalTime.now().let { onLog(it.hour * 60 + it.minute) } }) { Text("Just now") }
+        if (logged) OutlinedButton(onClick = { onLog(null) }) { Text("Remove") }
     }
 }
 
@@ -245,7 +253,7 @@ private fun Deck(
     onSelect: (PlanBar?) -> Unit,
 ) {
     val colours = LocalChartColors.current
-    var choosingServe by rememberSaveable { mutableStateOf(false) }
+    var choosingServe by rememberSaveable(meal.id) { mutableStateOf(false) }
     Surface(color = colours.deck, contentColor = colours.onDeck) {
         Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
             Card {
@@ -260,7 +268,21 @@ private fun Deck(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 BigTime("Start at", clockTime(plan.serve, plan.start), highlight = true)
                 BigTime("Serve at", clockTime(plan.serve, 0), highlight = false)
-                TextButton(onClick = { choosingServe = true }) { Text("Change", color = colours.accent) }
+                TextButton(
+                    onClick = { choosingServe = !choosingServe },
+                    Modifier.semantics {
+                        contentDescription = "Change serving time"
+                        stateDescription = if (choosingServe) "Open" else "Closed"
+                    },
+                ) { Text("Change", color = colours.accent) }
+            }
+            if (choosingServe) {
+                TimeEntry(
+                    label = "Serve at",
+                    minuteOfDay = plan.serve,
+                    onSave = { viewModel.setServe(meal.id, clockTime(it, 0)); choosingServe = false },
+                    onCancel = { choosingServe = false },
+                )
             }
             Text(
                 progress.text,
@@ -270,14 +292,6 @@ private fun Deck(
             )
             PlanChart(plan, degrees(data.settings.kitchen), progress.left, selected, onSelect)
         }
-    }
-    if (choosingServe) {
-        TimeDialog(
-            title = "Serve at",
-            minuteOfDay = plan.serve,
-            onDone = { viewModel.setServe(meal.id, clockTime(it, 0)); choosingServe = false },
-            onDismiss = { choosingServe = false },
-        )
     }
 }
 
@@ -340,7 +354,7 @@ private fun HowMuch(data: PlannerData, meal: Meal, plan: MealPlan, today: LocalD
     }
 }
 
-/** One thing to do. With [onTime], the time can be tapped to enter the real one. */
+/** One thing to do. With [onTime], the time can be tapped to enter the real one in [timeEditor]. */
 @Composable
 private fun StepRow(
     title: String,
@@ -352,39 +366,42 @@ private fun StepRow(
     logged: Boolean = false,
     status: String? = null,
     oven: Pair<Int, String>? = null,
+    timeEditor: (@Composable () -> Unit)? = null,
 ) {
     val colours = LocalChartColors.current
     val highlight = if (status != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
     Column {
-        Row(
-            Modifier.fillMaxWidth()
-                .background(highlight, if (status != null) RoundedCornerShape(16.dp) else RoundedCornerShape(0.dp))
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-        ) {
-            Checkbox(done, onTick, Modifier.semantics { contentDescription = title })
-            when {
-                time == null -> Unit
-                onTime == null -> Text(time, Modifier.width(76.dp).padding(start = 12.dp, top = 12.dp), style = MaterialTheme.typography.titleMedium)
-                else -> TextButton(
-                    onTime,
-                    Modifier.width(76.dp).heightIn(min = 48.dp).semantics { contentDescription = "$time, $title. Enter the real time" },
-                    contentPadding = PaddingValues(4.dp),
-                ) {
-                    Text(time, style = MaterialTheme.typography.titleMedium, textDecoration = TextDecoration.Underline)
+        Column(Modifier.background(highlight, if (status != null) RoundedCornerShape(16.dp) else RoundedCornerShape(0.dp))) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+                Checkbox(done, onTick, Modifier.semantics { contentDescription = title })
+                when {
+                    time == null -> Unit
+                    onTime == null -> Text(time, Modifier.width(76.dp).padding(start = 12.dp, top = 12.dp), style = MaterialTheme.typography.titleMedium)
+                    else -> TextButton(
+                        onTime,
+                        Modifier.width(76.dp).heightIn(min = 48.dp).semantics {
+                            contentDescription = "$time, $title. Enter the real time"
+                            stateDescription = if (timeEditor != null) "Open" else "Closed"
+                        },
+                        contentPadding = PaddingValues(4.dp),
+                    ) {
+                        Text(time, style = MaterialTheme.typography.titleMedium, textDecoration = TextDecoration.Underline)
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, bottom = 8.dp, end = 12.dp), Arrangement.spacedBy(2.dp)) {
+                    status?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+                    Text(
+                        title,
+                        Modifier.alpha(if (done) .7f else 1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        textDecoration = if (done) TextDecoration.LineThrough else null,
+                    )
+                    if (logged) Text("Your time", style = MaterialTheme.typography.labelLarge)
+                    if (detail.isNotEmpty()) SoftText(detail)
+                    oven?.let { (index, name) -> ColourLabel(name, colours.oven(index)) }
                 }
             }
-            Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, bottom = 8.dp, end = 12.dp), Arrangement.spacedBy(2.dp)) {
-                status?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
-                Text(
-                    title,
-                    Modifier.alpha(if (done) .7f else 1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    textDecoration = if (done) TextDecoration.LineThrough else null,
-                )
-                if (logged) Text("Your time", style = MaterialTheme.typography.labelLarge)
-                if (detail.isNotEmpty()) SoftText(detail)
-                oven?.let { (index, name) -> ColourLabel(name, colours.oven(index)) }
-            }
+            timeEditor?.invoke()
         }
         HorizontalDivider()
     }

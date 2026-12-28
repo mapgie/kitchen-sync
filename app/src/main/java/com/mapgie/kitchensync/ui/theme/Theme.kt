@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -59,21 +60,29 @@ fun KitchenSyncTheme(
         else                  -> appTheme.isDark
     }
 
-    val chartColors = (if (effectivelyDark) DarkChartColors else LightChartColors)
+    val chartColors = chartColorsFor(appTheme, colorScheme)
         .let { if (wcag) it.withWcagContrast() else it }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            WindowCompat.getInsetsController(window, view)
-                .isAppearanceLightStatusBars = !effectivelyDark
+            // The phone's own bars carry on from the band at the top and the tabs at the bottom
+            @Suppress("DEPRECATION")
+            window.statusBarColor = chartColors.deck.toArgb()
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = colorScheme.surfaceContainer.toArgb()
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !effectivelyDark
+                isAppearanceLightNavigationBars = !effectivelyDark
+            }
         }
     }
 
     MaterialTheme(
         colorScheme = colorScheme,
         typography  = KitchenSyncTypography,
+        shapes      = KitchenSyncShapes,
     ) {
         CompositionLocalProvider(
             LocalChartColors provides chartColors,

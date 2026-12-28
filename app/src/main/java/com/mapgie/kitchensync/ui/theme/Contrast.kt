@@ -10,6 +10,12 @@ import androidx.compose.ui.graphics.luminance
 /** What text is lifted to when "WCAG accessible colours" is on (AAA). */
 const val WCAG_TEXT_RATIO = 7f
 
+/** The least any text should have (AA). */
+const val TEXT_RATIO = 4.5f
+
+/** The least a bar on the chart should have against what's behind it. */
+const val BAR_RATIO = 3f
+
 /** WCAG 2.x contrast ratio between two opaque colours, 1..21. */
 fun contrastRatio(a: Color, b: Color): Float {
     val la = a.luminance() + 0.05f
