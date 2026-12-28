@@ -1,22 +1,22 @@
 package com.mapgie.kitchensync.ui.screens.cook
 
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import com.mapgie.kitchensync.engine.BarKind
 import com.mapgie.kitchensync.engine.BarSpan
-import com.mapgie.kitchensync.ui.components.pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
-/** With "WCAG accessible colours" on, the cooking chart can be read without its colours. */
+/** The names above the timeline's bars, with "WCAG accessible colours" on. */
 class BarLabelsTest {
 
-    @Test
-    fun `every kind of section has a pattern no other kind has`() {
-        assertEquals(BarKind.entries.size, BarKind.entries.map { it.pattern }.toSet().size)
-    }
+    @get:Rule val decisions = ProtectsDecisions()
 
     @Test
+    @Decision("With \"WCAG accessible colours\" on, nothing is told apart by colour alone.")
     fun `every kind of section has a name and a short name no other kind has`() {
         assertEquals(BarKind.entries.size, BarKind.entries.map { it.title }.toSet().size)
         assertEquals(BarKind.entries.size, BarKind.entries.map { it.shortTitle }.toSet().size)

@@ -4,9 +4,13 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import com.mapgie.kitchensync.data.preferences.AppPreferences
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import com.mapgie.kitchensync.engine.BarKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -19,6 +23,8 @@ import org.junit.Test
  * chart and the band across the top of each screen in every palette.
  */
 class WcagContrastTest {
+
+    @get:Rule val decisions = ProtectsDecisions()
 
     private companion object {
         const val AAA_TEXT = 7f
@@ -66,6 +72,7 @@ class WcagContrastTest {
     )
 
     @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
     fun `accessible colours keep every text colour at 7 to 1 on every ground`() = check {
         cases.forEach { case ->
             val scheme = case.accessible
@@ -76,6 +83,7 @@ class WcagContrastTest {
     }
 
     @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
     fun `accessible colours keep text on coloured containers at 7 to 1`() = check {
         cases.forEach { case ->
             val s = case.accessible
@@ -87,6 +95,7 @@ class WcagContrastTest {
     }
 
     @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
     fun `accessible colours keep button labels at 4 and a half to 1`() = check {
         cases.forEach { case ->
             val s = case.accessible
@@ -98,6 +107,7 @@ class WcagContrastTest {
     }
 
     @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
     fun `accessible colours keep outlines at 4 and a half to 1 on every ground`() = check {
         cases.forEach { case ->
             val s = case.accessible
@@ -106,6 +116,7 @@ class WcagContrastTest {
     }
 
     @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
     fun `accessible colours keep the chart's text at 7 to 1`() = check {
         charts(wcag = true).forEach { (label, chart) ->
             val c = chart.withWcagContrast()
@@ -113,6 +124,30 @@ class WcagContrastTest {
                 reads("$label onDeck on $name", c.onDeck, ground, AAA_TEXT)
                 reads("$label accent on $name", c.accent, ground, AAA_TEXT)
             }
+        }
+    }
+
+    @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
+    fun `accessible colours work on custom themes too, whatever colours were picked`() = check {
+        val picks = listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFFFF1493, 0xFF00FF22, 0xFF0018F0, 0xFFFFD580).map { it.toInt() }
+        val backgrounds = picks + listOf(0, 0xFFB06040.toInt(), 0xFF5A7A5A.toInt(), 0xFFA0A0A0.toInt())
+        for (isDark in listOf(false, true)) for (background in backgrounds) for (pick in picks) {
+            val label = "custom %s, background %08X, colour %08X".format(if (isDark) "dark" else "light", background, pick)
+            val s = accessibleCustomColorScheme({ buildCustomColorScheme(0f, 120f, 240f, pick, pick, pick, it, isDark) }, background)
+            s.textRoles().forEach { (role, colour) ->
+                s.grounds().forEach { (name, ground) -> reads("$label $role on $name", colour, ground, AAA_TEXT) }
+            }
+            reads("$label onPrimary", s.onPrimary, s.primary, AA_TEXT)
+            reads("$label onError", s.onError, s.error, AA_TEXT)
+            reads("$label onPrimaryContainer", s.onPrimaryContainer, s.primaryContainer, AAA_TEXT)
+            reads("$label onSecondaryContainer", s.onSecondaryContainer, s.secondaryContainer, AAA_TEXT)
+            val c = chartColorsFor(AppTheme.CUSTOM, s).withWcagContrast()
+            listOf("deck" to c.deck, "panel" to c.panel).forEach { (name, ground) ->
+                reads("$label chart text on $name", c.onDeck, ground, AAA_TEXT)
+                reads("$label accent on $name", c.accent, ground, AAA_TEXT)
+            }
+            TimelineColour.entries.forEach { reads("$label ${it.title} bar", c.shown(it), c.panel, GRAPHICS) }
         }
     }
 
@@ -140,11 +175,32 @@ class WcagContrastTest {
     @Test
     fun `every chart bar stands out from its panel and carries readable labels`() = check {
         charts(wcag = false).forEach { (label, c) ->
-            val bars = BarKind.entries.map { it.name to c.bar(it, oven = 0) } + (0..2).map { "oven $it" to c.oven(it) }
+            val bars = BarKind.entries.map { it.name to c.bar(it, oven = 0) } + (0..4).map { "oven $it" to c.oven(it) }
             bars.forEach { (name, colour) ->
                 reads("$label $name on the panel", colour, c.panel, GRAPHICS)
                 reads("$label text on $name", PlannerColors.on(colour), colour, AA_TEXT)
             }
+        }
+    }
+
+    @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
+    fun `accessible colours keep every bar at 3 to 1, even with its pattern off`() = check {
+        val names = TimelineSlot.entries.map { it.name }.toSet()
+        val plain = AppPreferences(wcagMode = true).withTimelinePatterns(names, false).timelineLook()
+        charts(wcag = true).forEach { (label, chart) ->
+            val c = chart.withWcagContrast()
+            BarKind.entries.forEach { kind ->
+                (0..4).forEach { oven -> reads("$label $kind $oven on the panel", c.fill(kind, oven, plain), c.panel, GRAPHICS) }
+            }
+            TimelineColour.entries.forEach { reads("$label ${it.title} on the panel", c.shown(it), c.panel, GRAPHICS) }
+        }
+    }
+
+    @Test
+    fun `every colour a bar can be given stands out from its panel`() = check {
+        charts(wcag = false).forEach { (label, c) ->
+            TimelineColour.entries.forEach { reads("$label ${it.title} on the panel", c.shown(it), c.panel, GRAPHICS) }
         }
     }
 
@@ -172,7 +228,7 @@ class WcagContrastTest {
     fun `an oven keeps its colour in every palette`() {
         charts(wcag = false).forEach { (label, chart) ->
             val base = if (chart.deck.toHsl()[2] < .5f) DarkChartColors else LightChartColors
-            (0..2).forEach { oven -> assertEquals("$label oven $oven", base.oven(oven).toHsl()[0], chart.oven(oven).toHsl()[0], 2f) }
+            (0..4).forEach { oven -> assertEquals("$label oven $oven", base.oven(oven).toHsl()[0], chart.oven(oven).toHsl()[0], 2f) }
         }
     }
 

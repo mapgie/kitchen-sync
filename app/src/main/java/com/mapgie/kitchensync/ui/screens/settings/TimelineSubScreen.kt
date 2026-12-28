@@ -64,7 +64,7 @@ import com.mapgie.kitchensync.ui.theme.TimelineSlot
 /** A bar that can be given a look, with what it's called in this kitchen. */
 internal data class TimelineRow(val slot: TimelineSlot, val name: String, val kind: BarKind, val oven: Int? = null)
 
-/** The bars this kitchen can have. Ovens past the third share a look, so they share a row. */
+/** The bars this kitchen can have. Ovens past the fifth share a look, so they share a row. */
 internal fun timelineRows(ovens: List<String>): List<TimelineRow> {
     val ovenRows = ovens.indices.groupBy { TimelineSlot.oven(it) }
         .map { (slot, sharing) -> TimelineRow(slot, sharing.joinToString(" and ") { ovens[it] }, BarKind.OVEN, sharing.first()) }
@@ -133,10 +133,15 @@ fun TimelineSubScreen(
                     )
                 }
             }
-            if (look.chosen.isNotEmpty()) {
-                TextButton(onUsualColours, Modifier.padding(horizontal = Dimens.page)) { Text("Use the usual colours") }
+            Column {
+                SoftText(
+                    "Tap a bar to change its colour. Its switch turns the pattern on or off. These are only for this phone.",
+                    Modifier.padding(horizontal = Dimens.page + Dimens.line),
+                )
+                if (look.chosen.isNotEmpty()) {
+                    TextButton(onUsualColours, Modifier.padding(horizontal = Dimens.line)) { Text("Use the usual colours") }
+                }
             }
-            SoftText("These are only for this phone.", Modifier.padding(horizontal = Dimens.page + Dimens.line))
         }
     }
 }

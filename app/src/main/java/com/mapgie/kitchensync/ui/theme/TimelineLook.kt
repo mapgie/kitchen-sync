@@ -14,9 +14,9 @@ enum class TimelineColour(val title: String, internal val light: Color, internal
     VIOLET("Violet", Color(0xFF9179DB), Color(0xFFB3A0F0)),
     BLUE("Blue", Color(0xFF5F8FD8), Color(0xFF93B8F0)),
     TEAL("Teal", Color(0xFF359BA3), Color(0xFF7CD0D4)),
-    GREEN("Green", Color(0xFF7F9A35), Color(0xFFB9E37C)),
+    GREEN("Green", Color(0xFF3B9B6B), Color(0xFF5CBF85)),
+    OLIVE("Olive", Color(0xFF7F9A35), Color(0xFFB9E37C)),
     GOLD("Gold", Color(0xFFAD8700), Color(0xFFF5D060)),
-    BROWN("Brown", Color(0xFFB0854A), Color(0xFFE8C9A0)),
     TAUPE("Taupe", Color(0xFF9C8C88), Color(0xFFA3929F)),
     GREY("Grey", Color(0xFF8A828C), Color(0xFFF1E9F0)),
 }
@@ -34,6 +34,8 @@ enum class BarPattern(val title: String) {
     CHECKED("Checks"),
     ARROWS("Arrows"),
     LEVEL("Level stripes"),
+    CROSSED("Crossed stripes"),
+    RINGS("Rings"),
 }
 
 /**
@@ -48,19 +50,21 @@ enum class TimelineSlot(
     OVEN_1(TimelineColour.ORANGE, BarPattern.DASHES),
     OVEN_2(TimelineColour.VIOLET, BarPattern.DOUBLE_DASHES),
     OVEN_3(TimelineColour.TEAL, BarPattern.TRIPLE_DASHES),
+    OVEN_4(TimelineColour.GOLD, BarPattern.CROSSED),
+    OVEN_5(TimelineColour.RED, BarPattern.RINGS),
     PREHEATING(null, BarPattern.DIAGONAL),
     HOB(TimelineColour.PINK, BarPattern.DOTS),
-    GRILL(TimelineColour.GREEN, BarPattern.UPRIGHT),
+    GRILL(TimelineColour.OLIVE, BarPattern.UPRIGHT),
     MICROWAVE(TimelineColour.BLUE, BarPattern.ZIGZAG),
     OTHER(TimelineColour.GREY, BarPattern.PLUSES),
-    PREP(TimelineColour.BROWN, BarPattern.CHECKED),
+    PREP(TimelineColour.GREEN, BarPattern.CHECKED),
     WAITING(TimelineColour.MAUVE, BarPattern.ARROWS),
     RESTING(TimelineColour.TAUPE, BarPattern.LEVEL);
 
     companion object {
-        val ovens = listOf(OVEN_1, OVEN_2, OVEN_3)
+        val ovens = listOf(OVEN_1, OVEN_2, OVEN_3, OVEN_4, OVEN_5)
 
-        /** A fourth oven looks like the first. */
+        /** A sixth oven looks like the first. */
         fun oven(index: Int): TimelineSlot = ovens[index % ovens.size]
 
         fun of(kind: BarKind, oven: Int?): TimelineSlot = when (kind) {
@@ -82,7 +86,12 @@ data class TimelineLook(
     /** Only the colours that aren't the usual ones. */
     val chosen: Map<TimelineSlot, TimelineColour> = emptyMap(),
     val patterns: Set<TimelineSlot> = emptySet(),
+    /** Draws preheating as strong as its oven, because the paler shade is under 3:1. */
+    val fullStrength: Boolean = false,
 ) {
+    /** What a bar is filled with, or null for a plain one. */
+    fun pattern(kind: BarKind, oven: Int?): BarPattern? = TimelineSlot.of(kind, oven).let { slot -> slot.pattern.takeIf { slot in patterns } }
+
     fun colour(slot: TimelineSlot): TimelineColour? = slot.usualColour?.let { chosen[slot] ?: it }
 
     /**
@@ -106,6 +115,7 @@ fun AppPreferences.timelineLook(): TimelineLook {
             if (known != null && picked != null) known to picked else null
         }.toMap(),
         patterns = if (wcagMode) TimelineSlot.entries.toSet() - timelinePatternsOff.slots() else timelinePatternsOn.slots(),
+        fullStrength = wcagMode,
     )
 }
 

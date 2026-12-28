@@ -42,7 +42,12 @@ data class AppPreferences(
     // Timeline: bars whose pattern was turned off, used while wcagMode is on
     val timelinePatternsOff: Set<String> = emptySet(),
     // Add more user-configurable preferences here
-)
+) {
+    /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
+    fun withTimelinePatterns(bars: Set<String>, on: Boolean): AppPreferences =
+        if (wcagMode) copy(timelinePatternsOff = if (on) timelinePatternsOff - bars else timelinePatternsOff + bars)
+        else copy(timelinePatternsOn = if (on) timelinePatternsOn + bars else timelinePatternsOn - bars)
+}
 
 /** Where this household's shared database is. Typed in on each phone, and never part of the app itself. */
 data class SharingPreferences(
@@ -163,9 +168,13 @@ class AppPreferencesStore(private val context: Context) {
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
     suspend fun setTimelinePatterns(bars: Set<String>, on: Boolean) {
         context.prefsDataStore.edit { prefs ->
-            val (key, listed) = if (prefs[Keys.WCAG_MODE] == true) Keys.TIMELINE_PATTERNS_OFF to !on else Keys.TIMELINE_PATTERNS_ON to on
-            val now = prefs[key].orEmpty()
-            prefs[key] = if (listed) now + bars else now - bars
+            val picked = AppPreferences(
+                wcagMode = prefs[Keys.WCAG_MODE] ?: false,
+                timelinePatternsOn = prefs[Keys.TIMELINE_PATTERNS_ON].orEmpty(),
+                timelinePatternsOff = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
+            ).withTimelinePatterns(bars, on)
+            prefs[Keys.TIMELINE_PATTERNS_ON] = picked.timelinePatternsOn
+            prefs[Keys.TIMELINE_PATTERNS_OFF] = picked.timelinePatternsOff
         }
     }
 

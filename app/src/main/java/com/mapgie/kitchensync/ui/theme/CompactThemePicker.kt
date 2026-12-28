@@ -275,14 +275,10 @@ fun CompactThemePicker(
             }
         }
 
-        // ── WCAG toggle (custom colours stay exact, but still get the patterns) ───
+        // ── WCAG toggle (custom themes too) ───
         SwitchRow(
             label           = "WCAG accessible colours",
-            supportingText  = if (isCustom) {
-                "Adds patterns and names to the timeline, so nothing relies on colour. Your own colours stay as you picked them"
-            } else {
-                "Increases contrast, and adds patterns and names to the timeline so nothing relies on colour"
-            },
+            supportingText  = "Lifts every text colour to 7:1 on its background, on custom themes too, and adds patterns and names to the timeline",
             checked         = wcagMode,
             onCheckedChange = onWcagToggled,
         )

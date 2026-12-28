@@ -32,6 +32,9 @@ object PlannerColors {
     )
 }
 
+/** How much of the panel shows through plain preheating. */
+private const val PALE = .45f
+
 /**
  * The colours of the cooking chart, and of the band across the top of every screen.
  *
@@ -54,9 +57,16 @@ data class ChartColors(
     fun bar(kind: BarKind, oven: Int?): Color =
         if (kind == BarKind.HEAT) oven(oven ?: 0) else bars.getValue(TimelineSlot.of(kind, oven))
 
+    /** The colour a bar is filled with. Plain preheating is paler than its oven, so the two can be told apart. */
+    fun fill(kind: BarKind, oven: Int?, look: TimelineLook): Color {
+        val colour = bar(kind, oven)
+        val paler = kind == BarKind.HEAT && !look.fullStrength && look.pattern(kind, oven) == null
+        return if (paler) lerp(colour, panel, PALE) else colour
+    }
+
     /** [colour] as a bar shows it here: changed only if it would be hard to see, and then only in how light it is. */
     fun shown(colour: TimelineColour): Color {
-        val dark = panel.luminance() < 0.5f
+        val dark = panel.needsLightText()
         return (if (dark) colour.dark else colour.light).adjustedForContrast(panel, BAR_RATIO, darken = !dark)
     }
 
@@ -69,8 +79,8 @@ data class ChartColors(
      * to see there, and then only in how light it is, so an orange oven stays orange.
      */
     fun inTheme(scheme: ColorScheme, deck: Color): ChartColors {
-        val dark = scheme.background.luminance() < 0.5f
         val panel = scheme.surface
+        val dark = panel.needsLightText()
         val ground = worstGround(listOf(deck, panel), dark)
         fun Color.visible() = adjustedForContrast(panel, BAR_RATIO, darken = !dark)
         return copy(
@@ -82,11 +92,15 @@ data class ChartColors(
         )
     }
 
-    /** The same chart for "WCAG accessible colours": its text reads at 7:1 on both grounds. */
+    /** This chart for "WCAG accessible colours": its text reads at 7:1 on both grounds. */
     fun withWcagContrast(): ChartColors {
-        val dark = deck.luminance() < 0.5f
-        val ground = worstGround(listOf(deck, panel), dark)
+        val dark = panel.needsLightText()
+        // A band that no text can read well on moves towards the panel, which some can
+        val clear = (0..10).map { lerp(deck, panel, it / 10f) }
+            .first { it.needsLightText() == dark && it.bestTextRatio() >= WCAG_TEXT_RATIO || it == panel }
+        val ground = worstGround(listOf(clear, panel), dark)
         return copy(
+            deck = clear,
             onDeck = onDeck.adjustedForContrast(ground, WCAG_TEXT_RATIO, darken = !dark),
             accent = accent.adjustedForContrast(ground, WCAG_TEXT_RATIO, darken = !dark),
         )

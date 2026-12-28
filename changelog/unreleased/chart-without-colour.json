@@ -1,10 +1,15 @@
 {
   "bump": "minor",
   "added": [
-    "WCAG accessible colours now makes the Cook screen readable without colour: oven, hob, grill, microwave, prep, waiting, resting and preheating each get their own pattern in the timeline and its key, with their name above each section"
+    "Timeline settings: pick the colour of each oven, the hob, the grill, prep, waiting and every other bar, and turn on a pattern for any of them or all at once. They're kept on each phone",
+    "WCAG accessible colours now makes the timeline readable without colour, with a pattern for every bar and its name above it"
   ],
   "changed": [
-    "WCAG accessible colours also outlines category and oven labels, and shows the timeline's patterns beside each food's cooking stages",
-    "The WCAG accessible colours switch now shows for custom themes too, where it adds the patterns and leaves your colours alone"
+    "WCAG accessible colours now works on custom themes too, and outlines category and oven labels",
+    "Timeline bars start as plain colours. Preheating is a paler version of its oven's colour, instead of striped"
+  ],
+  "fixed": [
+    "A fourth and fifth oven now have their own colours, instead of repeating the first two",
+    "Custom themes with a dark background in light mode, or the reverse, now get cards that match"
   ]
 }

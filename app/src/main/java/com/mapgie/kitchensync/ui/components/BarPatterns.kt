@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.engine.BarKind
 import com.mapgie.kitchensync.ui.theme.BarPattern
@@ -22,10 +21,6 @@ import com.mapgie.kitchensync.ui.theme.ChartColors
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.LocalTimelineLook
 import com.mapgie.kitchensync.ui.theme.TimelineLook
-import com.mapgie.kitchensync.ui.theme.TimelineSlot
-
-/** How much of the ground shows through preheating, so it's paler than its oven. */
-private const val PALE = .45f
 
 /**
  * A bar filled with [colour], and [pattern] in [ink], the colour behind it, if it has one.
@@ -44,6 +39,13 @@ private fun DrawScope.drawPatterned(pattern: BarPattern?, colour: Color, ink: Co
             BarPattern.TRIPLE_DASHES -> dashes(area, ink, line, rows = 3)
             BarPattern.DIAGONAL -> along(area.left - area.height / 2, area.right, step) { x ->
                 drawLine(ink, Offset(x, area.bottom), Offset(x + area.height / 2, area.top), line)
+            }
+            BarPattern.CROSSED -> along(area.left - area.height, area.right, step * 1.4f) { x ->
+                drawLine(ink, Offset(x, area.bottom), Offset(x + area.height, area.top), line * .8f)
+                drawLine(ink, Offset(x, area.top), Offset(x + area.height, area.bottom), line * .8f)
+            }
+            BarPattern.RINGS -> along(area.left + area.height / 2, area.right, area.height * .8f) { x ->
+                drawCircle(ink, area.height * .27f, Offset(x, area.center.y), style = Stroke(line))
             }
             BarPattern.PLUSES -> along(area.left + step * .7f, area.right, step * 1.3f) { x ->
                 along(area.top + area.height / 4, area.bottom, area.height / 2) { y ->
@@ -124,11 +126,7 @@ fun DrawScope.drawTimelineBar(
     size: Size,
     corner: CornerRadius,
 ) {
-    val slot = TimelineSlot.of(kind, oven)
-    val pattern = slot.pattern.takeIf { slot in look.patterns }
-    val colour = colours.bar(kind, oven)
-    val shade = if (kind == BarKind.HEAT && pattern == null) lerp(colour, colours.panel, PALE) else colour
-    drawPatterned(pattern, shade, colours.panel, origin, size, corner)
+    drawPatterned(look.pattern(kind, oven), colours.fill(kind, oven, look), colours.panel, origin, size, corner)
 }
 
 /** A small sample of a bar, to go beside its name. */
