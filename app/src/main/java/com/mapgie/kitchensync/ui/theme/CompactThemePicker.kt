@@ -279,9 +279,9 @@ fun CompactThemePicker(
         SwitchRow(
             label           = "WCAG accessible colours",
             supportingText  = if (isCustom) {
-                "Adds patterns and words to the cooking chart, so nothing relies on colour. Your own colours stay as you picked them"
+                "Adds patterns and words to the cooking timeline, so nothing relies on colour. Your own colours stay as you picked them"
             } else {
-                "Increases contrast, and adds patterns and words to the cooking chart so nothing relies on colour"
+                "Increases contrast, and adds patterns and words to the cooking timeline so nothing relies on colour"
             },
             checked         = wcagMode,
             onCheckedChange = onWcagToggled,

@@ -1,10 +1,10 @@
 {
   "bump": "minor",
   "added": [
-    "WCAG accessible colours now makes the Cook screen readable without colour: oven, hob, grill, microwave, prep, waiting, resting and preheating each get their own pattern in the chart and key, with their name above each section"
+    "WCAG accessible colours now makes the Cook screen readable without colour: oven, hob, grill, microwave, prep, waiting, resting and preheating each get their own pattern in the timeline and its key, with their name above each section"
   ],
   "changed": [
-    "WCAG accessible colours also outlines category and oven labels, and shows the chart's patterns beside each food's cooking stages",
+    "WCAG accessible colours also outlines category and oven labels, and shows the timeline's patterns beside each food's cooking stages",
     "The WCAG accessible colours switch now shows for custom themes too, where it adds the patterns and leaves your colours alone"
   ]
 }

@@ -22,11 +22,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +64,7 @@ import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.theme.ChartColors
 import com.mapgie.kitchensync.ui.theme.LocalBeyondColour
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import kotlin.math.ceil
 import kotlin.math.max
 
 private val LABEL_WIDTH = 108.dp
@@ -227,14 +233,10 @@ private fun DrawScope.drawBar(
             }
         }
     } else if (bar.kind == BarKind.PREP) {
-        // Outlined, so prep isn't told apart from the cooking it leads into by colour alone
-        val line = 2.5.dp.toPx()
-        drawRoundRect(colours.panel, origin, Size(width, height), corner)
-        drawRoundRect(colour.copy(alpha = .35f), origin, Size(width, height), corner)
-        drawRoundRect(
-            colour, origin + Offset(line / 2, line / 2), Size(width - line, height - line),
-            CornerRadius(corner.x - line / 2), Stroke(line),
-        )
+        // Checked, so prep isn't told apart from the cooking it leads into by colour alone
+        val shape = Path().apply { addRoundRect(RoundRect(Rect(origin, Size(width, height)), corner)) }
+        drawPath(shape, colour)
+        clipPath(shape) { drawChecks(origin, Size(width, height), height / 4, lerp(colour, colours.panel, .3f)) }
     } else {
         drawRoundRect(colour, origin, Size(width, height), corner)
     }
@@ -243,6 +245,15 @@ private fun DrawScope.drawBar(
         val centre = Offset(plan.across(mark.before) * size.width, middle)
         drawCircle(colours.deck, 6.dp.toPx(), centre)
         drawCircle(colours.onDeck, 6.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
+    }
+}
+
+/** Every other square of a [side] sized grid, in [light]. */
+private fun DrawScope.drawChecks(origin: Offset, area: Size, side: Float, light: Color) {
+    for (row in 0 until ceil(area.height / side).toInt()) {
+        for (column in 0 until ceil(area.width / side).toInt()) {
+            if ((row + column) % 2 == 0) drawRect(light, origin + Offset(column * side, row * side), Size(side, side))
+        }
     }
 }
 
@@ -292,9 +303,12 @@ private fun ChartKey(plan: MealPlan) {
             }
             KeyDot(kind.title) {
                 val colour = colours.bar(kind, 0)
-                val pale = kind == BarKind.HEAT || kind == BarKind.PREP
-                drawCircle(if (pale) colour.copy(alpha = .35f) else colour)
-                if (kind == BarKind.PREP) drawCircle(colour, size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+                drawCircle(if (kind == BarKind.HEAT) colour.copy(alpha = .35f) else colour)
+                if (kind == BarKind.PREP) {
+                    clipPath(Path().apply { addOval(Rect(Offset.Zero, size)) }) {
+                        drawChecks(Offset.Zero, size, size.height / 3, lerp(colour, colours.panel, .3f))
+                    }
+                }
                 if (kind == BarKind.HEAT) drawLine(colour, Offset(0f, size.height), Offset(size.width, 0f), 4.dp.toPx())
             }
         }

@@ -11,7 +11,6 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -19,8 +18,11 @@ import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.engine.BarKind
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 
-/** What a section of the cooking chart is filled with when "WCAG accessible colours" is on. */
-enum class BarPattern { SOLID, DIAGONAL, DOTS, UPRIGHT, ZIGZAG, CROSSED, DASHED, LEVEL, OUTLINED }
+/**
+ * What a section of the cooking chart is filled with when "WCAG accessible colours" is on.
+ * None is an outline, because that means the section is selected.
+ */
+enum class BarPattern { SOLID, DIAGONAL, DOTS, UPRIGHT, ZIGZAG, PLUSES, ARROWS, LEVEL, CHECKED }
 
 /** Every kind has a pattern of its own, so none needs its colour to be recognised. */
 val BarKind.pattern: BarPattern
@@ -30,10 +32,10 @@ val BarKind.pattern: BarPattern
         BarKind.HOB -> BarPattern.DOTS
         BarKind.GRILL -> BarPattern.UPRIGHT
         BarKind.MICROWAVE -> BarPattern.ZIGZAG
-        BarKind.OTHER -> BarPattern.CROSSED
-        BarKind.WAIT -> BarPattern.DASHED
+        BarKind.OTHER -> BarPattern.PLUSES
+        BarKind.WAIT -> BarPattern.ARROWS
         BarKind.REST -> BarPattern.LEVEL
-        BarKind.PREP -> BarPattern.OUTLINED
+        BarKind.PREP -> BarPattern.CHECKED
     }
 
 /**
@@ -41,29 +43,39 @@ val BarKind.pattern: BarPattern
  * Every bar colour has at least 3:1 contrast with the chart's panel, so the pattern has too.
  */
 fun DrawScope.drawPatterned(pattern: BarPattern, colour: Color, ink: Color, origin: Offset, size: Size, corner: CornerRadius) {
-    if (pattern == BarPattern.DASHED || pattern == BarPattern.OUTLINED) {
-        val line = minOf(2.5.dp.toPx(), size.width / 2)
-        val dashes = if (pattern == BarPattern.DASHED) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx())) else null
-        // Covers the lines for the time, as the filled patterns do
-        drawRoundRect(ink, origin, size, corner)
-        if (pattern == BarPattern.OUTLINED) drawRoundRect(colour.copy(alpha = .35f), origin, size, corner)
-        drawRoundRect(
-            colour, origin + Offset(line / 2, line / 2), Size(size.width - line, size.height - line),
-            CornerRadius(maxOf(0f, corner.x - line / 2)), Stroke(line, pathEffect = dashes),
-        )
-        return
-    }
     drawRoundRect(colour, origin, size, corner)
     val area = Rect(origin, size)
     val line = 2.dp.toPx()
     val step = 7.dp.toPx()
     clipPath(Path().apply { addRoundRect(RoundRect(area, corner)) }) {
         when (pattern) {
-            BarPattern.SOLID, BarPattern.DASHED, BarPattern.OUTLINED -> Unit
-            BarPattern.DIAGONAL -> slanted(area, ink, line, step, up = true)
-            BarPattern.CROSSED -> {
-                slanted(area, ink, line * .75f, step, up = true)
-                slanted(area, ink, line * .75f, step, up = false)
+            BarPattern.SOLID -> Unit
+            BarPattern.DIAGONAL -> along(area.left - area.height / 2, area.right, step) { x ->
+                drawLine(ink, Offset(x, area.bottom), Offset(x + area.height / 2, area.top), line)
+            }
+            BarPattern.PLUSES -> along(area.left + step * .7f, area.right, step * 1.3f) { x ->
+                along(area.top + area.height / 4, area.bottom, area.height / 2) { y ->
+                    val arm = step * .4f
+                    drawLine(ink, Offset(x - arm, y), Offset(x + arm, y), line * .8f)
+                    drawLine(ink, Offset(x, y - arm), Offset(x, y + arm), line * .8f)
+                }
+            }
+            // Pointing onwards, since the food is only waiting for what comes next
+            BarPattern.ARROWS -> along(area.left - step * .4f, area.right, step * 1.3f) { x ->
+                val arrow = Path().apply {
+                    moveTo(x, area.top)
+                    lineTo(x + area.height / 3, area.center.y)
+                    lineTo(x, area.bottom)
+                }
+                drawPath(arrow, ink, style = Stroke(line))
+            }
+            BarPattern.CHECKED -> {
+                val side = area.height / 4
+                for (row in 0 until 4) {
+                    along(area.left + if (row % 2 == 0) 0f else side, area.right, side * 2) { x ->
+                        drawRect(ink, Offset(x, area.top + row * side), Size(side, side))
+                    }
+                }
             }
             BarPattern.UPRIGHT -> along(area.left + step / 2, area.right, step) { x ->
                 drawLine(ink, Offset(x, area.top), Offset(x, area.bottom), line)
@@ -96,13 +108,6 @@ private inline fun along(from: Float, to: Float, step: Float, draw: (Float) -> U
     while (at < to) {
         draw(at)
         at += step
-    }
-}
-
-private fun DrawScope.slanted(area: Rect, ink: Color, line: Float, step: Float, up: Boolean) {
-    val lean = area.height / 2
-    along(area.left - lean, area.right + lean, step) { x ->
-        drawLine(ink, Offset(if (up) x else x + lean, area.bottom), Offset(if (up) x + lean else x, area.top), line)
     }
 }
 
