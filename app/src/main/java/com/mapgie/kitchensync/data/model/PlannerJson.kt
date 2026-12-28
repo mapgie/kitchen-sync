@@ -66,7 +66,7 @@ object PlannerJson {
             )
         },
         special = o.objects("special").map {
-            SpecialStep(it.str("text"), it.num("at")?.roundToInt() ?: 0, specialFrom(it.str("from")))
+            SpecialStep(it.str("text"), it.num("at")?.roundToInt() ?: 0, specialFrom(it.str("from")), it.num("step")?.toInt())
         },
         finish = o.objects("finish").map { FinishStep(it.str("what"), it.num("min") ?: 0.0) },
         // Rounded down so the plan never keeps food waiting longer than it can.
@@ -152,7 +152,12 @@ object PlannerJson {
             }
         }))
         put("special", JsonArray(food.special.map {
-            buildJsonObject { put("text", it.text); put("at", it.at); put("from", it.from.name.lowercase()) }
+            buildJsonObject {
+                put("text", it.text)
+                put("at", it.at)
+                put("from", it.from.name.lowercase())
+                it.step?.let { step -> put("step", step) }
+            }
         }))
         put("finish", JsonArray(food.finish.map {
             buildJsonObject { put("what", it.what); put("min", number(it.minutes)) }

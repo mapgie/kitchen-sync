@@ -54,6 +54,7 @@ import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.kind
 import com.mapgie.kitchensync.ui.planner.numberText
+import com.mapgie.kitchensync.ui.planner.stepChoices
 import com.mapgie.kitchensync.ui.planner.tagCounts
 import com.mapgie.kitchensync.ui.planner.tagFrom
 import kotlin.math.roundToInt
@@ -99,7 +100,7 @@ fun FoodEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
         }
         PrepSection(food, settings, viewModel, change)
         CookSection(food, settings, viewModel, change)
-        SpecialSection(food, change)
+        SpecialSection(food, settings, change)
         FinishSection(food, settings, viewModel, change)
         Section("How far it goes", help = "The planner uses this to tell you how much of the pack to cook.") {
             Pair2 {
@@ -204,7 +205,7 @@ private fun CookSection(food: Food, settings: PlannerSettings, viewModel: Planne
     Section("Cooking", help = "Add a step for each stage, such as sear, then oven.") {
         food.cook.forEachIndexed { i, step ->
             fun edit(edited: CookStep) = change(food.copy(cook = food.cook.with(i, edited)))
-            RemovableCard("Step ${i + 1}", { change(food.copy(cook = food.cook.without(i))) }) {
+            RemovableCard("Step ${i + 1}", { change(food.withCookSteps { it != i }) }) {
                 PickerWithNew("Method", "New cooking method", step.method, settings.methods.map { it.id to it.name }, { edit(step.copy(method = it)) }) { name ->
                     val existing = settings.methods.find { it.name.equals(name, ignoreCase = true) }
                     existing?.id ?: PlannerRepository.newId(name).also {
@@ -255,12 +256,20 @@ private fun CookFields(step: CookStep, settings: PlannerSettings, edit: (CookSte
 }
 
 @Composable
-private fun SpecialSection(food: Food, change: (Food) -> Unit) {
+private fun SpecialSection(food: Food, settings: PlannerSettings, change: (Food) -> Unit) {
+    val steps = stepChoices(food, settings)
     Section("Special instructions", help = "Things to do while it cooks, such as adding butter or turning.") {
         food.special.forEachIndexed { i, special ->
             fun edit(edited: SpecialStep) = change(food.copy(special = food.special.with(i, edited)))
             RemovableCard("Instruction ${i + 1}", { change(food.copy(special = food.special.without(i))) }) {
                 TextInput("What to do", special.text, { edit(special.copy(text = it)) }, placeholder = "Add butter")
+                if (steps.size > 1) {
+                    Picker(
+                        "Cooking step", special.step?.takeIf { step -> steps.any { it.first == step } },
+                        listOf(null to "No particular step") + steps,
+                        { edit(special.copy(step = it)) }, Modifier.fillMaxWidth(),
+                    )
+                }
                 Picker(
                     "When", special.from,
                     listOf(
