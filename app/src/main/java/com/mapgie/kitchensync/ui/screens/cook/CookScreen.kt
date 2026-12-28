@@ -61,6 +61,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.alarm.CookTimer
+import com.mapgie.kitchensync.alarm.CookingTimers
+import com.mapgie.kitchensync.alarm.SERVE_KEY
+import com.mapgie.kitchensync.alarm.TimerOffer
+import com.mapgie.kitchensync.alarm.latestOffers
+import com.mapgie.kitchensync.alarm.timerOffers
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.engine.MealPlan
@@ -85,17 +91,24 @@ import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
-private const val SERVE_KEY = "serve"
 private const val CHILL_KEY = "chill"
 
 @Composable
-fun CookScreen(data: PlannerData, viewModel: PlannerViewModel, onEditMeal: () -> Unit) {
+fun CookScreen(
+    data: PlannerData,
+    viewModel: PlannerViewModel,
+    timers: List<CookTimer>,
+    changeTimers: (suspend CookingTimers.() -> Unit) -> Unit,
+    onEditMeal: () -> Unit,
+) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
             delay(5_000)
@@ -112,7 +125,17 @@ fun CookScreen(data: PlannerData, viewModel: PlannerViewModel, onEditMeal: () ->
     val plan = remember(meal.copy(ticks = emptyMap()), data.foods, data.settings) {
         planMeal(meal, data.foods.associateBy { it.id }, data.settings)
     }
-    CookPlan(data, meal, plan, now, viewModel, onEditMeal)
+    val zone = ZoneId.systemDefault()
+    val offers = timerOffers(plan, meal, today, zone)
+    CookPlan(data, meal, plan, now, viewModel, onEditMeal, offers) { offer, modifier ->
+        StepTimer(
+            // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
+            offer, timers, Instant.now(),
+            onSet = { changeTimers { set(it) } },
+            onCancel = { changeTimers { cancel(it) } },
+            modifier,
+        )
+    }
 }
 
 @Composable
@@ -129,7 +152,16 @@ private fun NothingToCook(onPlan: () -> Unit) {
 }
 
 @Composable
-private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDateTime, viewModel: PlannerViewModel, onEditMeal: () -> Unit) {
+private fun CookPlan(
+    data: PlannerData,
+    meal: Meal,
+    plan: MealPlan,
+    now: LocalDateTime,
+    viewModel: PlannerViewModel,
+    onEditMeal: () -> Unit,
+    offers: List<TimerOffer>,
+    timer: @Composable (TimerOffer, Modifier) -> Unit,
+) {
     val today = now.toLocalDate()
     val progress = progress(plan, meal, now)
     var selected by remember(meal.id) { mutableStateOf<String?>(null) }
@@ -139,7 +171,7 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.section)) {
         item {
-            Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel) { selected = it?.what }
+            Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latestOffers(offers), timer) { selected = it?.what }
         }
         item { BeforeYouStart(meal, plan, viewModel) }
         item { HowMuch(data, meal, plan, today) }
@@ -179,7 +211,10 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
                 onTime = { timing = job.id.takeIf { it != timing } },
                 logged = job.logged,
                 status = progress.statusOf(job),
-                label = { OvenLabel(plan, job) },
+                label = {
+                    OvenLabel(plan, job)
+                    offers.filter { offer -> offer.from.any { it in job.keys } }.forEach { timer(it, Modifier) }
+                },
                 timeEditor = if (timing != job.id) null else {
                     {
                         RealTime(
@@ -250,6 +285,8 @@ private fun Deck(
     progress: Progress,
     selected: PlanBar?,
     viewModel: PlannerViewModel,
+    offers: List<TimerOffer>,
+    timer: @Composable (TimerOffer, Modifier) -> Unit,
     onSelect: (PlanBar?) -> Unit,
 ) {
     val colours = LocalChartColors.current
@@ -259,7 +296,7 @@ private fun Deck(
                 MealTitle(data.meals, meal, today) { viewModel.cookingId = it; onSelect(null) }
                 Times(meal, plan, today) { viewModel.setServe(meal.id, it) }
             }
-            WhatNow(plan, progress) { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) }
+            WhatNow(plan, progress, offers, timer) { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) }
             PlanChart(plan, degrees(data.settings.kitchen), progress.left, selected, onSelect)
         }
     }
@@ -347,7 +384,13 @@ private fun LabelledTime(label: String, time: String) {
 
 /** The answer to "what do I do?": the job for now, or the one coming up, with what follows it underneath. */
 @Composable
-private fun WhatNow(plan: MealPlan, progress: Progress, onDone: (List<PlanJob>) -> Unit) {
+private fun WhatNow(
+    plan: MealPlan,
+    progress: Progress,
+    offers: List<TimerOffer>,
+    timer: @Composable (TimerOffer, Modifier) -> Unit,
+    onDone: (List<PlanJob>) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val panel = LocalChartColors.current.panel
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(panel, scheme.onSurface)) {
@@ -382,6 +425,11 @@ private fun WhatNow(plan: MealPlan, progress: Progress, onDone: (List<PlanJob>) 
                 SoftText(then.label)
                 then.jobs.forEach { Text(it.title, style = MaterialTheme.typography.titleMedium) }
             }
+        }
+        // For the step just ticked, which has gone from the card
+        offers.forEach {
+            HorizontalDivider(Modifier.padding(horizontal = Dimens.card))
+            timer(it, Modifier.padding(horizontal = Dimens.card, vertical = Dimens.cardGap))
         }
     }
 }

@@ -274,37 +274,32 @@ matches the released history. The build's `syncChangelog` task makes the copy.
 
 ## Notification Infrastructure
 
-`alarm/` rings for each cooking step.
+`alarm/` runs the timers people set. Nothing rings that nobody set.
 
-### Three-channel pattern
+### Channels
 
-`notification/NotificationHelper.kt` creates three notification channels on first run
-(and on every cold start via `KitchenSyncApplication.onCreate`):
+`NotificationHelper.createChannels` runs on every cold start:
 
 | Constant | Channel ID | Behaviour |
 |---|---|---|
-| `CHANNEL_APP_REMINDERS_ALARM` | `app_reminders_alarm_v1` | Alarm sound, vibration, gets through Do Not Disturb like a clock alarm |
-| `CHANNEL_APP_REMINDERS_NOTIF` | `app_reminders_notif_v1` | Notification sound, vibration |
-| `CHANNEL_APP_REMINDERS_SILENT` | `app_reminders_silent_v1` | No sound, no vibration |
+| `CHANNEL_RINGING` | `timers_ringing_v1` | High importance, but silent. `AlarmRingService` makes the sound |
+| `CHANNEL_PLAIN` | `timers_plain_v1` | One short sound, for when Android won't start the service |
 
 Channel properties are immutable once created on a device. If you need to change
-importance, sound, or vibration on existing installs, use a new channel ID and delete the
-old one in `createChannels()`.
+importance, sound, or vibration on existing installs, use a new channel ID and add the
+old one to `OLD_CHANNELS`.
 
-`AlarmStyle` picks the channel. It's read as the alarm goes off, so a change in Settings
-applies to alarms that are already set.
+### How a timer happens
 
-### How an alarm happens
+1. `CookTimers.kt` works out which waits can have a timer. It has no Android in it, and
+   `CookTimersTest` is its spec.
+2. `CookingTimers` keeps the running ones on this phone and wakes it for the next, with
+   `AlarmScheduler`. There's never one alarm per timer.
+3. `AlarmReceiver` wakes, asks the shared copy whether the step has been ticked, and rings.
+4. `CookingTimers.ringing` is what's ringing now. `AlarmRingService` (sound) and `AlarmActivity`
+   (screen) both follow it and stop when it's empty, so `dismiss()` can't miss one of them.
 
-1. `StepAlarms.kt` works out from the plan which steps are left and when each is due. It has no
-   Android in it, and `StepAlarmsTest` is its spec.
-2. `CookingAlarms` watches the plan and keeps two wake-ups set with `AlarmScheduler`: the next
-   ring, and the next look for changes from another phone. There's never one per step.
-3. `AlarmReceiver` wakes, asks the shared copy for changes, works out what's due now, rings it
-   and sets the next one.
-4. `AlarmRingService` makes the sound. `AlarmActivity` is what a locked phone shows.
-
-`BootReceiver` sets everything again after a restart or an update, through `AlarmRefreshWorker`.
+`BootReceiver` sets the next one again after a restart or an update.
 
 `AlarmPermissions` asks for whatever is still missing, one thing at a time, using
 `PermissionWarningBanner`.

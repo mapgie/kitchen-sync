@@ -69,10 +69,19 @@ A yes or no "has fired" flag stays set when the time is changed, so choreDash di
 With no record of past rings, everything overdue looks due. choreDash allows 7 days. A cooking step is no use after 10 minutes (`TOO_LATE`).
 
 **Editing something mustn't lose the record of its alarm**
-choreDash rebuilt the record on every edit, so renaming a task made its old alarm ring again. Update records in place. Here the record is kept by meal and step id, which a rename leaves alone.
+choreDash rebuilt the record on every edit, so renaming a task made its old alarm ring again. Update records in place. Here a timer keeps the meal and step ids it's for, which a rename leaves alone.
 
 **Save first, then silence the alarm**
-The other way round, a failed save leaves something that isn't done and no longer rings. Done and Again in 2 min both save before they clear the alarm.
+If answering an alarm also changes something, such as marking it done, save that before stopping the sound. The other way round, a failed save leaves something that isn't done and no longer rings.
+
+**Let sound, screen and notification follow one "ringing now" value, and make Dismiss empty it**
+Each alarm here had its own notification and its own Stop, matched by id. When a second one took over the ring, Stop on the first left the sound going. Now there's one list of what's ringing, one notification for all of it, and the service and the screen stop when the list is empty. There's no id to get wrong.
+
+**Two ways for a ring to carry on with no way to stop it**
+`startForeground` ignores a notification numbered 0, so the sound plays with nothing on screen to dismiss. And a notification channel with an alarm sound plays it as well as the service, often on a loop that stopping the service doesn't touch. Never use 0, and give the channel no sound when a service makes it. `DismissTest` checks both.
+
+**Don't ring for something nobody asked for**
+Ringing at every step of a plan sounded helpful. With steps minutes apart and up to 2 minutes of ringing each, it was unbearable in a real kitchen. Offer an alarm where there's a long wait, and let people choose.
 
 **supabase-kt puts the sign-in down when the app leaves the screen, so background syncs aren't signed in**
 Its lifecycle callbacks set the session to `LoadingFromStorage` on stop and only reload it on start. Until then `awaitInitialization()` never returns and requests go out without a user. Work that runs in the background has to call `loadFromStorage(autoRefresh = false)` itself, and renew the session if it has expired. A freshly started process does load it, so testing with the app force-closed hides this.

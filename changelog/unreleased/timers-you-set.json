@@ -1,0 +1,15 @@
+{
+  "bump": "minor",
+  "added": [
+    "Set timer: tick off a step with a wait of 5 minutes or more after it, then choose the whole wait or the time remaining",
+    "Timers tab: quick timers at the top, and every timer running on this phone",
+    "Settings, Timers: choose your own quick timers"
+  ],
+  "changed": [
+    "Nothing rings unless you set it. Steps no longer ring by themselves, and Settings, Alarms has gone",
+    "A finished timer fills the screen with one Dismiss button"
+  ],
+  "fixed": [
+    "Dismissing a ringing alarm always stops the sound"
+  ]
+}
