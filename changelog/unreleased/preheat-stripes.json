@@ -1,0 +1,7 @@
+{
+  "bump": "patch",
+  "changed": [
+    "Preheating, waiting and resting now start with patterns on the timeline, so what comes before and after cooking stands out. Settings, Timeline turns them off",
+    "Preheating's pattern is broad stripes in its oven's colour on a paler tint again, instead of thin white lines"
+  ]
+}

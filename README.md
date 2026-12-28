@@ -43,7 +43,8 @@ next time.
    **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or
    boiling, type that in **What you call it**.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
-   add the foods.
+   add the foods. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
+   moves to **Past meals** once its day is over.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. To cook before or after the time you planned, choose **Start now** there or in
    **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,

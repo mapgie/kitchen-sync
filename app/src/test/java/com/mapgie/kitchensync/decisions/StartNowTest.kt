@@ -14,6 +14,7 @@ import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.startNow
+import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.startNowText
 import com.mapgie.kitchensync.ui.screens.cook.progress
 import kotlinx.coroutines.flow.first
@@ -134,6 +135,19 @@ class StartNowTest {
             assertEquals(old, meals[old.id])
             assertEquals(start()!!.meal.copy(id = id), meals[id])
         }
+    }
+
+    @Test
+    fun `a started meal is listed under today, and a past one stays with the past meals too`() = runBlocking {
+        val planned = meal.copy(id = "planned", date = "2026-01-10")
+        val old = meal.copy(id = "old", date = "2025-12-27")
+        val repository = cooking(planned, old)
+        val ids = listOf("planned", "old").map { repository.startNow(it, noon)!! }
+        val sections = mealSections(repository.data.first().meals, saturday)
+
+        assertEquals(ids.toSet(), sections.today.map { it.id }.toSet())
+        assertEquals(emptyList<Meal>(), sections.upcoming)
+        assertEquals(listOf(old), sections.past)
     }
 
     @Test

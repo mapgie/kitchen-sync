@@ -215,3 +215,16 @@ fun Food.matches(query: String, settings: PlannerSettings): Boolean {
 /** The meal to open Cook on: the next one coming up, or else the latest. [meals] are newest first. */
 fun nextMeal(meals: List<Meal>, today: LocalDate): Meal? =
     meals.lastOrNull { meal -> meal.day()?.let { it >= today } == true } ?: meals.firstOrNull()
+
+/** The Meals screen's sections. Today's meals and [upcoming] are soonest first, and [past] is newest first. */
+data class MealSections(val today: List<Meal>, val upcoming: List<Meal>, val past: List<Meal>)
+
+/**
+ * A meal is today's until the day is over, even once it's been served. One with no date
+ * is still to come, after those that have one. [meals] are newest first.
+ */
+fun mealSections(meals: List<Meal>, today: LocalDate): MealSections {
+    val (past, current) = meals.partition { meal -> meal.day()?.let { it < today } == true }
+    val (now, later) = current.sortedWith(compareBy({ it.day() ?: LocalDate.MAX }, { it.serve })).partition { it.day() == today }
+    return MealSections(now, later, past)
+}
