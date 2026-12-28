@@ -90,4 +90,39 @@ class ChartBoxesTest {
         val chips = Food("chips", "Chips", prep = listOf(PrepStep("Chop", 40.0)), cook = listOf(CookStep("oven", 25.0, temp = "220")))
         assertEquals(listOf("Preheat", "Chips"), boxes(chips).single().rows.map { it.name })
     }
+
+    private fun bar(kind: BarKind, from: Int, to: Int) = PlanBar(BarGroup.TOP, null, "Peas", from, to, kind, "Peas")
+
+    /** The chart here starts 100 minutes before serving, and a minute is one unit wide. */
+    private fun drawn(vararg bars: PlanBar) =
+        drawnSpans(bars.toList(), shortest = 10f) { BarSpan(100f - it.from, 100f - it.to) }
+
+    @Test
+    fun `a very short prep job is widened without covering the cooking after it`() {
+        assertEquals(
+            listOf(BarSpan(41f, 51f), BarSpan(51f, 60f)),
+            drawn(bar(BarKind.PREP, 50, 49), bar(BarKind.HOB, 49, 40)),
+        )
+    }
+
+    @Test
+    fun `short prep jobs in a row sit side by side`() {
+        assertEquals(
+            listOf(BarSpan(32f, 42f), BarSpan(42f, 52f)),
+            drawn(bar(BarKind.PREP, 50, 49), bar(BarKind.PREP, 49, 48)),
+        )
+    }
+
+    @Test
+    fun `short prep at the very start stays on the chart`() {
+        assertEquals(listOf(BarSpan(0f, 10f), BarSpan(10f, 20f)), drawn(bar(BarKind.PREP, 100, 99), bar(BarKind.PREP, 99, 98)))
+    }
+
+    @Test
+    fun `longer prep and short cooking keep their true width`() {
+        assertEquals(
+            listOf(BarSpan(20f, 40f), BarSpan(40f, 41f)),
+            drawn(bar(BarKind.PREP, 80, 60), bar(BarKind.HOB, 60, 59)),
+        )
+    }
 }

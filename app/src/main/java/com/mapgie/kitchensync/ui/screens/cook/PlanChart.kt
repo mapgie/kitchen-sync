@@ -37,13 +37,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.engine.BarGroup
 import com.mapgie.kitchensync.engine.BarKind
+import com.mapgie.kitchensync.engine.BarSpan
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.chartBoxes
 import com.mapgie.kitchensync.engine.clockTime
+import com.mapgie.kitchensync.engine.drawnSpans
 import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.theme.ChartColors
@@ -52,6 +55,7 @@ import kotlin.math.max
 
 private val LABEL_WIDTH = 108.dp
 private val ROW_HEIGHT = 40.dp
+private val SHORTEST_PREP = 14.dp
 
 /**
  * What's in each oven and on the hob over time. Tapping a coloured section shows its times below.
@@ -130,8 +134,9 @@ private fun ChartRow(
             Modifier.weight(1f).height(ROW_HEIGHT).pointerInput(plan, selected) {
                 detectTapGestures { tap ->
                     // Short jobs are only a few pixels wide, so take the nearest one within reach
-                    val hit = bars.minByOrNull { distance(it, plan, tap.x, size.width) }
-                        ?.takeIf { distance(it, plan, tap.x, size.width) < 24.dp.toPx() }
+                    val hit = bars.zip(spans(bars, plan, size.width.toFloat()))
+                        .minByOrNull { (_, span) -> span.distance(tap.x) }
+                        ?.takeIf { (_, span) -> span.distance(tap.x) < 24.dp.toPx() }?.first
                     onSelect(hit.takeIf { it != selected })
                 }
             },
@@ -140,7 +145,9 @@ private fun ChartRow(
                 val x = plan.across(t) * size.width
                 drawLine(colours.onDeck.copy(alpha = .15f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
             }
-            bars.forEach { drawBar(it, plan, it == selected, colours) }
+            // Prep goes on top, in case there was no room to widen it without covering something
+            bars.zip(spans(bars, plan, size.width)).sortedBy { (bar, _) -> bar.kind == BarKind.PREP }
+                .forEach { (bar, span) -> drawBar(bar, span, plan, bar == selected, colours) }
             if (now != null) {
                 val x = plan.across(now) * size.width
                 drawLine(colours.onDeck, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
@@ -149,14 +156,15 @@ private fun ChartRow(
     }
 }
 
-private fun distance(bar: PlanBar, plan: MealPlan, x: Float, width: Int): Float =
-    max(0f, max(plan.across(bar.from) * width - x, x - plan.across(bar.to) * width))
+private fun Density.spans(bars: List<PlanBar>, plan: MealPlan, width: Float): List<BarSpan> =
+    drawnSpans(bars, SHORTEST_PREP.toPx()) { BarSpan(plan.across(it.from) * width, plan.across(it.to) * width) }
 
-private fun DrawScope.drawBar(bar: PlanBar, plan: MealPlan, selected: Boolean, colours: ChartColors) {
-    val left = plan.across(bar.from) * size.width
-    val width = max(3.dp.toPx(), plan.across(bar.to) * size.width - left)
-    // Slimmer, so prep isn't told apart from the cooking it leads into by colour alone
-    val height = if (bar.kind == BarKind.PREP) 12.dp.toPx() else 22.dp.toPx()
+private fun BarSpan.distance(x: Float): Float = max(0f, max(left - x, x - right))
+
+private fun DrawScope.drawBar(bar: PlanBar, span: BarSpan, plan: MealPlan, selected: Boolean, colours: ChartColors) {
+    val left = span.left
+    val width = max(3.dp.toPx(), span.right - left)
+    val height = 22.dp.toPx()
     val origin = Offset(left, (size.height - height) / 2)
     val corner = CornerRadius(6.dp.toPx())
     val colour = colours.bar(bar.kind, bar.oven)
@@ -171,6 +179,15 @@ private fun DrawScope.drawBar(bar: PlanBar, plan: MealPlan, selected: Boolean, c
                 x += 9.dp.toPx()
             }
         }
+    } else if (bar.kind == BarKind.PREP) {
+        // Outlined, so prep isn't told apart from the cooking it leads into by colour alone
+        val line = 2.5.dp.toPx()
+        drawRoundRect(colours.panel, origin, Size(width, height), corner)
+        drawRoundRect(colour.copy(alpha = .35f), origin, Size(width, height), corner)
+        drawRoundRect(
+            colour, origin + Offset(line / 2, line / 2), Size(width - line, height - line),
+            CornerRadius(corner.x - line / 2), Stroke(line),
+        )
     } else {
         drawRoundRect(colour, origin, Size(width, height), corner)
     }
@@ -217,11 +234,9 @@ private fun ChartKey(plan: MealPlan) {
         names.forEach { (kind, name) ->
             KeyItem(name) {
                 val colour = colours.bar(kind, 0)
-                if (kind == BarKind.PREP) {
-                    drawRoundRect(colour, Offset(0f, size.height / 4), Size(size.width, size.height / 2), CornerRadius(size.height / 4))
-                } else {
-                    drawCircle(if (kind == BarKind.HEAT) colour.copy(alpha = .35f) else colour)
-                }
+                val pale = kind == BarKind.HEAT || kind == BarKind.PREP
+                drawCircle(if (pale) colour.copy(alpha = .35f) else colour)
+                if (kind == BarKind.PREP) drawCircle(colour, size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
                 if (kind == BarKind.HEAT) drawLine(colour, Offset(0f, size.height), Offset(size.width, 0f), 4.dp.toPx())
             }
         }
