@@ -1,0 +1,118 @@
+package com.mapgie.kitchensync.decisions
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.mapgie.kitchensync.KitchenSyncApplication
+import com.mapgie.kitchensync.MainActivity
+import com.mapgie.kitchensync.ui.theme.AppTheme
+import com.mapgie.kitchensync.ui.theme.ChartColors
+import com.mapgie.kitchensync.ui.theme.buildCustomColorScheme
+import com.mapgie.kitchensync.ui.theme.chartColorsFor
+import com.mapgie.kitchensync.ui.theme.colorSchemeFor
+import com.mapgie.kitchensync.ui.theme.grounds
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Opens the app itself, as someone who has just installed it. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w400dp-h800dp")
+class WholeAppTest {
+
+    @get:Rule(order = 0) val decisions = ProtectsDecisions()
+    @get:Rule(order = 1) val app = createAndroidComposeRule<MainActivity>()
+
+    private val tabs = listOf("Cook", "Meals", "Foods", "Settings")
+    private val preferences get() = (app.activity.application as KitchenSyncApplication).preferencesStore
+
+    private fun openTab(name: String) {
+        val tab = hasText(name) and hasClickAction()
+        app.waitUntil(10_000) { app.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
+        app.onNode(tab).performClick()
+        app.waitForIdle()
+    }
+
+    @Test
+    @Decision("The app shows its name.")
+    fun `the app's name is on every tab, and under its icon`() {
+        tabs.forEach { tab ->
+            openTab(tab)
+            app.onNodeWithText("Kitchen Sync").assertIsDisplayed()
+        }
+        val phone = app.activity.packageManager
+        assertEquals("Kitchen Sync", app.activity.applicationInfo.loadLabel(phone).toString())
+    }
+
+    @Test
+    @Decision("Users choose their own colour theme, and it applies to the whole app.")
+    fun `every tab takes its colours from the chosen theme`() {
+        listOf(AppTheme.GREEN, AppTheme.CORAL_DARK).forEach { theme ->
+            runBlocking { preferences.setTheme(theme.name) }
+            assertTabsUse(theme.name, theme, colorSchemeFor(theme))
+        }
+    }
+
+    @Test
+    @Decision("Users choose their own colour theme, and it applies to the whole app.")
+    fun `every tab takes its colours from a theme someone made themselves`() {
+        val (primary, secondary, tertiary) = listOf(0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFFAD1457.toInt())
+        val background = 0xFFD7E8FF.toInt()
+        runBlocking {
+            preferences.setCustomArgbs(primary, secondary, tertiary)
+            preferences.setCustomBackgroundArgbs(background, 0)
+            preferences.setCustomThemeMode("LIGHT")
+            preferences.setTheme(AppTheme.CUSTOM.name)
+        }
+        val saved = runBlocking { preferences.preferences.first() }
+        val scheme = buildCustomColorScheme(
+            saved.customPrimaryHue, saved.customSecondaryHue, saved.customTertiaryHue,
+            primary, secondary, tertiary, background, isDark = false,
+        )
+        assertTabsUse("the custom theme", AppTheme.CUSTOM, scheme)
+    }
+
+    /** Anything that fills a good part of a tab has to be one of the theme's own colours. */
+    private fun assertTabsUse(name: String, theme: AppTheme, scheme: ColorScheme) {
+        val chart = chartColorsFor(theme, scheme)
+        val own = (scheme.grounds().map { it.second } + scheme.fills() + chart.fills()).map { it.toArgb() }.toSet()
+        tabs.forEach { tab ->
+            openTab(tab)
+            val large = largeAreas()
+            assertTrue("$tab has no large areas of colour, so nothing was checked", large.isNotEmpty())
+            val foreign = large - own
+            assertTrue("$tab has colours that aren't from $name: ${foreign.map { "%08X".format(it) }}", foreign.isEmpty())
+        }
+    }
+
+    private fun ColorScheme.fills(): List<Color> = listOf(
+        background, surface, primary, secondary, tertiary, primaryContainer, secondaryContainer, tertiaryContainer,
+    )
+
+    private fun ChartColors.fills(): List<Color> = listOf(deck, panel)
+
+    /** Every colour that covers at least a twentieth of the screen. */
+    private fun largeAreas(): Set<Int> {
+        val view = app.activity.window.decorView
+        val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        app.runOnUiThread { view.draw(Canvas(picture)) }
+        val pixels = IntArray(view.width * view.height).also { picture.getPixels(it, 0, view.width, 0, 0, view.width, view.height) }
+        return pixels.toList().groupingBy { it }.eachCount().filterValues { it >= pixels.size / 20 }.keys
+    }
+}

@@ -6,6 +6,9 @@ package com.mapgie.kitchensync.ui.screens.licenses
 //
 // Excluded — not shipped in the release APK:
 //   junit                   (testImplementation only)
+//   androidx-ui-test-junit4 (testImplementation only)
+//   robolectric             (testImplementation only)
+//   embedded-postgres       (testImplementation only)
 //   androidx-room-compiler  (ksp — annotation processor, compile-time only)
 //   hilt-android-compiler   (ksp — annotation processor, compile-time only)
 //   hilt-compiler           (ksp — annotation processor, compile-time only)

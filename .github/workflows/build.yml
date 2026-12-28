@@ -9,6 +9,9 @@ on:
       - "gradle/libs.versions.toml"
       - "gradle/wrapper/**"
       - "gradle.properties"
+      # The unit tests check who can read the shared tables, and that no key ships in the app
+      - "supabase/schema.sql"
+      - "app/src/main/**"
   workflow_dispatch:
 permissions:
   contents: write

@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "changed": [
+    "The main choices about how the app works, such as entering times in place and who can see a kitchen, are now checked automatically before any change goes in"
+  ]
+}

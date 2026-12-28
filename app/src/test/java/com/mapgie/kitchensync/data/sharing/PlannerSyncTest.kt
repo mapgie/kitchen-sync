@@ -5,6 +5,8 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.planner.FakeDao
 import com.mapgie.kitchensync.data.planner.PendingChange
 import com.mapgie.kitchensync.data.planner.PlannerRepository
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -12,11 +14,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 import java.util.Base64
 
 class PlannerSyncTest {
+
+    @get:Rule val decisions = ProtectsDecisions()
 
     private class FakeKitchen : SharedKitchen {
         val docs = linkedMapOf<Pair<String, String>, JsonObject>()
@@ -39,6 +44,7 @@ class PlannerSyncTest {
         val sync = PlannerSync(dao, kitchen)
         suspend fun foods() = planner.data.first().foods.map { it.name }
         suspend fun ticks() = planner.data.first().meals.single().ticks
+        suspend fun times() = planner.data.first().meals.single().log
         val waiting get() = dao.docs.value.count { it.pending != null }
     }
 
@@ -61,6 +67,7 @@ class PlannerSyncTest {
     }
 
     @Test
+    @Decision("Ticks and logged times are shared between phones.")
     fun `both phones keep their ticks`() = sharing {
         mine.planner.tick("tea", listOf("a"), true)
         theirs.planner.tick("tea", listOf("b"), true)
@@ -69,6 +76,22 @@ class PlannerSyncTest {
         mine.sync.sync(joining = false)
         assertEquals(mapOf("a" to true, "b" to true), mine.ticks())
         assertEquals(mine.ticks(), theirs.ticks())
+    }
+
+    @Test
+    @Decision("Ticks and logged times are shared between phones.")
+    fun `a time logged on one phone shows on the other, and so does taking it away`() = sharing {
+        mine.planner.logTime("tea", listOf("a"), 17 * 60 + 25)
+        mine.sync.sync(joining = false)
+        theirs.sync.sync(joining = false)
+        assertEquals(mapOf("a" to 17 * 60 + 25), theirs.times())
+        assertEquals(mapOf("a" to true), theirs.ticks())
+
+        theirs.planner.logTime("tea", listOf("a"), null)
+        theirs.sync.sync(joining = false)
+        mine.sync.sync(joining = false)
+        assertTrue(mine.times().isEmpty())
+        assertEquals(mapOf("a" to false), mine.ticks())
     }
 
     @Test
