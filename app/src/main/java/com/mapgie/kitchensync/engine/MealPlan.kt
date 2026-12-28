@@ -32,7 +32,7 @@ data class PlanJob(
     val kind: JobKind,
     /** Oven index, or null when no oven is involved. */
     val oven: Int?,
-    /** The time comes from the log rather than the plan. */
+    /** It has happened, so its time is fixed. */
     val logged: Boolean,
 )
 

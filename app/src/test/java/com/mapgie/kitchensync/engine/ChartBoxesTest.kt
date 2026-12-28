@@ -11,11 +11,17 @@ import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.model.PrepWhen
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 
 /** Where each bar goes on the cooking chart. */
 class ChartBoxesTest {
+
+    @get:Rule
+    val decisions = ProtectsDecisions()
 
     private val settings = PlannerSettings(
         methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN), CookMethod("hob", "Hob", MethodKind.HOB)),
@@ -33,6 +39,7 @@ class ChartBoxesTest {
         single { it.group == group }.rows.single { it.name == row }.bars.map { it.kind }
 
     @Test
+    @Decision("Prep done alongside cooking sits in the oven or hob box, on the same row as its food.")
     fun `prep alongside leads into the cooking on the same line`() {
         val boxes = boxes(
             Food("chips", "Chips", prep = listOf(chop), cook = listOf(CookStep("oven", 25.0, temp = "220"))),
