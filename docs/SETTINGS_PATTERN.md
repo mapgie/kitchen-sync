@@ -275,7 +275,7 @@ About sub-screen's "What's New" button:
 
 `app/src/main/assets/CHANGELOG.md` must be a copy of the repo-root
 `CHANGELOG.md` so the in-app dialog always
-matches it. The build's `syncChangelog` task makes the copy.
+matches the released history. The build's `syncChangelog` task makes the copy.
 
 ## Notification Infrastructure
 
@@ -327,4 +327,4 @@ applies to alarms that are already set.
   (or `Assertive` for errors).
 - Any colour-coded status (granted/denied, enabled/disabled) must also carry a
   text label or distinct icon shape, not colour alone.
-- Run `python3 a11y_check.py` after adding new Settings rows.
+- The shared `a11y_check.py` checks new Settings rows in CI. See the README to run it yourself.

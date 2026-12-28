@@ -119,13 +119,14 @@ The Gradle wrapper isn't committed, so use an installed Gradle 8.13 or newer wit
 gradle assembleDebug
 gradle test
 gradle lintDebug
-python3 a11y_check.py
+python3 check_changelog_fragment.py   # the change has a valid changelog fragment
 ```
 
 ## Releases
 
-Run **Actions > Release**. It publishes the version on `main`, with a tag and
-the APK. It stops if that version is already out.
+Run **Actions > Release**. It turns the fragments in `changelog/unreleased/` into
+the next version and its `CHANGELOG.md` entry, tags it, and publishes the APK. It
+stops if there are no fragments, as there is nothing new to release.
 
 Releases need a signing key that only you have. The `debug.keystore` in this
 repository is public, so anyone could sign an "update" with it, and the workflow
@@ -169,7 +170,7 @@ To add a new palette:
 1. Add an entry to the `AppTheme` enum in `Color.kt`
 2. Define the `lightColorScheme` / `darkColorScheme` values
 3. Add a branch to `colorSchemeFor()` and `standardColorSchemeFor()`
-4. Run `python3 a11y_check.py` and verify WCAG AA contrast
+4. Run `gradle testDebugUnitTest --tests "*WcagContrastTest"`, which checks that its text is easy to read
 
 **Do NOT rename existing enum entries** — the name is persisted to DataStore.
 
@@ -177,7 +178,7 @@ To add a new palette:
 
 ## Versioning
 
-Every PR that touches app code must add an entry to `CHANGELOG.md` and bump the version to match. See `CLAUDE.md` for the full policy. The `changelog-check.yml` CI workflow enforces this.
+Every PR that touches app code must add a changelog fragment in `changelog/unreleased/`. See `CLAUDE.md` for the full policy. The `changelog-check.yml` CI workflow enforces this.
 
 | Bump | When |
 |---|---|
@@ -189,11 +190,14 @@ Every PR that touches app code must add an entry to `CHANGELOG.md` and bump the 
 
 ## Accessibility
 
-The `a11y_check.py` script (and the corresponding CI step) will fail if any `.clickable {}` or `.combinedClickable {}` modifier lacks a `.semantics { role = Role.* }` declaration in the same modifier chain.
+Two checks run on every pull request:
 
-Run locally before pushing:
+- **Colours:** `WcagContrastTest` reads the real palettes and the cooking chart, and fails if text is too close to its background. With "WCAG accessible colours" on, text has to reach 7:1 in every built-in palette.
+- **Screen readers:** `a11y_check.py` will fail if any `.clickable {}` or `.combinedClickable {}` modifier lacks a `.semantics { role = Role.* }` declaration in the same modifier chain.
+
+`a11y_check.py` is shared by a few apps, so it lives in [android-Actions](https://github.com/mapgie/android-Actions). To run it yourself, clone that beside this repository:
 ```bash
-python3 a11y_check.py
+python3 ../android-Actions/.github/actions/a11y-check/a11y_check.py
 ```
 
 See `CLAUDE.md` for the full accessibility rules.
@@ -205,8 +209,8 @@ See `CLAUDE.md` for the full accessibility rules.
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `build.yml` | PR or manual | a11y check → build → version check → tests → lint → optional release |
-| `changelog-check.yml` | PR | Fails if code changed but `CHANGELOG.md` and the version weren't updated |
-| `release.yml` | Manual | Publishes the version on `main` as a signed APK |
+| `changelog-check.yml` | PR | Fails if code changed but no changelog fragment was added |
+| `release.yml` | Manual | Turns the fragments into the next version and publishes it as a signed APK |
 | `supabase-deploy.yml` | Merge that changes `schema.sql`, or manual | Applies `schema.sql` to your database. Off until its secret is set |
 | `codeql.yml` | Push/PR/weekly | GitHub CodeQL security scan |
 | `license-sync.yml` | PR (deps changed) | Fails if `libs.versions.toml` changed but `LicensesScreen.kt` wasn't updated |

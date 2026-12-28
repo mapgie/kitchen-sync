@@ -1,8 +1,7 @@
 name: Release
 
-# Actions > Release > Run workflow. Publishes the version on main as an APK signed
-# with the key in the RELEASE_* secrets. Each pull request has already updated
-# CHANGELOG.md and the version, so this changes no files.
+# Actions > Release > Run workflow. Turns the changelog fragments into the next
+# version, then publishes an APK signed with the key in the RELEASE_* secrets.
 # It stops rather than publish one signed with the public debug key: see
 # "Releases" in README.md.
 on:
@@ -13,9 +12,8 @@ permissions:
 
 jobs:
   release:
-    uses: mapgie/android-Actions/.github/workflows/android-build-release.yml@babf57d2f16a57796b284d433c37fa4a43accd90
+    uses: mapgie/android-Actions/.github/workflows/release.yml@babf57d2f16a57796b284d433c37fa4a43accd90
     with:
       app-name: KitchenSync
-      create-release: true
       sign-release: true
     secrets: inherit

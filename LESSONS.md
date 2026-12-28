@@ -141,6 +141,15 @@ State that captures the user's entire current configuration (e.g. "X axis = Cate
 
 ### Code Quality / Review
 
+**A contrast check must read the finished colour scheme, not the list of colours in it**
+Checking the hex values written in each hand-tuned accessible palette found nothing wrong. Checking the `ColorScheme` objects found gaps in nearly all of them: a role the palette never sets, such as `error` or `surfaceContainerHighest`, silently takes Material's default, which nobody tuned. Test the scheme the app really uses, against every ground text can sit on, and derive the last step (`withWcagContrast()`) so a role that gets forgotten is still lifted.
+
+**A check script copied into each repo drifts: ship one copy with the shared workflow**
+A copy only gets the fixes someone remembers to bring over, so the same rule ends up meaning different things in different apps. `a11y_check.py` lives in android-Actions and the shared build runs it from there. Change it there, then move the pins.
+
+**A check that skips when its file is missing can be switched off by a placeholder**
+The licence check kept the template's placeholder path along with `skip-if-file-missing: true`, so it could never fail. After making an app from a template, look for checks that pass without checking anything.
+
 **Pin GitHub Actions to a full commit SHA, not a floating version tag**
 Floating tags (`@v4`, `@v7`) can be yanked, deprecated, or removed by the action author. When GitHub cannot resolve the reference at workflow startup, every run fails immediately with `startup_failure` — before any job even starts, so there are no logs to debug from. Always pin to a full 40-character SHA with a version comment: `actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3`. Dependabot keeps these up to date automatically when the `github-actions` ecosystem is enabled in `.github/dependabot.yml`.
 
