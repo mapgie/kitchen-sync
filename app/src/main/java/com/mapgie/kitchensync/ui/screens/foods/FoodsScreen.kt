@@ -1,5 +1,6 @@
 package com.mapgie.kitchensync.ui.screens.foods
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -113,11 +114,11 @@ private fun CategoryFilters(categories: List<Category>, settings: PlannerSetting
             colors = FilterChipDefaults.filterChipColors(
                 containerColor = scheme.surfaceContainerHigh,
                 labelColor = scheme.onSurface,
-                selectedContainerColor = scheme.primary,
-                selectedLabelColor = scheme.onPrimary,
-                selectedLeadingIconColor = scheme.onPrimary,
+                selectedContainerColor = scheme.primaryContainer,
+                selectedLabelColor = scheme.onPrimaryContainer,
+                selectedLeadingIconColor = scheme.onPrimaryContainer,
             ),
-            border = null,
+            border = if (on) BorderStroke(1.5.dp, scheme.primary) else null,
         )
     }
 }
@@ -134,11 +135,11 @@ private fun TagFilters(tags: List<String>, chosen: String, onChoose: (String) ->
             shape = PillShape,
             colors = FilterChipDefaults.filterChipColors(
                 labelColor = scheme.onSurfaceVariant,
-                selectedContainerColor = scheme.primary,
-                selectedLabelColor = scheme.onPrimary,
-                selectedLeadingIconColor = scheme.onPrimary,
+                selectedContainerColor = scheme.primaryContainer,
+                selectedLabelColor = scheme.onPrimaryContainer,
+                selectedLeadingIconColor = scheme.onPrimaryContainer,
             ),
-            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = on, borderColor = scheme.outline.copy(alpha = .4f)),
+            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = on, borderColor = scheme.outline.copy(alpha = .4f), selectedBorderColor = scheme.primary, selectedBorderWidth = 1.5.dp),
         )
     }
 }

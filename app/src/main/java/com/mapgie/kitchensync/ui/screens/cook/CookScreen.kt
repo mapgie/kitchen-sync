@@ -1,7 +1,10 @@
 package com.mapgie.kitchensync.ui.screens.cook
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,12 +17,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,14 +46,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
@@ -52,8 +67,8 @@ import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.PlanJob
 import com.mapgie.kitchensync.engine.clockTime
-import com.mapgie.kitchensync.engine.nearest
 import com.mapgie.kitchensync.engine.planMeal
+import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.NumberInput
@@ -61,19 +76,20 @@ import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TimeEntry
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
-import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.day
+import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.leftoversText
 import com.mapgie.kitchensync.ui.planner.nextMeal
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
+import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 
 private const val SERVE_KEY = "serve"
 private const val CHILL_KEY = "chill"
@@ -101,7 +117,7 @@ fun CookScreen(data: PlannerData, viewModel: PlannerViewModel, onEditMeal: () ->
 
 @Composable
 private fun NothingToCook(onPlan: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().padding(Dimens.section), Arrangement.spacedBy(Dimens.cardGap, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Text("Nothing to cook yet", style = MaterialTheme.typography.headlineMedium)
         Text(
             "Put a meal together from your foods, and the timings show up here.",
@@ -110,34 +126,6 @@ private fun NothingToCook(onPlan: () -> Unit) {
         )
         Button(onClick = onPlan) { Text("Plan a meal") }
     }
-}
-
-/** Where the cook is in the plan. */
-internal data class Progress(
-    /** Minutes before serving, or null when it isn't time for this meal. */
-    val left: Int?,
-    /** The next job to do. */
-    val next: PlanJob?,
-    val text: String,
-)
-
-internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress {
-    val today = now.toLocalDate()
-    val left = nearest(plan.serve - now.hour * 60 - now.minute)
-        .takeIf { meal.day() == today && it in plan.end..plan.start }
-    // Jobs whose time has passed are skipped, so it keeps up with someone who doesn't tick things off
-    val next = left?.let { plan.jobs.firstOrNull { job -> job.before <= it && !job.keys.all { key -> meal.ticks[key] == true } } }
-    val first = plan.jobs.firstOrNull()
-    val text = when {
-        next != null && left != null ->
-            if (next.before == left) "Now: ${next.title}" else "Next, in ${left - next.before} min: ${next.title}"
-        left != null -> "Everything’s done. Serve up."
-        first == null -> "Add some foods to this meal."
-        meal.day() == today && now.hour * 60 + now.minute > plan.serve -> "Serving time was ${meal.serve}."
-        meal.day() == today -> "First job: ${first.title}"
-        else -> "${dayText(meal.day(), today)}. First job: ${first.title}"
-    }
-    return Progress(left, next, text)
 }
 
 @Composable
@@ -149,7 +137,7 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
     var timing by rememberSaveable(meal.id) { mutableStateOf<String?>(null) }
     val leftovers = leftoversText(meal, today)
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.section)) {
         item {
             Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel) { selected = it?.what }
         }
@@ -178,7 +166,7 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
             }
             SoftText(
                 "Ticking a step sets it at the time shown. If you did it at another time, tap the time to change it, and what follows will move.",
-                Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related),
             )
         }
         items(plan.jobs, key = { it.id }) { job ->
@@ -190,8 +178,8 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
                 time = clockTime(plan.serve, job.before),
                 onTime = { timing = job.id.takeIf { it != timing } },
                 logged = job.logged,
-                status = if (job != progress.next) null else if (job.before == progress.left) "Now" else "Next",
-                oven = job.oven?.takeIf { plan.ovens.size > 1 }?.let { it to plan.ovens[it].name },
+                status = progress.statusOf(job),
+                label = { OvenLabel(plan, job) },
                 timeEditor = if (timing != job.id) null else {
                     {
                         RealTime(
@@ -218,6 +206,19 @@ private fun CookPlan(data: PlannerData, meal: Meal, plan: MealPlan, now: LocalDa
 
 private val PlanJob.id get() = keys.joinToString("|")
 
+private enum class StepStatus(val text: String) { NOW("Now"), NEXT("Next") }
+
+/** Marks the same jobs in the list as the top of the screen does. Nothing is next until cooking starts. */
+private fun Progress.statusOf(job: PlanJob): StepStatus? {
+    if (left == null) return null
+    val coming = if (main?.due == true) then else main
+    return when {
+        main?.due == true && job in main.jobs -> StepStatus.NOW
+        coming != null && job in coming.jobs -> StepStatus.NEXT
+        else -> null
+    }
+}
+
 /** Opens under a step to enter when it really happened. [onLog] gets null to take the time away again. */
 @Composable
 private fun RealTime(minuteOfDay: Int, logged: Boolean, onLog: (Int?) -> Unit, onCancel: () -> Unit) {
@@ -230,7 +231,7 @@ private fun RealTime(minuteOfDay: Int, logged: Boolean, onLog: (Int?) -> Unit, o
 @Composable
 private fun Heading(title: String, trailing: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = Dimens.page, end = Dimens.related, top = Dimens.section, bottom = Dimens.related),
         Arrangement.SpaceBetween,
         Alignment.CenterVertically,
     ) {
@@ -239,8 +240,7 @@ private fun Heading(title: String, trailing: @Composable () -> Unit = {}) {
     }
 }
 
-/** The dark panel at the top: which meal, when, what's next and the chart. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The coloured band at the top: which meal, when, what to do now and the chart. */
 @Composable
 private fun Deck(
     data: PlannerData,
@@ -253,69 +253,152 @@ private fun Deck(
     onSelect: (PlanBar?) -> Unit,
 ) {
     val colours = LocalChartColors.current
-    var choosingServe by rememberSaveable(meal.id) { mutableStateOf(false) }
     Surface(color = colours.deck, contentColor = colours.onDeck) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
-            Card {
-                Picker(
-                    label = "Meal",
-                    value = meal.id,
-                    options = data.meals.map { it.id to "${it.name}, ${dayText(it.day(), today)}" },
-                    onChange = { viewModel.cookingId = it; onSelect(null) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 12.dp),
-                )
+        Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.page).padding(top = 4.dp, bottom = Dimens.page), Arrangement.spacedBy(Dimens.cardGap)) {
+            Column {
+                MealTitle(data.meals, meal, today) { viewModel.cookingId = it; onSelect(null) }
+                Times(meal, plan, today) { viewModel.setServe(meal.id, it) }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                BigTime("Start at", clockTime(plan.serve, plan.start), highlight = true)
-                BigTime("Serve at", clockTime(plan.serve, 0), highlight = false)
-                TextButton(
-                    onClick = { choosingServe = !choosingServe },
-                    Modifier.semantics {
-                        contentDescription = "Change serving time"
-                        stateDescription = if (choosingServe) "Open" else "Closed"
-                    },
-                ) { Text("Change", color = colours.accent) }
-            }
-            if (choosingServe) {
-                TimeEntry(
-                    label = "Serve at",
-                    minuteOfDay = plan.serve,
-                    onSave = { viewModel.setServe(meal.id, clockTime(it, 0)); choosingServe = false },
-                    onCancel = { choosingServe = false },
-                )
-            }
-            Text(
-                progress.text,
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
+            WhatNow(plan, progress) { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) }
             PlanChart(plan, degrees(data.settings.kitchen), progress.left, selected, onSelect)
         }
     }
 }
 
+/** The meal's name as the screen's title. Tapping it opens the list of meals. */
 @Composable
-private fun BigTime(label: String, time: String, highlight: Boolean) {
-    val colours = LocalChartColors.current
-    Column {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            time,
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (highlight) colours.accent else colours.onDeck,
+private fun MealTitle(meals: List<Meal>, meal: Meal, today: LocalDate, onChoose: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .heightIn(min = 48.dp)
+                .semantics {
+                    role = Role.DropdownList
+                    heading()
+                    stateDescription = if (open) "Open" else "Closed"
+                }
+                .clickable(onClickLabel = "choose another meal") { open = true },
+            Arrangement.spacedBy(Dimens.line),
+            Alignment.CenterVertically,
+        ) {
+            Text(meal.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineMedium)
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(open, { open = false }) {
+            meals.forEach { other ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(other.name, style = MaterialTheme.typography.titleMedium)
+                            SoftText(dayText(other.day(), today))
+                        }
+                    },
+                    onClick = { open = false; onChoose(other.id) },
+                    modifier = Modifier.semantics { selected = other.id == meal.id },
+                    trailingIcon = if (other.id == meal.id) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The day, and when to start and serve, on one quiet line. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Times(meal: Meal, plan: MealPlan, today: LocalDate, onServe: (String) -> Unit) {
+    var choosing by rememberSaveable(meal.id) { mutableStateOf(false) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.card), itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(dayText(meal.day(), today))
+        if (plan.jobs.isNotEmpty()) LabelledTime("Start", clockTime(plan.serve, plan.start))
+        LabelledTime("Serve", clockTime(plan.serve, 0))
+        TextButton(
+            onClick = { choosing = !choosing },
+            Modifier.semantics {
+                contentDescription = "Change serving time"
+                stateDescription = if (choosing) "Open" else "Closed"
+            },
+            contentPadding = PaddingValues(horizontal = Dimens.related),
+        ) { Text("Change", color = LocalChartColors.current.accent) }
+    }
+    if (choosing) {
+        TimeEntry(
+            label = "Serve at",
+            minuteOfDay = plan.serve,
+            onSave = { onServe(clockTime(it, 0)); choosing = false },
+            onCancel = { choosing = false },
         )
     }
 }
 
 @Composable
+private fun LabelledTime(label: String, time: String) {
+    Text(
+        buildAnnotatedString {
+            append("$label ")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(time) }
+        },
+    )
+}
+
+/** The answer to "what do I do?": the job for now, or the one coming up, with what follows it underneath. */
+@Composable
+private fun WhatNow(plan: MealPlan, progress: Progress, onDone: (List<PlanJob>) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val panel = LocalChartColors.current.panel
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(panel, scheme.onSurface)) {
+        progress.note?.let {
+            Text(it, Modifier.padding(Dimens.card).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
+        }
+        progress.main?.let { main ->
+            // Filled only when there's something to do this minute
+            Surface(color = if (main.due) scheme.primary else panel, contentColor = if (main.due) scheme.onPrimary else scheme.onSurface) {
+                Column(Modifier.fillMaxWidth().padding(Dimens.card), Arrangement.spacedBy(Dimens.related)) {
+                    Text(main.label, style = MaterialTheme.typography.titleMedium)
+                    main.jobs.forEach { job ->
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
+                            // Only the job is spoken when it changes, not every minute of the countdown
+                            Text(job.title, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
+                            if (job.detail.isNotEmpty()) Text(job.detail, style = MaterialTheme.typography.bodyMedium)
+                            OvenLabel(plan, job)
+                        }
+                    }
+                    if (main.due) {
+                        Button(
+                            onClick = { onDone(main.jobs) },
+                            colors = ButtonDefaults.buttonColors(scheme.onPrimary, scheme.primary),
+                        ) { Text(if (main.jobs.size > 1) "All done" else "Done") }
+                    }
+                }
+            }
+        }
+        progress.then?.let { then ->
+            if (progress.main?.due != true) HorizontalDivider(Modifier.padding(horizontal = Dimens.card))
+            Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.card, vertical = Dimens.cardGap)) {
+                SoftText(then.label)
+                then.jobs.forEach { Text(it.title, style = MaterialTheme.typography.titleMedium) }
+            }
+        }
+    }
+}
+
+/** Which oven a job is for, when there's more than one. */
+@Composable
+private fun OvenLabel(plan: MealPlan, job: PlanJob) {
+    if (plan.ovens.size > 1) job.oven?.let { ColourLabel(plan.ovens[it].name, LocalChartColors.current.oven(it)) }
+}
+
+@Composable
 private fun NoteCard(content: @Composable () -> Unit) {
     Card(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Dimens.page).padding(top = Dimens.page),
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer),
     ) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) { content() }
+        Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(Dimens.related)) { content() }
     }
 }
 
@@ -345,11 +428,13 @@ private fun HowMuch(data: PlannerData, meal: Meal, plan: MealPlan, today: LocalD
     val size = sizeText(meal, data.settings.kitchen, today)
     if (plan.portions.isEmpty() && size.isEmpty()) return
     Heading("How much to make")
-    Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(4.dp)) {
-        if (size.isNotEmpty()) Text("$size.")
-        plan.portions.forEach { Text("${it.name}: ${it.portion.text}", fontWeight = FontWeight.Medium) }
-        if (plan.portions.any { it.portion.share < .98 }) {
-            SoftText("Part of a pack can cook faster than the time given, so check it early.")
+    AppCard(Modifier.padding(horizontal = Dimens.page)) {
+        Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(Dimens.line)) {
+            if (size.isNotEmpty()) Text("$size.")
+            plan.portions.forEach { Text("${it.name}: ${it.portion.text}", fontWeight = FontWeight.Medium) }
+            if (plan.portions.any { it.portion.share < .98 }) {
+                SoftText("Part of a pack can cook faster than the time given, so check it early.")
+            }
         }
     }
 }
@@ -364,14 +449,18 @@ private fun StepRow(
     time: String? = null,
     onTime: (() -> Unit)? = null,
     logged: Boolean = false,
-    status: String? = null,
-    oven: Pair<Int, String>? = null,
+    status: StepStatus? = null,
+    label: @Composable () -> Unit = {},
     timeEditor: (@Composable () -> Unit)? = null,
 ) {
-    val colours = LocalChartColors.current
-    val highlight = if (status != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+    // Softer than the card at the top, which leads. "Next" is only outlined.
+    val marked = when (status) {
+        StepStatus.NOW -> Modifier.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
+        StepStatus.NEXT -> Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+        null -> Modifier
+    }
     Column {
-        Column(Modifier.background(highlight, if (status != null) RoundedCornerShape(16.dp) else RoundedCornerShape(0.dp))) {
+        Column(marked) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
                 Checkbox(done, onTick, Modifier.semantics { contentDescription = title })
                 when {
@@ -389,7 +478,7 @@ private fun StepRow(
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, bottom = 8.dp, end = 12.dp), Arrangement.spacedBy(2.dp)) {
-                    status?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+                    status?.let { Text(it.text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
                     Text(
                         title,
                         Modifier.alpha(if (done) .7f else 1f),
@@ -398,7 +487,7 @@ private fun StepRow(
                     )
                     if (logged) Text("Time set", style = MaterialTheme.typography.labelLarge)
                     if (detail.isNotEmpty()) SoftText(detail)
-                    oven?.let { (index, name) -> ColourLabel(name, colours.oven(index)) }
+                    label()
                 }
             }
             timeEditor?.invoke()
@@ -410,20 +499,22 @@ private fun StepRow(
 @Composable
 private fun Afterwards(data: PlannerData, meal: Meal, viewModel: PlannerViewModel) {
     Heading("Afterwards")
-    Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
-        SoftText("Fill this in once you know. None of it changes the timings above.")
-        Picker(
-            label = "What’s left over",
-            value = meal.extra,
-            options = listOf(0 to "Nothing, or I don’t know yet") + (1..5).map { it to "Enough for ${plural(it, "more meal", "more meals")}" },
-            onChange = { viewModel.setExtraMeals(meal.id, it) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        val foods = meal.items.mapNotNull { item -> data.foods.find { it.id == item.food } }
-        if (foods.isNotEmpty()) {
-            Text("How many meals did each pack last?", style = MaterialTheme.typography.titleMedium)
-            SoftText("This is saved to the food, ready for next time.")
-            foods.forEach { food -> PackLasts(food.id, food.name, food.lasts) { viewModel.setPackLasts(food.id, it) } }
+    AppCard(Modifier.padding(horizontal = Dimens.page)) {
+        Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(Dimens.cardGap)) {
+            SoftText("Fill this in once you know. None of it changes the timings above.")
+            Picker(
+                label = "What’s left over",
+                value = meal.extra,
+                options = listOf(0 to "Nothing, or I don’t know yet") + (1..5).map { it to "Enough for ${plural(it, "more meal", "more meals")}" },
+                onChange = { viewModel.setExtraMeals(meal.id, it) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            val foods = meal.items.mapNotNull { item -> data.foods.find { it.id == item.food } }
+            if (foods.isNotEmpty()) {
+                Text("How many meals did each pack last?", style = MaterialTheme.typography.titleMedium)
+                SoftText("This is saved to the food, ready for next time.")
+                foods.forEach { food -> PackLasts(food.id, food.name, food.lasts) { viewModel.setPackLasts(food.id, it) } }
+            }
         }
     }
 }
