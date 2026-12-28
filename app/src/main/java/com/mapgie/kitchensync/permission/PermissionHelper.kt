@@ -8,13 +8,8 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Settings deep links for permissions that can't be re-requested with a runtime
- * permission dialog once denied (exact alarms, notifications). If your app schedules
- * reminders or alarms, surface these checks in your settings screen so a denied
- * permission doesn't look like "reminders just silently stop working".
- *
- * Only relevant if you've declared the matching permission in AndroidManifest.xml
- * (`SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` and `POST_NOTIFICATIONS`).
+ * What cooking alarms need from Android, and where to turn each one on. Once refused, these
+ * can't be asked for again from inside the app, so people need taking to the right page.
  */
 object PermissionHelper {
 
@@ -26,6 +21,18 @@ object PermissionHelper {
 
     fun areNotificationsEnabled(context: Context): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    /** Whether an alarm may fill the screen of a locked phone. People can turn this off from Android 14. */
+    fun canUseFullScreenIntent(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            NotificationManagerCompat.from(context).canUseFullScreenIntent()
+
+    /** Opens this app's "Full screen notifications" page (API 34+). */
+    fun fullScreenIntentSettingsIntent(context: Context): Intent =
+        Intent(
+            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+            Uri.fromParts("package", context.packageName, null)
+        )
 
     /** Opens the per-app "Alarms & reminders" page (API 31+). */
     fun exactAlarmSettingsIntent(context: Context): Intent =

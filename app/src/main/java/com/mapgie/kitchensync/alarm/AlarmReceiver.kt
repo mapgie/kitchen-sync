@@ -3,28 +3,35 @@ package com.mapgie.kitchensync.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.mapgie.kitchensync.notification.NotificationHelper
-import dagger.hilt.android.AndroidEntryPoint
+import android.util.Log
+import com.mapgie.kitchensync.KitchenSyncApplication
+import kotlinx.coroutines.launch
 
-@AndroidEntryPoint
+/** Woken by [AlarmScheduler]. */
 class AlarmReceiver : BroadcastReceiver() {
-
-    companion object {
-        const val EXTRA_ID            = "alarm_id"
-        const val EXTRA_TITLE         = "alarm_title"
-        const val EXTRA_DELIVERY_MODE = "alarm_delivery_mode"
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        finishLater(context) { if (action == ACTION_TEST) ringTest() else ring() }
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        val id = intent.getStringExtra(EXTRA_ID) ?: return
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Reminder"
+    companion object {
+        const val ACTION_RING = "com.mapgie.kitchensync.ACTION_RING"
+        const val ACTION_CHECK = "com.mapgie.kitchensync.ACTION_CHECK"
+        const val ACTION_TEST = "com.mapgie.kitchensync.ACTION_TEST"
+    }
+}
 
-        val channelId = when (intent.getStringExtra(EXTRA_DELIVERY_MODE) ?: "NOTIFICATION") {
-            "ALARM"  -> NotificationHelper.CHANNEL_APP_REMINDERS_ALARM
-            "SILENT" -> NotificationHelper.CHANNEL_APP_REMINDERS_SILENT
-            else     -> NotificationHelper.CHANNEL_APP_REMINDERS_NOTIF
+/** Keeps the phone awake until [work] is finished. */
+internal fun BroadcastReceiver.finishLater(context: Context, work: suspend CookingAlarms.() -> Unit) {
+    val app = context.applicationContext as KitchenSyncApplication
+    val result = goAsync()
+    app.appScope.launch {
+        try {
+            app.cookingAlarms.work()
+        } catch (e: Exception) {
+            Log.e("CookingAlarms", "Alarm not handled", e)
+        } finally {
+            result.finish()
         }
-
-        NotificationHelper.showReminder(context, id, title, title, channelId)
     }
 }

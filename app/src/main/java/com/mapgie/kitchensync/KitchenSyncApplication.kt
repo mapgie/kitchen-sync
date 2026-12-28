@@ -3,16 +3,21 @@ package com.mapgie.kitchensync
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.mapgie.kitchensync.alarm.AndroidPhone
+import com.mapgie.kitchensync.alarm.CookingAlarms
 import com.mapgie.kitchensync.data.db.AppDatabase
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.data.preferences.AppPreferencesStore
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.data.sharing.KitchenSharing
+import com.mapgie.kitchensync.data.sharing.SharingState
 import com.mapgie.kitchensync.notification.NotificationHelper
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -38,14 +43,18 @@ class KitchenSyncApplication : Application(), Configuration.Provider {
 
     val kitchenSharing by lazy { KitchenSharing(preferencesStore, database.plannerDocDao(), appScope) }
 
+    val cookingAlarms by lazy {
+        CookingAlarms(
+            AndroidPhone(this), plannerRepository, preferencesStore.preferences,
+            // Still loading counts as shared, so that starting up doesn't cancel the regular check
+            shared = kitchenSharing.state.map { it !is SharingState.SignedOut },
+            sync = kitchenSharing::syncOnce,
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
         NotificationHelper.createChannels(this)
-        // TODO: Uncomment to enable daily background rescheduling of alarms after reboot:
-        // WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-        //     "boot_reschedule",
-        //     ExistingPeriodicWorkPolicy.KEEP,
-        //     PeriodicWorkRequestBuilder<BootWorker>(1, TimeUnit.DAYS).build()
-        // )
+        appScope.launch { cookingAlarms.follow() }
     }
 }

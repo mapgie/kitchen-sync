@@ -41,12 +41,12 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesStore.setWcagMode(enabled) }
     }
 
-    fun setDeliveryMode(mode: String) {
-        viewModelScope.launch { preferencesStore.setDeliveryMode(mode) }
+    fun setAlarmsOn(on: Boolean) {
+        viewModelScope.launch { preferencesStore.setAlarmsOn(on) }
     }
 
-    fun setReminderEnabled(enabled: Boolean) {
-        viewModelScope.launch { preferencesStore.setReminderEnabled(enabled) }
+    fun setAlarmStyle(style: String) {
+        viewModelScope.launch { preferencesStore.setAlarmStyle(style) }
     }
 
     fun setCustomHues(primaryHue: Float, secondaryHue: Float, tertiaryHue: Float) {
