@@ -1,6 +1,8 @@
 package com.mapgie.kitchensync.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import com.mapgie.kitchensync.engine.BarKind
 import org.junit.Assert.assertEquals
@@ -13,7 +15,8 @@ import org.junit.Test
  *
  * With "WCAG accessible colours" on, every colour the screens draw text with
  * reads at 7:1 (AAA) on every ground it can sit on, in every built-in palette.
- * With it off, the standard palette and the cooking chart still read at 4.5:1 (AA).
+ * With it off, the standard palette still reads at 4.5:1 (AA), and so do the cooking
+ * chart and the band across the top of each screen in every palette.
  */
 class WcagContrastTest {
 
@@ -46,7 +49,11 @@ class WcagContrastTest {
         .filter { it != AppTheme.CUSTOM }
         .flatMap { listOf(Case(it, systemDark = false), Case(it, systemDark = true)) }
 
-    private val charts = listOf("light chart" to LightChartColors, "dark chart" to DarkChartColors)
+    private val baseCharts = listOf("light chart" to LightChartColors, "dark chart" to DarkChartColors)
+
+    private fun charts(wcag: Boolean) = cases.map { case ->
+        "${case.label} chart" to chartColorsFor(case.theme, colorSchemeFor(case.theme, case.systemDark, wcag))
+    }
 
     private fun ColorScheme.textRoles() = listOf(
         "onBackground" to onBackground,
@@ -100,7 +107,7 @@ class WcagContrastTest {
 
     @Test
     fun `accessible colours keep the chart's text at 7 to 1`() = check {
-        charts.forEach { (label, chart) ->
+        charts(wcag = true).forEach { (label, chart) ->
             val c = chart.withWcagContrast()
             listOf("deck" to c.deck, "panel" to c.panel).forEach { (name, ground) ->
                 reads("$label onDeck on $name", c.onDeck, ground, AAA_TEXT)
@@ -122,7 +129,7 @@ class WcagContrastTest {
 
     @Test
     fun `chart text reads on the chart`() = check {
-        charts.forEach { (label, c) ->
+        charts(wcag = false).forEach { (label, c) ->
             listOf("deck" to c.deck, "panel" to c.panel).forEach { (name, ground) ->
                 reads("$label onDeck on $name", c.onDeck, ground, AA_TEXT)
                 reads("$label accent on $name", c.accent, ground, AA_TEXT)
@@ -132,11 +139,11 @@ class WcagContrastTest {
 
     @Test
     fun `every chart bar stands out from its panel and carries readable labels`() = check {
-        charts.forEach { (label, c) ->
+        charts(wcag = false).forEach { (label, c) ->
             val bars = BarKind.entries.map { it.name to c.bar(it, oven = 0) } + (0..2).map { "oven $it" to c.oven(it) }
             bars.forEach { (name, colour) ->
                 reads("$label $name on the panel", colour, c.panel, GRAPHICS)
-                reads("$label text on $name", PlannerColors.onColour, colour, AA_TEXT)
+                reads("$label text on $name", PlannerColors.on(colour), colour, AA_TEXT)
             }
         }
     }
@@ -150,7 +157,7 @@ class WcagContrastTest {
     fun `a colour that already reads well is left alone`() {
         assertEquals(Color.Black, Color.Black.adjustedForContrast(Color.White, AAA_TEXT, darken = true))
         assertEquals(Color.White, Color.White.adjustedForContrast(Color.Black, AAA_TEXT, darken = false))
-        charts.forEach { (label, chart) -> assertEquals(label, chart.onDeck, chart.withWcagContrast().onDeck) }
+        baseCharts.forEach { (label, chart) -> assertEquals(label, chart.onDeck, chart.withWcagContrast().onDeck) }
     }
 
     @Test
@@ -159,5 +166,22 @@ class WcagContrastTest {
         val lifted = LightChartColors.withWcagContrast().accent
         assertEquals(plum.toHsl()[0], lifted.toHsl()[0], 1f)
         assertTrue(lifted.toHsl()[2] < plum.toHsl()[2])
+    }
+
+    @Test
+    fun `an oven keeps its colour in every palette`() {
+        charts(wcag = false).forEach { (label, chart) ->
+            val base = if (chart.deck.toHsl()[2] < .5f) DarkChartColors else LightChartColors
+            (0..2).forEach { oven -> assertEquals("$label oven $oven", base.oven(oven).toHsl()[0], chart.oven(oven).toHsl()[0], 2f) }
+        }
+    }
+
+    @Test
+    fun `cards and the tab bar take their colour from the palette, not from Material's own`() {
+        cases.forEach { case ->
+            val s = colorSchemeFor(case.theme, case.systemDark)
+            assertTrue(case.label, s.surfaceContainer != lightColorScheme().surfaceContainer)
+            assertTrue(case.label, s.surfaceContainer != darkColorScheme().surfaceContainer)
+        }
     }
 }

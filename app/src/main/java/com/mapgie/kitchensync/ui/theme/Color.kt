@@ -5,6 +5,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
@@ -1390,6 +1391,24 @@ fun ColorScheme.grounds(): List<Pair<String, Color>> = listOf(
 )
 
 /**
+ * Gives a palette its own card and tab bar colours, as steps from its page colour
+ * towards its [ColorScheme.surfaceVariant]. Without this, a palette that doesn't set
+ * them gets Material's lilac grey, which belongs to none of them.
+ */
+fun ColorScheme.withOwnGrounds(): ColorScheme {
+    val unset = if (background.luminance() < 0.5f) darkColorScheme() else lightColorScheme()
+    if (surfaceContainer != unset.surfaceContainer) return this
+    fun step(by: Float) = lerp(surface, surfaceVariant, by)
+    return copy(
+        surfaceContainerLowest = surface,
+        surfaceContainerLow = step(.25f),
+        surfaceContainer = step(.45f),
+        surfaceContainerHigh = step(.65f),
+        surfaceContainerHighest = step(.85f),
+    )
+}
+
+/**
  * Lifts every text role to at least 7:1 against the palette's hardest ground, text
  * on containers to 7:1 on its container, and outlines to 4.5:1. A colour that
  * already reads well is unchanged, and so are all backgrounds, so this only fills
@@ -1428,7 +1447,7 @@ fun ColorScheme.withWcagContrast(): ColorScheme {
  * palettes, and [withWcagContrast] lifts anything in it that still falls short.
  */
 fun colorSchemeFor(theme: AppTheme, systemIsDark: Boolean = false, wcag: Boolean = false): ColorScheme {
-    if (!wcag) return standardColorSchemeFor(theme, systemIsDark)
+    if (!wcag) return standardColorSchemeFor(theme, systemIsDark).withOwnGrounds()
     // The hand-tuned variant where a palette has one. HIGH_CONTRAST and BLUE_ORANGE don't.
     return when (theme) {
         AppTheme.PEACH_LILAC         -> PeachLilacLightWcag
@@ -1471,7 +1490,7 @@ fun colorSchemeFor(theme: AppTheme, systemIsDark: Boolean = false, wcag: Boolean
         AppTheme.MIDNIGHT_NEON_DARK  -> MidnightNeonDarkWcag
         AppTheme.MIDNIGHT_NEON_SYSTEM-> if (systemIsDark) MidnightNeonDarkWcag else MidnightNeonLightWcag
         else -> standardColorSchemeFor(theme, systemIsDark)
-    }.withWcagContrast()
+    }.withOwnGrounds().withWcagContrast()
 }
 
 private fun standardColorSchemeFor(theme: AppTheme, systemIsDark: Boolean): ColorScheme = when (theme) {
@@ -1600,7 +1619,7 @@ fun buildCustomColorScheme(
     val inverseSurface   = if (bgIsLight) Color.hsl(bg[0], 0.20f, 0.20f) else Color.hsl(bg[0], 0.10f, 0.90f)
     val inverseOnSurface = if (bgIsLight) Color.hsl(bg[0], 0.08f, 0.95f) else Color.hsl(bg[0], 0.05f, 0.15f)
 
-    return if (isDark) {
+    val scheme = if (isDark) {
         darkColorScheme(
             primary             = primary,
             onPrimary           = contrastingOn(primary),
@@ -1665,6 +1684,7 @@ fun buildCustomColorScheme(
             surfaceTint         = primary,
         )
     }
+    return scheme.withOwnGrounds()
 }
 
 /**

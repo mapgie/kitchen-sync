@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +24,9 @@ import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.BarKind
 import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.stageLines
+import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import com.mapgie.kitchensync.ui.theme.PillShape
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 
 /** A small rounded label on one of the planner's colours. */
@@ -33,9 +34,9 @@ import com.mapgie.kitchensync.ui.theme.PlannerColors
 fun ColourLabel(text: String, colour: Color, modifier: Modifier = Modifier) {
     Text(
         text,
-        modifier.background(colour, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 2.dp),
+        modifier.background(colour, PillShape).padding(horizontal = 10.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelMedium,
-        color = PlannerColors.onColour,
+        color = PlannerColors.on(colour),
     )
 }
 
@@ -43,7 +44,7 @@ fun ColourLabel(text: String, colour: Color, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(food.name, style = MaterialTheme.typography.titleMedium)
             settings.categories.find { it.id == food.category }?.let {
@@ -56,7 +57,14 @@ fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modi
                 Text(stage.text, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (food.tags.isNotEmpty()) SoftText(food.tags.joinToString(", "))
+        if (food.tags.isNotEmpty()) {
+            Text(
+                food.tags.joinToString(", "),
+                Modifier.padding(top = Dimens.line),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -71,5 +79,5 @@ private fun StageDot(kind: MethodKind?) {
         MethodKind.MICROWAVE -> colours.bar(BarKind.MICROWAVE, null)
         else -> Color.Transparent
     }
-    Box(Modifier.size(10.dp).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+    Box(Modifier.size(8.dp).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
 }
