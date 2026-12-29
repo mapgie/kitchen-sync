@@ -108,6 +108,18 @@ object PlannerJson {
         extra = o.num("extra")?.toInt() ?: 0,
         favourite = o.flag("favourite"),
         tags = o.list("tags").mapNotNull { it.text() },
+        oneOffs = o.obj("oneOffs").mapNotNull { (id, value) -> (value as? JsonObject)?.let { oneOff(id, it) } },
+    )
+
+    private fun oneOff(id: String, o: JsonObject) = OneOff(
+        id = id,
+        name = o.str("name"),
+        minutes = o.positive("min")?.roundToInt() ?: 1,
+        job = ApplianceJob.entries.find { it.name.equals(o.str("job"), ignoreCase = true) },
+        appliance = o.num("appliance")?.toInt(),
+        temp = o.positive("temp"),
+        start = o.num("start")?.toInt(),
+        ready = o.num("ready")?.toInt(),
     )
 
     fun settings(o: JsonObject): PlannerSettings {
@@ -199,12 +211,27 @@ object PlannerJson {
         put("extra", meal.extra)
         if (meal.favourite) put("favourite", true)
         if (meal.tags.isNotEmpty()) put("tags", strings(meal.tags))
+        if (meal.oneOffs.isNotEmpty()) put("oneOffs", oneOffsJson(meal.oneOffs))
+    }
+
+    /** Kept by id, not in a list, so that a step added on each phone at once leaves both. */
+    fun oneOffsJson(steps: List<OneOff>) = JsonObject(steps.associate { it.id to toJson(it) })
+
+    /** Blanks are written too, as this is merged with what was saved before. */
+    private fun toJson(step: OneOff) = buildJsonObject {
+        put("name", step.name)
+        put("min", step.minutes)
+        put("job", step.job?.name?.lowercase().orEmpty())
+        put("appliance", numberOrBlank(step.appliance))
+        put("temp", numberOrBlank(step.temp))
+        put("start", numberOrBlank(step.start))
+        put("ready", numberOrBlank(step.ready))
     }
 
     /** The parts of a meal its form edits. What has been done, and whether it's a favourite, are left out so saving the form can't undo them. */
     fun planPatch(meal: Meal) = JsonObject(
         // Always with these, as a patch without them couldn't take the last tag off or bring an appliance back
-        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra", "favourite") +
+        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra", "favourite", "oneOffs") +
             mapOf("tags" to strings(meal.tags), "leaveOut" to indexes(meal.leaveOut)),
     )
 
@@ -213,6 +240,7 @@ object PlannerJson {
         put("items", itemsJson(after.items))
         put("leaveOut", indexes(after.leaveOut))
         put("ovens", JsonObject(before.ovens.mapValues { (key, _) -> after.ovens[key]?.let(::JsonPrimitive) ?: JsonNull }))
+        if (after.oneOffs.isNotEmpty()) put("oneOffs", oneOffsJson(after.oneOffs))
     }
 
     /** A kitchen saved before it was a list of appliances has "ovens", "rings", and where the grill and microwave are. */

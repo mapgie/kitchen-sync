@@ -2,6 +2,7 @@ package com.mapgie.kitchensync.data.sharing
 
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.OneOff
 import com.mapgie.kitchensync.data.planner.FakeDao
 import com.mapgie.kitchensync.data.planner.PendingChange
 import com.mapgie.kitchensync.data.planner.PlannerRepository
@@ -166,5 +167,20 @@ class PlannerSyncTest {
         val error = IllegalStateException("odd failure\nURL: https://example.supabase.co\nHeaders: [apikey=abc]")
         assertEquals("Sharing isn’t working right now (IllegalStateException).", error.sharingProblem())
         assertEquals("That email or password isn’t right.", IllegalStateException("Invalid login credentials").sharingProblem())
+    }
+
+    private suspend fun Phone.steps() = planner.data.first().meals.single().oneOffs.map { it.name }
+
+    @Test
+    fun `a step added on each phone at once leaves both, on both`() = sharing {
+        mine.planner.saveOneOff("tea", OneOff("a", "Fillet", 20))
+        theirs.planner.saveOneOff("tea", OneOff("b", "Pie", 10))
+        repeat(2) { mine.sync.sync(joining = false); theirs.sync.sync(joining = false) }
+        assertEquals(setOf("Fillet", "Pie"), mine.steps().toSet())
+        assertEquals(mine.steps().toSet(), theirs.steps().toSet())
+
+        mine.planner.removeOneOff("tea", OneOff("a", "Fillet", 20))
+        mine.sync.sync(joining = false); theirs.sync.sync(joining = false)
+        assertEquals(listOf("Pie"), theirs.steps())
     }
 }

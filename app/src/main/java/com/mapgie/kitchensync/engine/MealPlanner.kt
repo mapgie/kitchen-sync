@@ -42,17 +42,19 @@ fun planMeal(
     oneJobAtATime: Boolean = true,
 ): MealPlan {
     val serve = minuteOfDay(meal.serve)
+    // One-off steps go on top of the finished plan, so their times say nothing about the rest of it
+    val log = meal.log.filterKeys { !isOneOff(it) }
     val news = mutableMapOf<String, Int>()
     var settled = emptyMap<String, Int>()
     while (true) {
         val plan = MealPlanner(meal.copy(log = news), foods, settings, settled, oneJobAtATime).plan()
         val planned = plan.jobs.flatMap { job -> job.keys.map { it to job.before } }.toMap()
-        val differing = meal.log.filter { (key, time) -> key !in news && planned[key] != nearest(serve - time) }
+        val differing = log.filter { (key, time) -> key !in news && planned[key] != nearest(serve - time) }
         val earliest = differing.values.maxOfOrNull { nearest(serve - it) }
-            ?: return plan.copy(jobs = plan.jobs.map { job -> job.copy(logged = job.keys.all { it in meal.log }) })
+            ?: return plan.copy(jobs = plan.jobs.map { job -> job.copy(logged = job.keys.all { it in log }) }).withOneOffs(meal, settings.kitchen)
         val latest = differing.filterValues { nearest(serve - it) == earliest }
         news += latest
-        if (settleTurns) settled = plan.turnsWhileCooking(meal.log.keys, moved = latest.keys)
+        if (settleTurns) settled = plan.turnsWhileCooking(log.keys, moved = latest.keys)
     }
 }
 
