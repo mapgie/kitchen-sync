@@ -94,6 +94,9 @@ class WelcomeTest {
 
     @Test
     fun `a phone with foods and a meal is never welcomed`() {
+        // It opened with nothing, and what a real welcome leads to isn't wanted here
+        app.waitUntil(10_000) { runBlocking { application.preferencesStore.preferences.first().helpIntro } == HelpIntro.PAGE }
+        runBlocking { application.preferencesStore.setHelpIntro(HelpIntro.DONE) }
         runBlocking {
             planner.saveFood(Food("peas", "Peas"))
             planner.addMeal(Meal("tea", "Tea"))
