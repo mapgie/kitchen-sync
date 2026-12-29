@@ -1,6 +1,7 @@
 package com.mapgie.kitchensync.data.planner
 
 import com.mapgie.kitchensync.data.db.entities.PlannerDoc
+import com.mapgie.kitchensync.data.model.Appliance
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
@@ -8,13 +9,13 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
-import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.decisions.Decision
 import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.planMeal
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -75,7 +76,7 @@ class PlannerRepositoryTest {
         repository.saveSettings(
             PlannerSettings(
                 methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN)),
-                kitchen = Kitchen(ovens = listOf(Oven("Oven 1"), Oven("Oven 2"))),
+                kitchen = Kitchen(appliances = listOf(Appliance("Oven 1"), Appliance("Oven 2"))),
             ),
         )
         repository.saveFood(Food("pie", "Pie", cook = listOf(CookStep("oven", 40.0, temp = "180"))))
@@ -116,6 +117,37 @@ class PlannerRepositoryTest {
     }
 
     @Test
+    fun `saving settings keeps what a newer version added, and still lets things be taken away`() = runBlocking {
+        val newer = """{"tagIn":{"roast":"type"},"dishwasher":"yes","kitchen":{"ovens":[{"name":"Main","trays":2}],"smoker":"2"}}"""
+        dao.upsert(listOf(PlannerDoc("settings", "main", newer)))
+        val settings = data().settings
+        repository.saveSettings(settings.copy(tagIn = emptyMap(), kitchen = settings.kitchen.copy(appliances = settings.kitchen.appliances.take(1))))
+
+        assertEquals(emptyMap<String, String>(), data().settings.tagIn)
+        assertEquals(listOf("Main"), data().settings.kitchen.appliances.map { it.name })
+        val shared = (pending("main") as PendingChange.Set).data.toString()
+        assertTrue(shared, """"dishwasher":"yes"""" in shared && """"smoker":"2"""" in shared)
+    }
+
+    @Test
+    fun `meals keep the appliances they chose when one is taken out of the kitchen`() = runBlocking {
+        val ovens = listOf("Old", "Main", "Small").map { Appliance(it) }
+        repository.saveSettings(PlannerSettings(kitchen = Kitchen(ovens)))
+        repository.addMeal(
+            Meal("tea", "Tea", items = listOf(MealItem("pie", oven = 3), MealItem("tart", oven = 1)), ovens = mapOf("pie-c0" to 2, "tart-c0" to 0), leaveOut = setOf(0, 1)),
+        )
+        repository.addMeal(Meal("lunch", "Lunch"))
+        dao.upsert(dao.docs.value.map { it.copy(pending = null) })
+
+        repository.saveKitchen(PlannerSettings(kitchen = Kitchen(ovens.drop(1))), was = listOf(1, 2))
+        val tea = data().meals.single { it.id == "tea" }
+        assertEquals(listOf(2, null), tea.items.map { it.oven })
+        assertEquals(mapOf("pie-c0" to 1), tea.ovens)
+        assertEquals(setOf(0), tea.leaveOut)
+        assertEquals("a meal that chose nothing isn't touched", null, pending("lunch"))
+    }
+
+    @Test
     fun `a deleted food disappears but is remembered until it's shared`() = runBlocking {
         repository.saveFood(Food("peas", "Peas"))
         repository.deleteFood("peas")
@@ -129,5 +161,37 @@ class PlannerRepositoryTest {
         repository.import(PlannerData(DEFAULT_SETTINGS, listOf(Food("chips", "Chips")), listOf(Meal("tea", "Tea"))))
         assertEquals(listOf("Chips", "Peas"), data().foods.map { it.name })
         assertEquals(1, data().meals.size)
+    }
+
+    @Test
+    fun `making a food or meal a favourite only shares that, and it can be taken away again`() = runBlocking {
+        dao.upsert(
+            listOf(
+                PlannerDoc("foods", "peas", """{"id":"peas","name":"Peas"}"""),
+                PlannerDoc("meals", "tea", """{"id":"tea","name":"Tea"}"""),
+            ),
+        )
+        repository.setFavouriteFood("peas", true)
+        repository.setFavouriteMeal("tea", true)
+        assertEquals(listOf(true, true), listOf(data().foods.single().favourite, data().meals.single().favourite))
+        listOf("peas", "tea").forEach {
+            assertEquals("""{"favourite":true}""", (pending(it) as PendingChange.Patch).data.toString())
+        }
+
+        repository.setFavouriteFood("peas", false)
+        repository.setFavouriteMeal("tea", false)
+        assertEquals(listOf(false, false), listOf(data().foods.single().favourite, data().meals.single().favourite))
+    }
+
+    @Test
+    fun `starting a past favourite now makes a new meal that isn't another favourite`() = runBlocking {
+        repository.saveSettings(PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB))))
+        repository.saveFood(Food("peas", "Peas", cook = listOf(CookStep("hob", 10.0))))
+        repository.addMeal(Meal("tea", "Tea", "2026-01-01", ticks = mapOf("peas-c0" to true, "serve" to true), favourite = true))
+        repository.updateMealPlan(data().meals.single().copy(items = listOf(MealItem("peas"))))
+
+        val started = repository.startNow("tea", LocalDateTime.of(2026, 1, 5, 17, 0))
+        assertNotEquals("tea", started)
+        assertEquals(mapOf("tea" to true, started to false), data().meals.associate { it.id to it.favourite })
     }
 }

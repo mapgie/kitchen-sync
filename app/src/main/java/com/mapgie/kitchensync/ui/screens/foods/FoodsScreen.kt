@@ -1,6 +1,5 @@
 package com.mapgie.kitchensync.ui.screens.foods
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +42,9 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.CategoryBadge
+import com.mapgie.kitchensync.ui.components.FavouriteButton
+import com.mapgie.kitchensync.ui.components.FavouritesChip
+import com.mapgie.kitchensync.ui.components.FilledFilterChip
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
@@ -57,10 +59,11 @@ import com.mapgie.kitchensync.ui.theme.PillShape
 @Composable
 fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    var favourites by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf("") }
     val found = data.foods.filter {
-        (category.isEmpty() || it.category == category) && (tag.isEmpty() || tag in it.tags) && it.matches(query, data.settings)
+        (!favourites || it.favourite) && (category.isEmpty() || it.category == category) && (tag.isEmpty() || tag in it.tags) && it.matches(query, data.settings)
     }
 
     val page = Modifier.padding(horizontal = Dimens.page)
@@ -72,14 +75,18 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         item { TextInput("Search by name or tag", query, { query = it }, page) }
         item {
             val used = data.settings.categories.filter { c -> data.foods.any { it.category == c.id } }
-            CategoryFilters(used, data.settings, category) { category = it }
+            CategoryFilters(favourites, { favourites = it }, used, data.settings, category) { category = it }
             TagFilters(tagCounts(data).filter { it.second > 0 }.map { it.first }, tag) { tag = it }
         }
-        if (found.isEmpty()) item { SoftText("Nothing here yet. Clear the filters, or add a food.", page) }
+        if (found.isEmpty()) {
+            val noFavourites = favourites && data.foods.none { it.favourite }
+            item { SoftText(if (noFavourites) "No favourites yet. Tap the heart on a food to add it." else "Nothing here yet. Clear the filters, or add a food.", page) }
+        }
         items(found, key = { it.id }) { food ->
             AppCard(page) {
                 Row(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp), Alignment.Top) {
                     FoodSummary(food, data.settings, Modifier.weight(1f))
+                    FavouriteButton(food.name, food.favourite, { viewModel.setFavouriteFood(food.id, it) })
                     OutlinedButton(
                         onClick = { viewModel.editFood(food); onEdit() },
                         Modifier.semantics { contentDescription = "Edit ${food.name}" },
@@ -90,31 +97,15 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
     }
 }
 
-/** What kind of food to show. Filled, with the icon and colour each kind has on its foods. */
+/** Favourites, then what kind of food to show, with the icon and colour each kind has on its foods. */
 @Composable
-private fun CategoryFilters(categories: List<Category>, settings: PlannerSettings, chosen: String, onChoose: (String) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    FilterRow(categories, { it.id }) { category ->
+private fun CategoryFilters(
+    favourites: Boolean, onFavourites: (Boolean) -> Unit,
+    categories: List<Category>, settings: PlannerSettings, chosen: String, onChoose: (String) -> Unit,
+) {
+    FilterRow(categories, { it.id }, first = { FavouritesChip(favourites, onFavourites) }) { category ->
         val on = chosen == category.id
-        FilterChip(
-            on, { onChoose(if (on) "" else category.id) }, { Text(category.name) },
-            leadingIcon = {
-                if (on) {
-                    Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp))
-                } else {
-                    CategoryBadge(category, settings, 24.dp)
-                }
-            },
-            shape = PillShape,
-            colors = FilterChipDefaults.filterChipColors(
-                containerColor = scheme.surfaceContainerHigh,
-                labelColor = scheme.onSurface,
-                selectedContainerColor = scheme.primaryContainer,
-                selectedLabelColor = scheme.onPrimaryContainer,
-                selectedLeadingIconColor = scheme.onPrimaryContainer,
-            ),
-            border = if (on) BorderStroke(1.5.dp, scheme.primary) else null,
-        )
+        FilledFilterChip(on, category.name, { onChoose(if (on) "" else category.id) }) { CategoryBadge(category, settings, 24.dp) }
     }
 }
 
@@ -141,7 +132,7 @@ private fun TagFilters(tags: List<String>, chosen: String, onChoose: (String) ->
 
 /** A row that scrolls sideways, fading at an edge while there's more past it. */
 @Composable
-private fun <T> FilterRow(options: List<T>, key: (T) -> Any, chip: @Composable (T) -> Unit) {
+private fun <T> FilterRow(options: List<T>, key: (T) -> Any, first: (@Composable () -> Unit)? = null, chip: @Composable (T) -> Unit) {
     val state = rememberLazyListState()
     LazyRow(
         Modifier
@@ -165,6 +156,7 @@ private fun <T> FilterRow(options: List<T>, key: (T) -> Any, chip: @Composable (
         PaddingValues(horizontal = Dimens.page),
         horizontalArrangement = Arrangement.spacedBy(Dimens.related),
     ) {
+        first?.let { item { it() } }
         items(options, key) { chip(it) }
     }
 }

@@ -88,7 +88,7 @@ class AdultsAndChildrenTest {
     @Decision(SEPARATELY)
     fun `the household size is set in adults and children`() {
         var saved: Kitchen? = null
-        screen.setContent { KitchenSyncTheme { Surface { KitchenSubScreen(PlannerSettings(), { saved = it.kitchen }, {}) } } }
+        screen.setContent { KitchenSyncTheme { Surface { KitchenSubScreen(PlannerSettings(), { settings, _ -> saved = settings.kitchen }, {}) } } }
         tap("Adults: one more", 4)
         tap("Children: one more", 3)
         screen.onNodeWithText("Save kitchen").performClick()

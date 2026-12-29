@@ -71,13 +71,13 @@ import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.Stepper
 import com.mapgie.kitchensync.ui.components.TextInput
 import com.mapgie.kitchensync.ui.components.TimeDropdowns
+import com.mapgie.kitchensync.ui.components.ToggleChips
 import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
-import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
+import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.kind
-import com.mapgie.kitchensync.ui.planner.matches
 import com.mapgie.kitchensync.ui.planner.servingText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
@@ -113,6 +113,7 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
             Serving(meal, kitchen, change)
         }
         Foods(data, meal, change, onNewFood)
+        if (kitchen.appliances.size > 1) AppliancesForMeal(kitchen, meal, change)
         Section("Do you want all the prep done in advance?", help = "Waiting, like taking meat out of the fridge, is always timed.") {
             Column(Modifier.selectableGroup()) {
                 PrepChoice("Yes, do it before", "You get a checklist to finish before you start.", meal.prep == PrepWhen.BEFORE) {
@@ -191,6 +192,17 @@ private fun WhenRow(meal: Meal, change: (Meal) -> Unit) {
     }
 }
 
+/** What this one meal can use. */
+@Composable
+private fun AppliancesForMeal(kitchen: Kitchen, meal: Meal, change: (Meal) -> Unit) {
+    val (off, working) = kitchen.appliances.withIndex().partition { it.value.off }
+    val all = working.map { it.index }.toSet()
+    Section("Appliances for this meal", help = "Take one off to plan this meal without it. Other meals aren’t affected.") {
+        ToggleChips(working.map { it.index to it.value.name }, all - meal.leaveOut, { on -> change(meal.copy(leaveOut = all - on)) })
+        if (off.isNotEmpty()) SoftText("Out of use in Settings, Kitchen: ${off.joinToString(", ") { it.value.name }}.")
+    }
+}
+
 @Composable
 private fun PrepChoice(label: String, help: String, chosen: Boolean, onChoose: () -> Unit) {
     Row(
@@ -224,8 +236,7 @@ private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFo
                 Text(chosen.joinToString(", "), color = colours.onDeck)
             }
         }
-        val found = data.foods.filter { it.matches(query, data.settings) }
-            .groupBy { food -> courseOf(data.settings.categories.find { it.id == food.category }) }
+        val found = foodsToChoose(data, query)
         if (found.isEmpty()) SoftText("No foods match that.")
         Course.entries.forEach { course ->
             val foods = found[course] ?: return@forEach
@@ -272,10 +283,12 @@ private fun FoodChoice(food: Food, data: PlannerData, meal: Meal, change: (Meal)
                         { edit(item.copy(prep = it)) }, Modifier.fillMaxWidth(),
                     )
                 }
-                if (kitchen.ovens.size > 1 && food.cook.any { it.kind(data.settings) == MethodKind.OVEN }) {
+                if (kitchen.appliances.count { it.bakes } > 1 && food.cook.any { it.kind(data.settings) == MethodKind.OVEN }) {
                     Picker(
                         "Oven", item.oven,
-                        listOf<Pair<Int?, String>>(null to "Automatic") + kitchen.ovens.mapIndexed { i, oven -> i + 1 to oven.name },
+                        listOf<Pair<Int?, String>>(null to "Automatic") + kitchen.appliances.mapIndexed { i, oven -> i + 1 to oven.name }
+                            // An oven chosen before it went out of use still shows, and the plan says where the food goes instead
+                            .filter { (n, _) -> n == item.oven || kitchen.appliances[n - 1].let { it.bakes && !it.off } && n - 1 !in meal.leaveOut },
                         { edit(item.copy(oven = it)) }, Modifier.fillMaxWidth(),
                     )
                 }

@@ -44,7 +44,6 @@ class PlannerJsonTest {
         assertEquals(1, tea.items.single().oven)
         assertEquals(mapOf("serve" to true, "leeks-c0" to false), tea.ticks)
 
-        assertEquals(0, data.settings.kitchen.grillInOven)
         assertEquals(mapOf("roast" to "type"), data.settings.tagIn)
     }
 
@@ -140,6 +139,56 @@ class PlannerJsonTest {
     }
 
     @Test
+    fun `a kitchen saved before it was a list of appliances becomes one that plans the same`() {
+        assertEquals(
+            listOf(
+                Appliance("Top oven", setOf(ApplianceJob.BAKE, ApplianceJob.GRILL), trays = 1),
+                Appliance("Hob", setOf(ApplianceJob.HOB), rings = 5),
+                Appliance("Microwave", setOf(ApplianceJob.MICROWAVE)),
+            ),
+            PlannerJson.parseExport(export).settings.kitchen.appliances,
+        )
+    }
+
+    @Test
+    fun `a saved kitchen with its microwave inside an oven carries over`() {
+        val saved = """{"kitchen":{"fan":true,"rings":"4","grill":"own","microwave":"2","ovens":[{"name":"A","trays":"2"},{"name":"B","trays":"2"},{"name":"C","trays":"1"}]}}"""
+        assertEquals(
+            listOf(
+                Appliance("A"), Appliance("B"),
+                Appliance("C", setOf(ApplianceJob.BAKE, ApplianceJob.MICROWAVE), trays = 1),
+                Appliance("Hob", setOf(ApplianceJob.HOB)), Appliance("Grill", setOf(ApplianceJob.GRILL)),
+            ),
+            PlannerJson.settings(Json.parseToJsonElement(saved).jsonObject).kitchen.appliances,
+        )
+    }
+
+    @Test
+    fun `everything about an appliance is saved, and older versions still get ovens, rings, a grill and a microwave`() {
+        val kitchen = Kitchen(
+            listOf(
+                Appliance("Main", fan = false),
+                Appliance("Box", setOf(ApplianceJob.BAKE, ApplianceJob.GRILL, ApplianceJob.MICROWAVE), trays = 1, last = true, off = true),
+                Appliance("Hob", setOf(ApplianceJob.HOB), rings = 2),
+                Appliance("Grill", setOf(ApplianceJob.GRILL)),
+            ),
+        )
+        val json = PlannerJson.toJson(PlannerSettings(kitchen = kitchen))
+        assertEquals(kitchen, PlannerJson.settings(json).kitchen)
+
+        val saved = json.getValue("kitchen").jsonObject
+        assertEquals(listOf("Main", "Box"), saved.getValue("ovens").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content })
+        assertEquals(listOf("2", "own", "1"), listOf("rings", "grill", "microwave").map { saved.getValue(it).jsonPrimitive.content })
+    }
+
+    @Test
+    fun `taking the last appliance back into a meal is shared`() {
+        val without = PlannerJson.toJson(Meal("tea", "Tea", leaveOut = setOf(2)))
+        assertEquals(setOf(2), PlannerJson.meal(without).leaveOut)
+        assertEquals(emptySet<Int>(), PlannerJson.meal(PlannerJson.merge(without, PlannerJson.planPatch(Meal("tea", "Tea")))).leaveOut)
+    }
+
+    @Test
     fun `ticks from two phones are both kept`() {
         val meal = PlannerJson.toJson(Meal("tea", "Tea", ticks = mapOf("a" to true)))
         val patch = Json.parseToJsonElement("""{"ticks": {"b": true}}""").jsonObject
@@ -152,5 +201,20 @@ class PlannerJsonTest {
         val patch = PlannerJson.planPatch(Meal("tea", "Late tea", serve = "19:00"))
         val after = PlannerJson.meal(PlannerJson.merge(PlannerJson.toJson(cooking), patch))
         assertEquals(cooking.copy(name = "Late tea", serve = "19:00"), after)
+    }
+
+    @Test
+    fun `favourites are saved, and foods and meals from before there were any aren't favourites`() {
+        val old = PlannerJson.parseExport(export)
+        assertEquals(listOf(false, false), old.foods.map { it.favourite } + old.meals.map { it.favourite })
+
+        val starred = old.copy(foods = old.foods.map { it.copy(favourite = true) }, meals = old.meals.map { it.copy(favourite = true) })
+        assertEquals(starred, PlannerJson.parseExport(PlannerJson.export(starred)))
+    }
+
+    @Test
+    fun `editing a meal's plan leaves it a favourite`() {
+        val patch = PlannerJson.planPatch(Meal("tea", "Late tea"))
+        assertEquals(true, PlannerJson.meal(PlannerJson.merge(PlannerJson.toJson(Meal("tea", "Tea", favourite = true)), patch)).favourite)
     }
 }

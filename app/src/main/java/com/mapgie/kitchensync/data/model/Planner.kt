@@ -69,6 +69,7 @@ data class Food(
     val notes: String = "",
     /** Where the times came from: "pack", "mine" or "guess". */
     val basis: String = "pack",
+    val favourite: Boolean = false,
 ) {
     /** Keeps the cooking steps [keep] picks by place. Instructions follow their step, or belong to none if it has gone. */
     fun withCookSteps(keep: (Int) -> Boolean): Food {
@@ -111,13 +112,23 @@ data class Meal(
     val skips: Map<String, Boolean> = emptyMap(),
     /** Job key to the minute of the day it happened: the time entered, or the planned one when it was just ticked. */
     val log: Map<String, Int> = emptyMap(),
-    /** Job key to the oven, counting from 0, it was done in. The plan keeps that food there. */
+    /** Job key to the appliance, counting from 0, it was done in. The plan keeps that food there. */
     val ovens: Map<String, Int> = emptyMap(),
+    /** Appliances, counting from 0, that this meal does without. */
+    val leaveOut: Set<Int> = emptySet(),
     /** How many more meals the leftovers will make. */
     val extra: Int = 0,
+    val favourite: Boolean = false,
 ) {
     /** The same plan with nothing done yet, for cooking it from the beginning. */
     fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+
+    /** The same meal when the kitchen's list changes. [now] gives an appliance's new place, or null when it has gone. */
+    fun withAppliancesMoved(now: (Int) -> Int?) = copy(
+        items = items.map { item -> item.copy(oven = item.oven?.let { now(it - 1) }?.plus(1)) },
+        leaveOut = leaveOut.mapNotNull(now).toSet(),
+        ovens = ovens.mapNotNull { (key, n) -> now(n)?.let { key to it } }.toMap(),
+    )
 
     fun isDone(key: String) = ticks[key] == true
     /** A tick wins, in case one phone skips a step as the other does it. */
@@ -139,17 +150,42 @@ data class CookMethod(val id: String, val name: String, val kind: MethodKind = M
 
 data class NamedItem(val id: String, val name: String, val wait: Boolean = false)
 
-data class Oven(val name: String, val trays: Int = 2)
+/** What an appliance can be used for. It does one of the first three at a time, and a hob can be on during any of them. */
+enum class ApplianceJob { BAKE, GRILL, MICROWAVE, HOB }
+
+data class Appliance(
+    val name: String,
+    val does: Set<ApplianceJob> = setOf(ApplianceJob.BAKE),
+    /** How many trays it holds when it bakes. */
+    val trays: Int = 2,
+    /** How many rings it has when it's a hob. */
+    val rings: Int = 4,
+    /** Whether it bakes with a fan. */
+    val fan: Boolean = true,
+    /** Only for baking when the other ovens are full or at the wrong temperature. */
+    val last: Boolean = false,
+    /** Broken, say. The plan does nothing with it, and the rest of this is kept for when it's back. */
+    val off: Boolean = false,
+) {
+    val bakes get() = ApplianceJob.BAKE in does
+}
+
+/** How many degrees lower a fan oven is set to cook the same food in the same time. */
+const val FAN_DIFFERENCE = 20
 
 data class Kitchen(
-    val ovens: List<Oven> = listOf(Oven("Oven")),
-    val rings: Int = 4,
-    /** Index of the oven the grill is inside, or null when it is separate. */
-    val grillInOven: Int? = null,
+    /** Meals point at these by their place in the list. Ovens come first, as each one's colour goes by its place. */
+    val appliances: List<Appliance> = listOf(
+        Appliance("Oven"),
+        Appliance("Hob", setOf(ApplianceJob.HOB)),
+        Appliance("Grill", setOf(ApplianceJob.GRILL)),
+        Appliance("Microwave", setOf(ApplianceJob.MICROWAVE)),
+    ),
     /** Minutes for slicing and plating. */
     val plate: Int = 5,
     /** Minutes to preheat an oven. */
     val preheat: Int = 20,
+    /** Whether the temperatures saved with foods are for a fan oven. */
     val fan: Boolean = true,
     /** The household size, which meals use unless they say otherwise. Null until someone sets it. */
     val people: People? = null,

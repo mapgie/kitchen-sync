@@ -88,7 +88,6 @@ import com.mapgie.kitchensync.ui.components.TimeEntry
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
-import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.leftoversText
 import com.mapgie.kitchensync.ui.planner.nextMeal
 import com.mapgie.kitchensync.ui.planner.plural
@@ -318,7 +317,7 @@ private fun Deck(
                 onSkip = { jobs -> viewModel.skip(meal.id, jobs.flatMap { it.keys }, true) },
                 onDone = { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) },
             )
-            PlanChart(plan, degrees(data.settings.kitchen), progress.left, selected, onSelect)
+            PlanChart(plan, progress.left, selected, onSelect)
         }
     }
 }

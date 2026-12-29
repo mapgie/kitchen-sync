@@ -3,42 +3,36 @@ package com.mapgie.kitchensync.ui.screens.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Kitchen
-import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.RestIn
-import com.mapgie.kitchensync.ui.components.CheckRow
+import com.mapgie.kitchensync.ui.components.ApplianceDraft
+import com.mapgie.kitchensync.ui.components.ApplianceList
 import com.mapgie.kitchensync.ui.components.FormScreen
-import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.PeopleSteppers
 import com.mapgie.kitchensync.ui.components.Picker
-import com.mapgie.kitchensync.ui.components.RemovableCard
 import com.mapgie.kitchensync.ui.components.Section
+import com.mapgie.kitchensync.ui.components.Segmented
+import com.mapgie.kitchensync.ui.components.SmallNumber
 import com.mapgie.kitchensync.ui.components.SoftText
-import com.mapgie.kitchensync.ui.components.TextInput
+import com.mapgie.kitchensync.ui.theme.Dimens
 
-/** Without the oven at [index], keeping the grill in the oven it was in. */
-internal fun Kitchen.withoutOven(index: Int) = copy(
-    ovens = ovens.filterIndexed { i, _ -> i != index },
-    grillInOven = grillInOven?.let { if (it == index) null else if (it > index) it - 1 else it },
-)
-
+/** [onSave] is also given the place each appliance had before, or null for a new one. */
 @Composable
-fun KitchenSubScreen(settings: PlannerSettings, onSave: (PlannerSettings) -> Unit, onBack: () -> Unit) {
+fun KitchenSubScreen(settings: PlannerSettings, onSave: (PlannerSettings, List<Int?>) -> Unit, onBack: () -> Unit) {
     var kitchen by remember { mutableStateOf(settings.kitchen) }
+    var appliances by remember { mutableStateOf(kitchen.appliances.mapIndexed { i, it -> ApplianceDraft(it, was = i) }) }
     SettingsSubScreenScaffold("Kitchen", onBack) { padding ->
         Box(Modifier.padding(padding)) {
             FormScreen(
@@ -46,51 +40,37 @@ fun KitchenSubScreen(settings: PlannerSettings, onSave: (PlannerSettings) -> Uni
                 saveLabel = "Save kitchen",
                 problem = null,
                 onSave = {
-                    val ovens = kitchen.ovens.mapIndexed { i, oven -> oven.copy(name = oven.name.trim().ifEmpty { "Oven ${i + 1}" }) }
-                    onSave(settings.copy(kitchen = kitchen.copy(ovens = ovens)))
+                    val named = appliances.mapIndexed { i, it ->
+                        it.appliance.copy(name = it.appliance.name.trim().ifEmpty { "Appliance ${i + 1}" })
+                    }
+                    onSave(settings.copy(kitchen = kitchen.copy(appliances = named)), appliances.map { it.was })
                     onBack()
                 },
                 onCancel = onBack,
             ) {
-                SoftText("The plan uses this to share out the ovens and warn you when things won’t fit.")
                 Section("Household size", help = "Meals are for this many unless you change one.") {
                     Column { PeopleSteppers(kitchen.people ?: People()) { kitchen = kitchen.copy(people = it) } }
                 }
-                Ovens(kitchen) { kitchen = it }
-                Everything(kitchen) { kitchen = it }
+                Section("Appliances", help = "The plan shares these out, and warns you when things won’t fit.") {
+                    ApplianceList(appliances) { appliances = it }
+                }
+                Cooking(kitchen) { kitchen = it }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Ovens(kitchen: Kitchen, change: (Kitchen) -> Unit) {
-    Section("Ovens") {
-        kitchen.ovens.forEachIndexed { i, oven ->
-            fun edit(edited: Oven) = change(kitchen.copy(ovens = kitchen.ovens.mapIndexed { n, old -> if (n == i) edited else old }))
-            RemovableCard("Oven ${i + 1}", if (kitchen.ovens.size > 1) ({ change(kitchen.withoutOven(i)) }) else null) {
-                TextInput("Name", oven.name, { edit(oven.copy(name = it)) }, maxLength = 30)
-                NumberInput("Trays it holds", oven.trays.toDouble(), { n -> n?.let { edit(oven.copy(trays = it.toInt().coerceIn(1, 8))) } }, Modifier.fillMaxWidth(), whole = true)
-            }
-        }
-        OutlinedButton(onClick = { change(kitchen.copy(ovens = kitchen.ovens + Oven("Oven ${kitchen.ovens.size + 1}"))) }) { Text("Add an oven") }
-        CheckRow("Temperatures are for a fan oven", kitchen.fan, { change(kitchen.copy(fan = it)) })
+private fun Cooking(kitchen: Kitchen, change: (Kitchen) -> Unit) {
+    Section("Oven temperatures on your foods", help = "For an oven of the other kind, the plan changes them by 20°C.") {
+        Segmented(listOf(true to "For a fan oven", false to "No fan"), kitchen.fan, { change(kitchen.copy(fan = it)) })
     }
-}
-
-@Composable
-private fun Everything(kitchen: Kitchen, change: (Kitchen) -> Unit) {
     Section("Everything else") {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NumberInput("Hob rings", kitchen.rings.toDouble(), { n -> n?.let { change(kitchen.copy(rings = it.toInt().coerceIn(1, 8))) } }, Modifier.weight(1f), whole = true)
-            NumberInput("Preheating (min)", kitchen.preheat.toDouble(), { n -> n?.let { change(kitchen.copy(preheat = it.toInt().coerceIn(1, 60))) } }, Modifier.weight(1f), whole = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.section)) {
+            SmallNumber("Preheating (min)", kitchen.preheat, 1..60, { change(kitchen.copy(preheat = it)) })
+            SmallNumber("Plating (min)", kitchen.plate, 1..30, { change(kitchen.copy(plate = it)) })
         }
-        NumberInput("Slicing and plating (min)", kitchen.plate.toDouble(), { n -> n?.let { change(kitchen.copy(plate = it.toInt().coerceIn(1, 30))) } }, Modifier.fillMaxWidth(), whole = true)
-        Picker(
-            "Grill", kitchen.grillInOven,
-            listOf<Pair<Int?, String>>(null to "Separate") + kitchen.ovens.mapIndexed { i, oven -> i to "Inside ${oven.name}" },
-            { change(kitchen.copy(grillInOven = it)) }, Modifier.fillMaxWidth(),
-        )
         Picker(
             "Show waiting and resting", kitchen.restIn,
             listOf(RestIn.OVEN to "Next to the oven time", RestIn.OWN to "In a box of its own"),
