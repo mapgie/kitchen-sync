@@ -148,6 +148,8 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
 
     fun saveSettings(settings: PlannerSettings) = save { saveSettings(settings) }
 
+    fun saveKitchen(settings: PlannerSettings, was: List<Int?>) = save { saveKitchen(settings, was) }
+
     /** Renames a prep or finishing job in the list and in every food that uses it. */
     fun renamePrep(settings: PlannerSettings, from: String, to: String) = renameInFoods(settings) { food ->
         food.copy(prep = food.prep.map { if (it.what == from) it.copy(what = to) else it })

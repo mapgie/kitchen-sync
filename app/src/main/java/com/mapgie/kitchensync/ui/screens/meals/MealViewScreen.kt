@@ -47,7 +47,6 @@ import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
-import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.screens.cook.PlanChart
@@ -83,7 +82,7 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                     sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it) }
                 }
                 Foods(data, meal)
-                Timeline(plan, degrees(data.settings.kitchen))
+                Timeline(plan)
                 Steps(meal, plan)
             }
         }
@@ -130,13 +129,13 @@ private fun Foods(data: PlannerData, meal: Meal) {
 
 /** The same chart as on the Cook screen, with steps at the times they really happened where those are known. */
 @Composable
-private fun Timeline(plan: MealPlan, degrees: String) {
+private fun Timeline(plan: MealPlan) {
     if (plan.bars.isEmpty()) return
     var selected by remember(plan) { mutableStateOf<PlanBar?>(null) }
     val colours = LocalChartColors.current
     Section("Timeline") {
         Surface(shape = MaterialTheme.shapes.medium, color = colours.deck, contentColor = colours.onDeck) {
-            Column(Modifier.padding(Dimens.related)) { PlanChart(plan, degrees, now = null, selected) { selected = it } }
+            Column(Modifier.padding(Dimens.related)) { PlanChart(plan, now = null, selected) { selected = it } }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.mapgie.kitchensync.engine
 
+import com.mapgie.kitchensync.data.model.Appliance
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.FinishStep
@@ -8,7 +9,6 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
-import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
@@ -30,7 +30,7 @@ class MealPlannerTest {
 
     private val settings = PlannerSettings(
         methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN), CookMethod("hob", "Hob", MethodKind.HOB)),
-        kitchen = Kitchen(ovens = listOf(Oven("Top oven"), Oven("Main oven"))),
+        kitchen = Kitchen(appliances = listOf(Appliance("Top oven"), Appliance("Main oven"))),
     )
     private val lamb = Food(
         "lamb", "Lamb",

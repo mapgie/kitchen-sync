@@ -1,5 +1,6 @@
 package com.mapgie.kitchensync.engine
 
+import com.mapgie.kitchensync.data.model.Appliance
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
@@ -7,7 +8,6 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
-import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.model.PrepWhen
@@ -25,7 +25,7 @@ class ChartBoxesTest {
 
     private val settings = PlannerSettings(
         methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN), CookMethod("hob", "Hob", MethodKind.HOB)),
-        kitchen = Kitchen(ovens = listOf(Oven("Oven"))),
+        kitchen = Kitchen(appliances = listOf(Appliance("Oven"))),
     )
     private val chop = PrepStep("Chop", 5.0)
 
