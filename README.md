@@ -33,6 +33,9 @@ install the release, and choose that file there.
 
 ## Cook your first meal
 
+The app explains itself as well. You see **How it works** once after the welcome, and **Settings > Help**
+has that and a page on each part of the app.
+
 The app has no foods in it yet, so the first meal takes the longest. Foods are saved for
 next time. **Cook** lists the three steps to get there, and ticks each one off.
 
@@ -64,9 +67,20 @@ with you, choose **Join a kitchen someone shares** instead
    **Start now** there, and every time moves so that the first step is now. If you run
    late, tap a time and enter when you really did it, and the rest moves to fit.
 
+To fit in something the plan doesn't have, such as reheating leftovers, choose **Add a step** on
+**Cook**. Say how long it takes, when, and where. Each oven shows how hot it is and whether there's
+room, and one that's off gets a step to heat it. Nothing already in the plan moves, and no oven's
+temperature changes. **Change** beside the step edits or removes it. It's for this meal only, so
+Make again leaves it out. If two phones share your meals, update Kitchen Sync on both, because an
+older version doesn't show added steps, and choosing Start again there removes them.
+
 In **Meals**, tap a meal for today or later to cook it, or a past one to look back at it. The tabs at
 the bottom switch between Upcoming, Past and Favourites. You can also swipe along them, or anywhere
 there isn't a card.
+
+To find a meal, tap the magnifying glass and type part of its name, or of a food in it. It looks
+through upcoming and past meals together. It finds meal tags too, and mealtimes such as "lunch" if
+you show those. With more than one word, it finds the meals that have them all.
 
 Swipe a food or meal to the right, then tap **Favourite**. To take it off, do the same and tap
 **Remove**. Favourite foods come first when you plan a meal.
@@ -98,16 +112,52 @@ These are in **Settings > Appearance**. They're all off to start with, and each 
 - **Show cooking time dots** adds a dot by each meal's length, from green for quick to dark red
   for 2 hours or more.
 
+### Foods that share an oven
+
+The plan gives each food an oven at its own temperature if it can. When foods have to share and want
+different temperatures, Cook asks how hot the oven should be. It suggests the hottest, and shows what
+each choice does to the other foods. Choose one before you start. You can change it until you tick off
+the preheat or put food in, and from then on it stays put.
+
+- If you've saved a time for that temperature with the food, the plan uses it. Otherwise it estimates
+  one, so check that food early.
+- It only estimates within 20°C of the food's own temperature. Beyond that the time stays the same,
+  and it tells you to watch the food.
+- Meat, fish and anything that rests never get less time on an estimate. For this, give raw food a
+  category marked as raw, or a tag such as "pork" or "chicken".
+
+### Doing a food later
+
+On **Cook**, press and hold a step and drag it down to do it later, or up to do it sooner. It saves when you
+let go, and **Undo** stays beside it until you tick it. The food's other steps move with it, and so does
+heating its oven if it's the first food in. Other foods and serving time stay where they are.
+
+- To choose an exact time, or if you can't drag, tap the step's time and choose **I'll do this at**.
+  **I did this at** is for a step you've already done, and ticks it off.
+- If the food will be ready after serving, Cook says how late and offers to move serving.
+- Once a food is cooking, its later steps can't be moved. Heating an oven and prep can't be dragged either: move the food.
+- Moving a food never changes its oven or temperature. If the oven would be too full, **Check before you start** says so.
+- The move is on every phone that shares your kitchen. **Start again** and **Make again** forget it.
+
 ### Timers
 
 Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after
 it, **Set timer** appears until you tick off the step it's for. Choose the whole wait or the time
 remaining. Short steps that lead straight on to more cooking, such as searing before the oven,
 don't offer one. Food with something to do part-way, such as a turn, also offers one for its whole cooking time.
+Each step only ever has one timer. While the one for the end of cooking is running, turning the food doesn't ask for another.
 
 Not going to do a step, such as a turn? Choose **Skip**. It stays in the list, marked Skipped, its
 timer stops and nothing else moves. **Undo** brings it back. Putting food in, taking it out and
 heating the oven can't be skipped.
+
+A step with nothing before it, such as heating the oven or putting the first food on, can't have a
+timer yet, so it has a small **bell** instead. Tap it for one ding and a buzz just before the step is due.
+There's nothing to dismiss. It's 5 seconds before, or up to 5 minutes if you change it in **Settings > Timers**.
+
+- It works with the phone locked or another app open, and uses the alarm volume, so it's heard on silent.
+- It follows the plan: a step that's ticked, skipped or moved never dings at its old time.
+- It's only on the phone where you tapped the bell, and stays quiet while a timer is ringing.
 
 The **Timers** tab has quick timers for anything else, which you can name, and lists what's running. Under **Recent** are the last 20 that ended on
 this phone, and whether each rang, was cancelled or stopped. **Start again** sets a new one with the same name and length. Choose your own
@@ -153,6 +203,7 @@ app/src/main/java/com/mapgie/kitchensync/
 ├── engine/                   # Works out the timed plan. Pure Kotlin, no Android
 │   ├── MealPlanner.kt        #   planMeal(): the whole plan for one meal
 │   ├── OvenChooser.kt        #   Which oven and temperature each tray gets
+│   ├── SharedOven.kt         #   Times for food in an oven that isn't at its own temperature
 │   ├── Timing.kt             #   Minutes, clock times and pack portions
 │   └── MealPlan.kt           #   What a plan is made of
 ├── alarm/                    # Timers people set. CookTimers.kt says which are offered, without Android
@@ -163,9 +214,9 @@ app/src/main/java/com/mapgie/kitchensync/
 │   ├── db/                   # Room: planner documents and saved custom colour themes
 │   └── preferences/          # DataStore settings
 └── ui/
-    ├── planner/              # What the planner's screens share: view model and wording
+    ├── planner/              # What the planner's screens share: view model and wording. Help.kt is all of Help's words
     ├── components/           # Form fields and cards
-    └── screens/              # cook, meals, foods, settings, licenses
+    └── screens/              # cook, meals, foods, settings, help, licenses
 ```
 
 The app grew out of an earlier web meal planner. It uses the same file format, and

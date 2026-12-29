@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,8 @@ import com.mapgie.kitchensync.alarm.AlarmActivity
 import com.mapgie.kitchensync.alarm.CookingTimers
 import com.mapgie.kitchensync.alarm.CookingTogetherService
 import com.mapgie.kitchensync.alarm.otherPhone
+import com.mapgie.kitchensync.alarm.dingText
+import com.mapgie.kitchensync.data.model.HelpIntro
 import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.ui.AppState
@@ -57,9 +60,15 @@ import com.mapgie.kitchensync.ui.navigation.Screen
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.isFetching
 import com.mapgie.kitchensync.ui.planner.shouldWelcome
+import com.mapgie.kitchensync.ui.screens.cook.AddStepScreen
 import com.mapgie.kitchensync.ui.screens.cook.CookScreen
+import com.mapgie.kitchensync.ui.screens.cook.HelpCard
+import com.mapgie.kitchensync.ui.screens.cook.isCooking
+import com.mapgie.kitchensync.ui.screens.cook.StepBells
 import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
 import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
+import com.mapgie.kitchensync.ui.screens.help.HelpScreen
+import com.mapgie.kitchensync.ui.screens.help.HowItWorksScreen
 import com.mapgie.kitchensync.ui.screens.licenses.LicensesScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealViewScreen
@@ -70,9 +79,11 @@ import com.mapgie.kitchensync.ui.screens.welcome.KitchenSetUpScreen
 import com.mapgie.kitchensync.ui.screens.welcome.WelcomeScreen
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.time.LocalDateTime
 
 class MainActivity : ComponentActivity() {
 
@@ -147,14 +158,22 @@ private fun MainNavHost(app: KitchenSyncApplication) {
     // In the app's scope, so leaving the screen can't cut a change short
     val changeTimers = { change: suspend CookingTimers.() -> Unit -> app.appScope.launch { app.cookingTimers.change() }; Unit }
     val sharing by app.kitchenSharing.state.collectAsState()
-    val welcomed = app.preferencesStore.preferences.collectAsState(initial = null).value?.welcomed
+    val saved = app.preferencesStore.preferences.collectAsState(initial = null).value
+    val welcomed = saved?.welcomed
+    val setHelpIntro = { intro: HelpIntro -> app.appScope.launch { app.preferencesStore.setHelpIntro(intro) }; Unit }
     val known = if (data == null || welcomed == null) null else shouldWelcome(data, welcomed, sharing)
     // Signing in, or leaving the app, goes back to not knowing for a moment. The last answer stands until then
     var last by rememberSaveable { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(known) { if (known != null) last = known }
     val welcome = known ?: last
     if (data != null && welcome == true) {
+        // Saved now, so it still comes next if the app is closed before then
+        LaunchedEffect(saved?.helpIntro) { if (saved?.helpIntro == HelpIntro.CARD) setHelpIntro(HelpIntro.PAGE) }
         WelcomeScreen(data, planner, app.kitchenSharing, onSkip = { app.appScope.launch { app.preferencesStore.setWelcomed(true) } })
+        return
+    }
+    if (data != null && welcome == false && saved?.helpIntro == HelpIntro.PAGE) {
+        HowItWorksScreen(onDone = { setHelpIntro(HelpIntro.DONE) })
         return
     }
     val navController = rememberNavController()
@@ -195,6 +214,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
         val editFood = { navController.navigate(Screen.EditFood.route) }
         val newFood = { planner.newFood(); editFood() }
         val back = { navController.popBackStack(); Unit }
+        val openHelp = { setHelpIntro(HelpIntro.DONE); navController.navigate(Screen.Help.route) }
         NavHost(
             navController = navController,
             startDestination = Screen.Cook.route,
@@ -204,13 +224,23 @@ private fun MainNavHost(app: KitchenSyncApplication) {
             composable(Screen.Cook.route) {
                 Column {
                     // Asked for once there's a timer that needs it
-                    if (timers.isNotEmpty()) AlarmPermissions(Modifier.padding(Dimens.page))
+                    val dingSeconds = app.preferencesStore.preferences.collectAsState(initial = AppPreferences()).value.dingSeconds
+                    val dings by app.stepDinger.on.collectAsState(initial = emptySet())
+                    if (timers.isNotEmpty() || dings.isNotEmpty()) AlarmPermissions(Modifier.padding(Dimens.page), dingsOnly = timers.isEmpty())
+                    if (saved?.helpIntro == HelpIntro.CARD) {
+                        val cooking by produceState(true, data) { while (true) { value = data.isCooking(LocalDateTime.now()); delay(30_000) } }
+                        if (!cooking && timers.isEmpty() && dings.isEmpty()) HelpCard(openHelp, onDismiss = { setHelpIntro(HelpIntro.DONE) })
+                    }
                     CookScreen(
                         data, planner, timers, changeTimers,
                         onEditMeal = editMeal,
                         onNewFood = newFood,
                         onKitchen = { navController.navigate(Screen.SetUpKitchen.route) },
+                        onAddStep = { meal, step -> planner.openStep(meal.id, step); navController.navigate(Screen.AddStep.route) },
                         fetching = isFetching(data, sharing),
+                        bells = StepBells(dings, dingText(dingSeconds)) { meal, keys, today, on ->
+                            app.appScope.launch { app.stepDinger.turn(on, meal, keys, today) }
+                        },
                     )
                 }
             }
@@ -246,6 +276,15 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                     onNewFood = { planner.newFood(forMeal = true); editFood() },
                 )
             }
+            composable(Screen.AddStep.route) {
+                val meal = data.meals.find { it.id == planner.addingStepTo }
+                if (meal == null) {
+                    // Deleted on the other phone, say
+                    LaunchedEffect(Unit) { back() }
+                } else {
+                    AddStepScreen(data, meal, planner.changingStep, { planner.saveOneOff(meal.id, it) }, { planner.removeOneOff(meal.id, it) }, back)
+                }
+            }
             composable(Screen.SetUpKitchen.route) {
                 KitchenSetUpScreen(data, { settings, was -> planner.saveKitchen(settings, was); back() }, "Cancel", back)
             }
@@ -254,8 +293,10 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                 SettingsScreen(
                     data, planner, app.kitchenSharing,
                     onNavigateToLicenses = { navController.navigate(Screen.Licenses.route) },
+                    onHelp = openHelp,
                 )
             }
+            composable(Screen.Help.route) { HelpScreen(onBack = back) }
             composable(Screen.Licenses.route) { LicensesScreen(onBack = back) }
         }
     }

@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * The only thing in the app that makes a sound. It rings while [CookingTimers.ringing] has
+ * The only thing that rings (a ding before a step is [StepDingService]). It rings while [CookingTimers.ringing] has
  * anything in it, and stops the moment it hasn't, however that came about.
  *
  * A service does this and not [AlarmActivity], because Android only opens that screen by itself

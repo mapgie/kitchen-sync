@@ -190,6 +190,13 @@ class PlannerJsonTest {
     }
 
     @Test
+    fun `the temperature chosen for a shared oven is saved, and editing the meal's plan leaves it alone`() {
+        val meal = Meal("tea", "Tea", ovenTemps = mapOf("pie|tart" to 180.0))
+        assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
+        assertEquals(meal.copy(name = "Supper"), PlannerJson.meal(PlannerJson.merge(PlannerJson.toJson(meal), PlannerJson.planPatch(Meal("tea", "Supper")))))
+    }
+
+    @Test
     fun `ticks from two phones are both kept`() {
         val meal = PlannerJson.toJson(Meal("tea", "Tea", ticks = mapOf("a" to true)))
         val patch = Json.parseToJsonElement("""{"ticks": {"b": true}}""").jsonObject
@@ -236,5 +243,17 @@ class PlannerJsonTest {
         assertEquals(emptyList<String>(), PlannerJson.meal(PlannerJson.merge(saved, PlannerJson.planPatch(meal.copy(tags = emptyList())))).tags)
         val older = JsonObject(PlannerJson.planPatch(meal.copy(name = "Supper")) - "tags")
         assertEquals(meal.copy(name = "Supper"), PlannerJson.meal(PlannerJson.merge(saved, older)))
+    }
+
+    @Test
+    fun `one-off steps are in the export file`() {
+        val meal = Meal("tea", "Tea", oneOffs = listOf(OneOff("f", "Fillet", 20, ApplianceJob.BAKE, 1, 200.0, ready = 1050), OneOff("g", "Gravy out of the fridge", 1)))
+        assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
+    }
+
+    @Test
+    fun `food that has been moved survives being shared`() {
+        val meal = Meal("tea", "Tea", moves = mapOf("gravy" to 1070))
+        assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
     }
 }

@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "changed": [
+    "Make again: the day and time are smaller and side by side, in line with the meal's name, and the date's strip runs down the whole card. The same smaller boxes are used when planning a meal"
+  ]
+}

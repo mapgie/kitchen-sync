@@ -13,6 +13,7 @@ import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MealTagGroup
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.OneOff
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
@@ -55,8 +56,25 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     fun tick(mealId: String, keys: List<String>, done: Boolean) = save { tick(mealId, keys, done) }
     fun skip(mealId: String, keys: List<String>, skipped: Boolean) = save { skip(mealId, keys, skipped) }
     fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) = save { logTime(mealId, keys, minuteOfDay) }
-    fun setServe(mealId: String, serve: String) = save { setServe(mealId, serve) }
+    fun setServe(mealId: String, serve: String, keepMoves: Boolean = false) = save { setServe(mealId, serve, keepMoves) }
+    fun moveFoods(mealId: String, times: Map<String, Int?>) = save { moveFoods(mealId, times) }
+    fun setOvenTemp(mealId: String, key: String, temp: Double) = save { setOvenTemp(mealId, key, temp) }
     fun restart(meal: Meal) = save { restart(meal) }
+
+    /** The meal the add a step page is for, and the step being changed there, or null for a new one. */
+    var addingStepTo by mutableStateOf<String?>(null)
+        private set
+    var changingStep by mutableStateOf<OneOff?>(null)
+        private set
+
+    fun openStep(mealId: String, step: OneOff?) {
+        addingStepTo = mealId
+        changingStep = step
+    }
+
+    fun saveOneOff(mealId: String, step: OneOff) =
+        save { saveOneOff(mealId, step.copy(id = step.id.ifEmpty { PlannerRepository.newId(step.name) })) }
+    fun removeOneOff(mealId: String, step: OneOff) = save { removeOneOff(mealId, step) }
 
     /** Begins [meal] this minute and opens it on the Cook screen. */
     fun startNow(meal: Meal) {

@@ -1,0 +1,8 @@
+{
+  "bump": "minor",
+  "added": [
+    "Settings has a Help section, with a page on each part of the app: cooking, timers, ovens, foods, meals, sharing and more",
+    "New users see one page on how the app works after the welcome, and can read it again in Help",
+    "If you already use the app, a card on Cook tells you once where Help is. It waits until you're not cooking"
+  ]
+}

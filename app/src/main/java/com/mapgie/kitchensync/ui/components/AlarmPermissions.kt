@@ -21,29 +21,33 @@ import com.mapgie.kitchensync.ui.screens.settings.PermissionWarningBanner
 
 private enum class Missing(val message: String, val settings: (Context) -> Intent) {
     NOTIFICATIONS("Allow notifications, so timers can tell you when they finish.", PermissionHelper::notificationSettingsIntent),
-    EXACT_ALARMS("Allow alarms and reminders, so timers ring on time.", PermissionHelper::exactAlarmSettingsIntent),
+    EXACT_ALARMS("Allow alarms and reminders, so timers and dings are on time.", PermissionHelper::exactAlarmSettingsIntent),
     FULL_SCREEN("Allow full screen notifications, so timers show on a locked phone.", PermissionHelper::fullScreenIntentSettingsIntent),
 }
 
-private fun firstMissing(context: Context) = when {
+private fun firstMissing(context: Context, dingsOnly: Boolean) = when {
+    dingsOnly -> Missing.EXACT_ALARMS.takeIf { !PermissionHelper.canScheduleExactAlarms(context) }
     !PermissionHelper.areNotificationsEnabled(context) -> Missing.NOTIFICATIONS
     !PermissionHelper.canScheduleExactAlarms(context) -> Missing.EXACT_ALARMS
     !PermissionHelper.canUseFullScreenIntent(context) -> Missing.FULL_SCREEN
     else -> null
 }
 
-/** Asks for whatever timers still need, one thing at a time. Shows nothing once they have it all. */
+/**
+ * Asks for whatever timers still need, one thing at a time. Shows nothing once they have it all.
+ * With [dingsOnly], asks just for what a ding before a step needs.
+ */
 @Composable
-fun AlarmPermissions(modifier: Modifier = Modifier) {
+fun AlarmPermissions(modifier: Modifier = Modifier, dingsOnly: Boolean = false) {
     val context = LocalContext.current
-    var missing by remember { mutableStateOf(firstMissing(context)) }
+    var missing by remember { mutableStateOf(firstMissing(context, dingsOnly)) }
     // People come back from the Settings app without this screen starting again
-    LifecycleResumeEffect(Unit) {
-        missing = firstMissing(context)
+    LifecycleResumeEffect(dingsOnly) {
+        missing = firstMissing(context, dingsOnly)
         onPauseOrDispose {}
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        missing = firstMissing(context)
+        missing = firstMissing(context, dingsOnly)
         // Android has stopped showing the question, so the only way left is through Settings
         val refused = !granted && context is Activity && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !ActivityCompat.shouldShowRequestPermissionRationale(context, Manifest.permission.POST_NOTIFICATIONS)

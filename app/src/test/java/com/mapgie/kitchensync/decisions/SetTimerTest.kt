@@ -19,6 +19,8 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.SpecialFrom
+import com.mapgie.kitchensync.data.model.SpecialStep
 import com.mapgie.kitchensync.data.planner.FakeDao
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
@@ -96,6 +98,31 @@ class SetTimerTest {
         waitFor("40 minute alarm")
         screen.onAllNodesWithText("40 minute alarm").onFirst().performClick()
         waitFor("Timer: 40 min left")
+        assertEquals("Potatoes out", phone.timers.value.single().title)
+    }
+
+    @Test
+    fun `turning food whose whole cooking is being timed asks for no other timer`() {
+        runBlocking {
+            planner.saveFood(
+                Food(
+                    "potatoes", "Potatoes", cook = listOf(CookStep("oven", 40.0, temp = "200")),
+                    special = listOf(SpecialStep("Turn", from = SpecialFrom.HALF)),
+                ),
+            )
+            planner.tick(dinner.id, listOf("potatoes-c0"), true)
+        }
+        showCook()
+        // In the card at the top: one for the turn, then one for the whole time
+        waitFor("Timer for: Potatoes out")
+        screen.onAllNodesWithText("Set timer")[1].performClick()
+        waitFor("40 minute alarm")
+        screen.onAllNodesWithText("40 minute alarm").onFirst().performClick()
+        waitFor("Timer: 40 min left")
+
+        runBlocking { planner.tick(dinner.id, listOf("potatoes-s0"), true) }
+        screen.waitUntil(5_000) { screen.onAllNodesWithText("Timer for: Potatoes: turn").fetchSemanticsNodes().isEmpty() }
+        screen.onAllNodesWithText("Set timer").assertCountEquals(0)
         assertEquals("Potatoes out", phone.timers.value.single().title)
     }
 }

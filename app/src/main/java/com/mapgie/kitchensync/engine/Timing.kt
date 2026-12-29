@@ -10,7 +10,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 
-private const val DAY = 1440
+internal const val DAY = 1440
 
 /** Rounds up to whole minutes, forgiving tiny floating point overshoot. */
 internal fun wholeMinutes(n: Double): Int = ceil(n - 1e-9).toInt()
@@ -78,4 +78,11 @@ fun portion(food: Food, meal: Meal, kitchen: Kitchen): Portion? {
         else -> "about ${(roundHalfUp(share * 10) / 10.0).tidy()} packs"
     }
     return Portion(share, text)
+}
+
+/** "5 min", or "1 hr 20 min". */
+internal fun wait(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60} hr"
+    else -> "${minutes / 60} hr ${minutes % 60} min"
 }

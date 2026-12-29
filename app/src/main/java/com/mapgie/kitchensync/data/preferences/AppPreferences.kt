@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.mapgie.kitchensync.alarm.DEFAULT_DING_SECONDS
+import com.mapgie.kitchensync.data.model.HelpIntro
 import com.mapgie.kitchensync.data.model.MealLook
 import com.mapgie.kitchensync.data.model.SwipeAction
 import com.mapgie.kitchensync.data.model.SwipeDirection
@@ -26,6 +28,8 @@ data class AppPreferences(
     val wcagMode: Boolean = false,
     /** The quick timers on the Timers screen, in minutes. */
     val timerPresets: List<Int> = DEFAULT_TIMER_PRESETS,
+    /** How long before a step its bell dings. */
+    val dingSeconds: Int = DEFAULT_DING_SECONDS,
     // Custom theme: legacy HSL hues, kept as fallback for pre-ARGB installs
     val customPrimaryHue: Float = 0f,
     val customSecondaryHue: Float = 120f,
@@ -57,6 +61,8 @@ data class AppPreferences(
     val showMealtimes: Boolean = false,
     /** Set once someone chooses to skip the welcome. */
     val welcomed: Boolean = false,
+    /** Whether this phone has been told how the app works. */
+    val helpIntro: HelpIntro = HelpIntro.CARD,
     // Add more user-configurable preferences here
 ) {
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
@@ -81,6 +87,7 @@ class AppPreferencesStore(private val context: Context) {
         val THEME                    = stringPreferencesKey("theme")
         val WCAG_MODE                = booleanPreferencesKey("wcag_mode")
         val TIMER_PRESETS            = stringPreferencesKey("timer_presets")
+        val DING_SECONDS             = intPreferencesKey("ding_seconds")
         val CUSTOM_PRIMARY_HUE       = floatPreferencesKey("custom_primary_hue")
         val CUSTOM_SECONDARY_HUE     = floatPreferencesKey("custom_secondary_hue")
         val CUSTOM_TERTIARY_HUE      = floatPreferencesKey("custom_tertiary_hue")
@@ -105,6 +112,7 @@ class AppPreferencesStore(private val context: Context) {
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
         val TIMELINE_PATTERNS        = stringSetPreferencesKey("timeline_patterns")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
+        val HELP_INTRO               = stringPreferencesKey("help_intro")
         val WELCOMED                 = booleanPreferencesKey("welcomed")
         val TIMELINE_PATTERNS_OFF    = stringSetPreferencesKey("timeline_patterns_off")
     }
@@ -114,6 +122,7 @@ class AppPreferencesStore(private val context: Context) {
             theme                     = prefs[Keys.THEME] ?: "PEACH_LILAC",
             wcagMode                  = prefs[Keys.WCAG_MODE] ?: false,
             timerPresets              = prefs[Keys.TIMER_PRESETS]?.split(",")?.mapNotNull(String::toIntOrNull) ?: DEFAULT_TIMER_PRESETS,
+            dingSeconds               = prefs[Keys.DING_SECONDS] ?: DEFAULT_DING_SECONDS,
             customPrimaryHue          = prefs[Keys.CUSTOM_PRIMARY_HUE] ?: 0f,
             customSecondaryHue        = prefs[Keys.CUSTOM_SECONDARY_HUE] ?: 120f,
             customTertiaryHue         = prefs[Keys.CUSTOM_TERTIARY_HUE] ?: 240f,
@@ -137,6 +146,7 @@ class AppPreferencesStore(private val context: Context) {
             ),
             showMealtimes             = prefs[Keys.SHOW_MEALTIMES] ?: false,
             welcomed                  = prefs[Keys.WELCOMED] ?: false,
+            helpIntro                 = HelpIntro.entries.find { it.name == prefs[Keys.HELP_INTRO] } ?: HelpIntro.CARD,
         )
     }
 
@@ -177,6 +187,10 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setWelcomed(welcomed: Boolean) {
         context.prefsDataStore.edit { it[Keys.WELCOMED] = welcomed }
+    }
+
+    suspend fun setHelpIntro(intro: HelpIntro) {
+        context.prefsDataStore.edit { it[Keys.HELP_INTRO] = intro.name }
     }
 
     suspend fun setTheme(theme: String) {
@@ -256,6 +270,10 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setTimerPresets(minutes: List<Int>) {
         context.prefsDataStore.edit { it[Keys.TIMER_PRESETS] = minutes.joinToString(",") }
+    }
+
+    suspend fun setDingSeconds(seconds: Int) {
+        context.prefsDataStore.edit { it[Keys.DING_SECONDS] = seconds }
     }
 
     suspend fun setCustomHues(primaryHue: Float, secondaryHue: Float, tertiaryHue: Float) {

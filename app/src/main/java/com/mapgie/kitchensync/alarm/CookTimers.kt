@@ -47,6 +47,11 @@ data class TimerOffer(
     val overWhen: List<String>,
     /** The jobs it's for. Skipping them stops it. */
     val to: List<String>,
+    /**
+     * What's ready when it ends, the same for every wait that ends there, whichever step starts it.
+     * Empty when it ends with something else, such as the oven being hot.
+     */
+    val until: List<String> = emptyList(),
 ) {
     /** Minutes to go, or null when that's no different from the whole wait, or it has passed. */
     fun remaining(now: Instant): Int? = minutesLeft(due, now).takeIf { it in 1 until minutes }
@@ -54,7 +59,7 @@ data class TimerOffer(
     fun full(now: Instant) = timer(now.plus(Duration.ofMinutes(minutes.toLong())))
     fun rest() = timer(due).copy(due = due)
 
-    private fun timer(ends: Instant) = CookTimer(mealId, mealName, from, title, detail, ends, overWhen, to = to)
+    private fun timer(ends: Instant) = CookTimer(mealId, mealName, from, title, detail, ends, overWhen, to = to, until = until)
 }
 
 /** A timer that's running on this phone, whichever phone set it. */
@@ -72,17 +77,35 @@ data class CookTimer(
     val to: List<String> = emptyList(),
     /** When it was set. Null for one set by an older version. */
     val started: Instant? = null,
+    /** As in [TimerOffer.until]. Empty for a quick timer too, and for one set by an older version. */
+    val until: List<String> = emptyList(),
     /** Names it on every phone that has it. Blank for one set by an older version, which is never shared. */
     val id: String = "",
     /** It was set on another phone. */
     val theirs: Boolean = false,
 ) {
-    /** The same wait, whichever length was chosen. One step can start two: to the next step, and to the end of cooking. */
-    fun isSameWait(meal: String, from: List<String>, to: List<String>) =
-        mealId == meal && from.any { it in this.from } && (to.any { it in this.to } || to.isEmpty() && this.to.isEmpty())
+    /**
+     * The same wait, whichever length was chosen and whichever step it was set from. One step can
+     * start two: to the next step, and to the end of cooking.
+     */
+    fun isSameWait(meal: String, from: List<String>, to: List<String>, until: List<String>): Boolean {
+        val isSameStep = from.any { it in this.from } && (to.any { it in this.to } || to.isEmpty() && this.to.isEmpty())
+        return mealId == meal && (isSameStep || until.any { it in this.until })
+    }
 }
 
-fun CookTimer.isFor(offer: TimerOffer) = isSameWait(offer.mealId, offer.from, offer.to)
+fun CookTimer.isFor(offer: TimerOffer) = isSameWait(offer.mealId, offer.from, offer.to, offer.until)
+
+private fun CookTimer.startsWith(offer: TimerOffer) = from.any { it in offer.from }
+
+/**
+ * Leaves out what a timer set from another step already covers. The end of cooking can be timed
+ * from putting food in, or from the last thing done to it on the way, and it's one timer either way.
+ */
+fun List<TimerOffer>.notAlreadyTimed(timers: List<CookTimer>) = filter { offer ->
+    val running = timers.filter { it.isFor(offer) }
+    running.isEmpty() || running.any { it.startsWith(offer) }
+}
 
 /** Steps that are ticked, whose next step isn't. Each stays until the step it's for is ticked off. */
 fun timerOffers(plan: MealPlan, meal: Meal, today: LocalDate, zone: ZoneId): List<TimerOffer> {
@@ -107,6 +130,7 @@ fun timerOffers(plan: MealPlan, meal: Meal, today: LocalDate, zone: ZoneId): Lis
                 due = serve.minus(Duration.ofMinutes(first.ends.toLong())),
                 overWhen = together.flatMap { it.over() }.distinct(),
                 to = together.flatMap { it.to }.distinct(),
+                until = together.filter { it.title == null }.flatMap { it.to.ifEmpty { listOf("${it.food} ready") } }.distinct(),
             )
         }
 }
@@ -133,7 +157,8 @@ fun CookTimer.isOver(data: PlannerData): Boolean {
 fun CookTimer.following(data: PlannerData, now: Instant, zone: ZoneId): CookTimer {
     val meal = data.meals.find { it.id == mealId }?.takeIf { due != null } ?: return this
     val plan = planMeal(meal, data.foods.associateBy { it.id }, data.settings)
-    val moved = timerOffers(plan, meal, now.atZone(zone).toLocalDate(), zone).find(::isFor)?.due ?: return this
+    val moved = timerOffers(plan, meal, now.atZone(zone).toLocalDate(), zone).filter(::isFor)
+        .let { same -> same.find(::startsWith) ?: same.firstOrNull() }?.due ?: return this
     // A meal without a date is always today's, so after midnight it seems to be a day later
     val isAnotherDay = Duration.between(due, moved).abs() > Duration.ofHours(12)
     return if (moved == due || isAnotherDay) this else copy(due = moved, ends = maxOf(moved, now))
@@ -190,6 +215,7 @@ internal fun CookTimer.toJson() = buildJsonObject {
     put("detail", detail)
     put("ends", ends.toEpochMilli())
     put("to", buildJsonArray { to.forEach { add(it) } })
+    put("until", buildJsonArray { until.forEach { add(it) } })
     started?.let { put("started", it.toEpochMilli()) }
     due?.let { put("due", it.toEpochMilli()) }
     put("overWhen", buildJsonArray { overWhen.forEach { add(it) } })
@@ -209,5 +235,6 @@ internal fun JsonObject.toTimer(): CookTimer {
     return CookTimer(
         text("meal"), text("mealName"), texts("from"), text("title"), text("detail"), moment("ends")!!, texts("overWhen"),
         moment("due"), if ("to" in this) texts("to") else emptyList(), moment("started"),
+        if ("until" in this) texts("until") else emptyList(),
     )
 }

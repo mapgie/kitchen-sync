@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -36,16 +37,16 @@ import java.time.ZoneOffset
 @Composable
 fun DayAndTime(day: LocalDate?, serve: String, onDay: (LocalDate?) -> Unit, onServe: (String) -> Unit, from: LocalDate? = null) {
     var choosingDay by rememberSaveable { mutableStateOf(false) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.card), verticalArrangement = Arrangement.spacedBy(Dimens.related)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.cardGap), verticalArrangement = Arrangement.spacedBy(Dimens.related)) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
             SoftText("Day")
-            OutlinedButton({ choosingDay = true }, Modifier.heightIn(min = 56.dp), shape = MaterialTheme.shapes.small) {
-                Text(dayText(day, LocalDate.now()))
+            OutlinedButton({ choosingDay = true }, Modifier.heightIn(min = 44.dp), shape = MaterialTheme.shapes.extraSmall, contentPadding = PaddingValues(horizontal = Dimens.cardGap)) {
+                Text(dayText(day, LocalDate.now()), style = MaterialTheme.typography.bodyLarge)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
             SoftText("Serve at")
-            TimeDropdowns(minuteOfDay(serve), { onServe(clockTime(it, 0)) })
+            TimeDropdowns(minuteOfDay(serve), { onServe(clockTime(it, 0)) }, small = true)
         }
     }
     if (choosingDay) DayPicker(day, from, onDay) { choosingDay = false }

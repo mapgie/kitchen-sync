@@ -24,6 +24,8 @@ data class MealPlan(
     val serve: Int,
     /** The long waits between steps, which someone may want a timer for. */
     val countdowns: List<Countdown> = emptyList(),
+    /** When each food is cooked, by its id, or by [oneOffFood] for a one-off step. */
+    val times: Map<String, FoodTime> = emptyMap(),
 )
 
 /** A long wait from one step to the next thing to do with that food, such as from putting it in to taking it out. */
@@ -57,6 +59,8 @@ data class PlanJob(
     val logged: Boolean,
     /** For grilling or microwaving when there's more than one appliance for it: the one used, by its place in the kitchen. */
     val inside: Int? = null,
+    /** The foods it's for, as in [MealPlan.times]. Empty for heating an oven. */
+    val foods: List<String> = emptyList(),
 ) {
     /** Food can do without these. Putting it in to cook, taking it out and heating the oven can't be left out. */
     val canSkip get() = kind in SKIPPABLE && keys.none(COOKS::containsMatchIn)
@@ -91,7 +95,15 @@ data class PlanBar(
 )
 
 /** [temp] is what to set this oven to, which isn't the food's own temperature when only one of them is for a fan oven. */
-data class PlannedOven(val name: String, val trays: Int, val temp: Double?, val fan: Boolean = true)
+data class PlannedOven(
+    val name: String, val trays: Int, val temp: Double?, val fan: Boolean = true,
+    /** Ids of the foods that bake in it. */
+    val foods: List<String> = emptyList(),
+    /** [temp] as the foods have it. */
+    val foodTemp: Double? = null,
+    /** Set when the foods in it want different temperatures. */
+    val shared: SharedOven? = null,
+)
 
 data class PrepJob(val key: String, val name: String, val what: String, val minutes: Int, val raw: Boolean, val food: String)
 

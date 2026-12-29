@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ImportExport
@@ -77,6 +78,7 @@ fun SettingsScreen(
     planner: PlannerViewModel,
     sharing: KitchenSharing,
     onNavigateToLicenses: () -> Unit,
+    onHelp: () -> Unit,
     app: KitchenSyncApplication = LocalContext.current.applicationContext as KitchenSyncApplication,
     viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.Factory(app.preferencesStore, app.customColorThemeDao)
@@ -92,7 +94,7 @@ fun SettingsScreen(
     }
 
     when (subScreen) {
-        null -> SettingsMainList(onNavigate = { subScreen = it })
+        null -> SettingsMainList(onNavigate = { subScreen = it }, onHelp = onHelp)
         SettingsSubScreen.SHARING -> SharingSubScreen(sharing, onBack = { subScreen = null })
         SettingsSubScreen.TIMERS -> TimersSubScreen(viewModel, onBack = { subScreen = null })
         SettingsSubScreen.KITCHEN -> KitchenSubScreen(
@@ -138,6 +140,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsMainList(
     onNavigate: (SettingsSubScreen) -> Unit,
+    onHelp: () -> Unit,
 ) {
     Scaffold(
         topBar = { AppNameBar() }
@@ -150,6 +153,14 @@ private fun SettingsMainList(
             verticalArrangement = Arrangement.spacedBy(Dimens.section),
         ) {
             ScreenTitle("Settings")
+            SettingsGroup("Help") {
+                SettingsNavItem(
+                    title    = "How to use Kitchen Sync",
+                    subtitle = "A page on each part of the app",
+                    icon     = Icons.AutoMirrored.Filled.HelpOutline,
+                    onClick  = onHelp,
+                )
+            }
             SettingsGroup("Your kitchen") {
                 SettingsNavItem(
                     title    = "Sharing",
@@ -159,7 +170,7 @@ private fun SettingsMainList(
                 )
                 SettingsNavItem(
                     title    = "Timers",
-                    subtitle = "Choose your quick timers",
+                    subtitle = "Quick timers, and the ding before a step",
                     icon     = Icons.Filled.Timer,
                     onClick  = { onNavigate(SettingsSubScreen.TIMERS) },
                 )

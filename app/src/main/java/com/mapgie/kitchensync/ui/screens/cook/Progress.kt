@@ -4,6 +4,7 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanJob
 import com.mapgie.kitchensync.engine.clockTime
+import com.mapgie.kitchensync.engine.wait
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import java.time.Duration
@@ -40,7 +41,10 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
     // By date as well as time, because a late dinner can start the day before it's served
     val serve = meal.day()?.atStartOfDay()?.plusMinutes(plan.serve.toLong())
     val left = serve?.let { Duration.between(now.truncatedTo(ChronoUnit.MINUTES), it).toMinutes().toInt() }
-        ?.takeIf { it in plan.end..plan.start }
+        // Food that has been moved can still be cooking after serving. Its steps don't wait for ever for a tick
+        ?.takeIf { left ->
+            left <= plan.start && (left >= plan.end || plan.jobs.any { it.before < plan.end && it.before <= left + OVERDUE && !it.keys.all(meal::isDone) && !meal.hasSkipped(it) })
+        }
     fun at(before: Int) = clockTime(plan.serve, before)
     fun undone(job: PlanJob) = !job.keys.all(meal::isDone)
     val jobs = plan.jobs.filterNot(meal::hasSkipped)
@@ -81,12 +85,8 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
     }
 }
 
+/** How many minutes a step that's after serving stays due without a tick. */
+private const val OVERDUE = 30
+
 /** Nobody is going to do any of this job. */
 internal fun Meal.hasSkipped(job: PlanJob) = job.keys.all(::isSkipped)
-
-/** "5 min", or "1 hr 20 min". */
-private fun wait(minutes: Int): String = when {
-    minutes < 60 -> "$minutes min"
-    minutes % 60 == 0 -> "${minutes / 60} hr"
-    else -> "${minutes / 60} hr ${minutes % 60} min"
-}

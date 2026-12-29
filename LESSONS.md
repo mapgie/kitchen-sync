@@ -8,6 +8,9 @@ Entries within each section are ordered by risk to a new project if forgotten: b
 
 ### Android / Compose
 
+**A `LazyColumn` that sorts itself again follows whichever row is at its top**
+With `key` set, the list keeps the first visible row in place, wherever sorting sends it, so the row someone just edited can jump off the screen. Before the new list is measured (a `SideEffect` will do), call `requestScrollToItem(newIndex, -oldOffset)` for the row that should stay still. Record its offset before the edit, as closing an editor under it can already move it, and find it by something that outlasts the edit: a joined key like `a|b` is gone once the two are apart. At the end of a list there may be nothing left to scroll, so a row can still shift there. See `StepHolder`.
+
 **`SwipeToDismissBox`: use `confirmValueChange` returning `false` to intercept — not `LaunchedEffect` + `reset()`**
 When a swipe should show a confirmation dialog before committing, the natural-looking approach is `confirmValueChange = { true }` (allow the state change) then call `state.reset()` in the dialog's Cancel handler. This causes two bugs: (1) if the composition survives navigation, the `LaunchedEffect` key hasn't changed on return so the dialog silently re-appears; (2) `reset()` takes one animation frame, leaving a brief window where swiping is disabled. The correct pattern is `confirmValueChange = { newValue -> if (newValue == EndToStart) { showConfirm = true; false } else true }`. Returning `false` rejects the transition entirely — the box springs back immediately, no `reset()` call is needed, and the dialog fully controls the outcome. Remove the `LaunchedEffect` and the coroutine scope from the composable.
 
@@ -95,6 +98,9 @@ The sharing state returns to `Loading` while someone signs in, and each time the
 **A palette that skips the `surfaceContainer` roles gets Material's lilac grey**
 `lightColorScheme()` fills any role you leave out with Material's own purple-tinted default. Cards, the tab bar and menus are drawn with `surfaceContainer*`, so a teal or green palette that only sets `surface` and `surfaceVariant` shows lilac-grey cards. Nothing fails, it just never looks quite right. Derive the roles from the palette's own surface (`withOwnGrounds()`), before any contrast lifting, since that step reads them. The same goes for a feature with fixed colours of its own: let the background follow the theme and keep only the colours that carry meaning.
 
+**From Android 17, sound from the background needs a foreground service, however short it is**
+Without a visible screen or a foreground service, playback is silenced with no error, whatever version the app targets. Even a one second ding played from an alarm's receiver has to go through a service (`StepDingService`). To be on time to the second, wake a few seconds early with `setAlarmClock`, the only kind of alarm Android never holds back, wait inside the receiver, and check the plan again at the last moment.
+
 **Denied "exact alarms" / notifications permissions need a Settings link, not a retry**
 `AlarmManager.canScheduleExactAlarms()` (API 31+) and the `POST_NOTIFICATIONS` runtime permission can't be re-prompted with the normal permission dialog once denied — calling the same request again is a no-op. If your app schedules reminders, a denied permission silently means "nothing fires", with no indication to the user why. Use `permission/PermissionHelper.kt` to deep-link into the right Settings screen (`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` with a `package:` URI, or `Settings.ACTION_APP_NOTIFICATION_SETTINGS`), and surface the current state in your settings screen. Re-check the permission state on `ON_RESUME` (via a `LifecycleEventObserver`) since the user returns from the Settings app without the Activity restarting.
 
@@ -158,6 +164,9 @@ Calling a `suspend` DAO function inside a `combine { }` transform reads data onc
 **Saving a whole shared document wipes what a newer version put in it**
 Both phones share one settings document. An older app reads the parts it knows and writes the whole thing back, so any setting it had never heard of vanished for everyone. `PlannerJson.toJson(settings, saved)` keeps every key this version can't read. It works those out by writing back what it did understand, so there's no list of known keys to forget to update. It can't help phones that don't have it yet: update them all together. Fields added inside a list, such as on an oven, still aren't covered. That's why the kitchen's appliances are a new list next to the old `ovens`, which is still written for older apps.
 
+**Two waits that end at the same thing are one timer, whichever step each was started from**
+A timer was matched by the step it counted from and the step it was for. The end of cooking can be timed from putting food in and again from each turn on the way, so both ran and both rang. Match on what the timer is for, and check it against what's already running before offering another.
+
 **Two ways of asking whether things overlap won't always agree**
 "Two foods want the microwave at once" moved from `mostAtOnce` to `Span.overlaps` and started warning about plans that had been fine. They differ when logging a late start leaves a stage with no length, or less. `MealPlannerParityTest` caught it. Keep one check per warning, and expect a refactor to change plans until the parity test says otherwise.
 
@@ -208,6 +217,9 @@ DataStore and the Room singleton outlive each Robolectric test, so a first-launc
 **Testing a screen with a live countdown: stop the clock, and don't scroll or type in a dialog**
 A screen that redraws every second is never idle, so Compose tests time out after a minute. Set `mainClock.autoAdvance = false` and move on with `advanceTimeBy`. `performScrollTo` then waits for ever, because scrolling needs the clock: make the test screen tall enough instead. Typing into a text field inside an `AlertDialog` also never goes idle under Robolectric. Editing in place avoids that, and is how the rest of the app does it.
 
+**Dragging a row in a list that re-sorts: listen on the list, and measure against the rows that stay put**
+A row that is dragged past others changes its place in the list, and one that leaves the screen is thrown away, taking its gesture with it. Put the press and drag on the `LazyColumn` and find the row under the finger from `layoutInfo`. Turning a distance into a time has the same trap: rows that move with the drag change the answer as they move, so it flickers between two times. Only use the rows that stay put (`DragScale`).
+
 **Pin GitHub Actions to a full commit SHA, not a floating version tag**
 Floating tags (`@v4`, `@v7`) can be yanked, deprecated, or removed by the action author. When GitHub cannot resolve the reference at workflow startup, every run fails immediately with `startup_failure` — before any job even starts, so there are no logs to debug from. Always pin to a full 40-character SHA with a version comment: `actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3`. Dependabot keeps these up to date automatically when the `github-actions` ecosystem is enabled in `.github/dependabot.yml`.
 
@@ -216,6 +228,9 @@ When a branch is protected against force push and upstream has moved on, `git re
 
 **A colour scheme's defaults depend on how it was built, not on how dark it looks**
 To tell whether a theme had set its own card colours, `withOwnGrounds()` compared them with Material's light or dark defaults, chosen by the background's brightness. A custom theme can put a dark background in a light scheme, so its untouched light cards looked deliberate and stayed. Compare with both sets of defaults, and test custom themes with backgrounds that don't match their mode.
+
+**When two answers score the same, say which one wins**
+`minBy` keeps the first of equal scores, so carrots at 180°C and potatoes at 200°C sharing an oven got whichever temperature belonged to the food listed first, and adding foods in another order changed the plan. Where a tie is likely, choose the winner on purpose and test it with the list in both orders.
 
 **A parameter present in a function signature but never forwarded at the call site**
 A function may accept a flag (`wcag: Boolean = false`) and correctly wire it through internally, yet if the call site omits it the flag silently takes its default for every caller. Function signature looks correct, internal logic looks correct — only the gap between them is wrong. This is especially common in theming chains, feature flags, and composable parameter cascades where defaults mask the omission. When adding a parameter to a shared function, grep all call sites and verify each one explicitly passes the new argument.

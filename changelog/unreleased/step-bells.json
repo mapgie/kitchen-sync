@@ -1,0 +1,7 @@
+{
+  "bump": "minor",
+  "added": [
+    "A bell on Cook for steps that can't have a timer yet, such as heating the oven or putting the first food on. Tap it for one ding and a buzz just before the step is due, even with the phone locked",
+    "Settings, Timers: choose how long before a step it dings, from 5 seconds to 5 minutes"
+  ]
+}

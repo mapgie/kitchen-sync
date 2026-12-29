@@ -47,7 +47,7 @@ internal fun CookTimer.shared(data: PlannerData): SharedTimer? = data.meals.find
 
 /** Setting a timer again for the same wait replaces it, whichever phones the two were set on. */
 private fun SharedTimer.isReplacedBy(other: SharedTimer) =
-    timer.isSameWait(other.timer.mealId, other.timer.from, other.timer.to) &&
+    timer.isSameWait(other.timer.mealId, other.timer.from, other.timer.to, other.timer.until) &&
         compareValuesBy(timer, other.timer, { it.started }, { it.id }) < 0
 
 internal class TimerChange(val mealId: String, val timerId: String, val patch: JsonObject)

@@ -82,4 +82,14 @@ class ProgressTest {
     fun `a meal with no jobs asks for foods`() {
         assertEquals("Add some foods to this meal.", progress(plan(), dinner, today.atTime(12, 0)).note)
     }
+
+    @Test
+    fun `food moved past serving is still shown once everyone's been served`() {
+        val gravy = job("gravy", -10)
+        fun after(minute: Int, vararg done: PlanJob) = progress(plan(heat, pie, peas, out, gravy), dinner.copy(ticks = (listOf(heat, pie, peas, out) + done).flatMap { it.keys }.associateWith { true }), today.atTime(18, minute))
+        assertEquals(listOf(gravy), after(5).main?.jobs)
+        assertEquals(listOf(gravy), after(12).main?.jobs)
+        assertNull(after(12, gravy).left)
+        assertNull("nobody ticked it", after(55).left)
+    }
 }
