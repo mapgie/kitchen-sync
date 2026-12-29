@@ -55,15 +55,27 @@ with you, choose **Join a kitchen someone shares** instead
    the food has more than one cooking step, choose which one it's for.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
    add the foods. For a party or batch cooking, tap the line that says how many people it's
-   for and change it for that meal. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
-   moves to **Past meals** once its day is over.
+   for and change it for that meal. Change **Day** to plan ahead: it waits under **Upcoming**, and
+   moves to **Past** once its day is over.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
-   off as you go. To cook before or after the time you planned, choose **Start now** there or in
-   **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,
-   and the rest moves to fit.
+   off as you go. To cook before or after the time you planned, choose
+   **Start now** there, and every time moves so that the first step is now. If you run
+   late, tap a time and enter when you really did it, and the rest moves to fit.
 
-Tap the heart on a food or meal to make it a favourite. Favourite foods come first when you
-plan a meal, and **Cook again** on a favourite meal plans it for another day.
+In **Meals**, tap a meal for today or later to cook it, or a past one to look back at it. The tabs at
+the bottom switch between Upcoming, Past and Favourites. You can also swipe along them, or anywhere
+there isn't a card.
+
+Swipe a food or meal to the right, then tap **Favourite**. To take it off, do the same and tap
+**Remove**. Favourite foods come first when you plan a meal.
+
+Swipe a meal to the left for **Edit** and **Make again**, or a food for **Edit**. Nothing happens
+until you tap. Make again asks for a day and time, and the first meal stays as it was. Start a swipe
+a little way in from the side of the screen, as Android uses the very edge to go back. Choose what
+each swipe does on your phone in **Settings > Swipe actions**.
+
+If you'd rather not swipe, press and hold a card for a menu of the same things. A meal's menu also
+has **View**, which shows its foods, Timeline and steps, and what was ticked. Tap a food to edit it.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an

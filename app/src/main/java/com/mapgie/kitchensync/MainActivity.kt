@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.SoupKitchen
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -31,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -43,6 +43,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.mapgie.kitchensync.alarm.AlarmActivity
 import com.mapgie.kitchensync.alarm.CookingTimers
+import com.mapgie.kitchensync.data.model.SwipeList
+import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.ui.AppState
 import com.mapgie.kitchensync.ui.MainViewModel
 import com.mapgie.kitchensync.ui.components.AlarmPermissions
@@ -56,6 +58,7 @@ import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
 import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
 import com.mapgie.kitchensync.ui.screens.licenses.LicensesScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
+import com.mapgie.kitchensync.ui.screens.meals.MealViewScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.screens.settings.SettingsScreen
 import com.mapgie.kitchensync.ui.screens.timers.TimersScreen
@@ -156,7 +159,8 @@ private fun MainNavHost(app: KitchenSyncApplication) {
         },
         bottomBar = {
             if (TABS.any { it.screen.route == currentRoute }) {
-                NavigationBar {
+                // The same as the tabs on Meals, which sit on top of it
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     TABS.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.screen.route,
@@ -201,8 +205,24 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                 val past by app.cookingTimers.past.collectAsState(initial = emptyList())
                 TimersScreen(timers, past, prefs?.timerPresets.orEmpty(), changeTimers)
             }
-            composable(Screen.Meals.route) { MealsScreen(data, planner, onEdit = editMeal, onCook = { openTab(Screen.Cook) }, onNewFood = newFood) }
-            composable(Screen.Foods.route) { FoodsScreen(data, planner, onEdit = editFood) }
+            composable(Screen.Meals.route) {
+                val prefs by app.preferencesStore.preferences.collectAsState(initial = AppPreferences())
+                MealsScreen(
+                    data, planner,
+                    onEdit = editMeal,
+                    onView = { navController.navigate(Screen.ViewMeal.route) },
+                    onCook = { openTab(Screen.Cook) },
+                    onNewFood = newFood,
+                    swipes = prefs.swipes.getValue(SwipeList.MEALS),
+                )
+            }
+            composable(Screen.ViewMeal.route) {
+                MealViewScreen(data, planner, onClose = back, onEdit = { back(); editMeal() }, onCook = { back(); openTab(Screen.Cook) })
+            }
+            composable(Screen.Foods.route) {
+                val prefs by app.preferencesStore.preferences.collectAsState(initial = AppPreferences())
+                FoodsScreen(data, planner, onEdit = editFood, swipes = prefs.swipes.getValue(SwipeList.FOODS))
+            }
             composable(Screen.EditMeal.route) {
                 MealEditScreen(
                     data, planner,

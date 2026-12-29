@@ -1,11 +1,12 @@
 package com.mapgie.kitchensync.ui.screens.meals
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,191 +16,254 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
-import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.data.model.SwipeList
+import com.mapgie.kitchensync.data.model.SwipePair
+import com.mapgie.kitchensync.engine.planMeal
+import com.mapgie.kitchensync.ui.components.CardDeeds
 import com.mapgie.kitchensync.ui.components.EmptyTab
-import com.mapgie.kitchensync.ui.components.FavouriteButton
-import com.mapgie.kitchensync.ui.components.FavouritesChip
+import com.mapgie.kitchensync.ui.components.FavouriteMark
+import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
-import com.mapgie.kitchensync.ui.components.StartNow
+import com.mapgie.kitchensync.ui.components.SwipeCard
+import com.mapgie.kitchensync.ui.components.SwipedCards
 import com.mapgie.kitchensync.ui.components.UnsavedCard
+import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
+import com.mapgie.kitchensync.ui.planner.daysText
+import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.mealSections
-import com.mapgie.kitchensync.ui.planner.plural
-import com.mapgie.kitchensync.ui.planner.sizeText
+import com.mapgie.kitchensync.ui.planner.shortList
+import com.mapgie.kitchensync.ui.planner.timesText
 import com.mapgie.kitchensync.ui.theme.Dimens
-import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import com.mapgie.kitchensync.ui.theme.PillShape
+import com.mapgie.kitchensync.ui.theme.listCard
+import com.mapgie.kitchensync.ui.theme.listPage
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
+
+/** Where each thing in the list sits: in from the sides, and a gap below the one before. */
+private val inList = Modifier.padding(horizontal = Dimens.page).padding(top = Dimens.cardGap)
 
 @Composable
-fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, onCook: () -> Unit, onNewFood: () -> Unit) {
+fun MealsScreen(
+    data: PlannerData,
+    viewModel: PlannerViewModel,
+    onEdit: () -> Unit,
+    onView: () -> Unit,
+    onCook: () -> Unit,
+    onNewFood: () -> Unit,
+    swipes: SwipePair = SwipeList.MEALS.usual,
+) {
     val today = LocalDate.now()
-    var favourites by rememberSaveable { mutableStateOf(false) }
     val sections = remember(data.meals, today) { mealSections(data.meals, today) }
-    var showPast by rememberSaveable { mutableStateOf(false) }
+    val tabs = rememberPagerState { MealTab.entries.size }
+    val scope = rememberCoroutineScope()
+    val cards = remember { SwipedCards() }
 
     @Composable
     fun Card(meal: Meal) = MealCard(
-        data, meal, today,
+        data, meal, today, swipes, cards,
         onFavourite = { viewModel.setFavouriteMeal(meal.id, it) },
         onCook = { viewModel.cookingId = meal.id; onCook() },
-        onStartNow = { viewModel.startNow(meal); onCook() },
         onEdit = { viewModel.editMeal(meal); onEdit() },
-        onAgain = { viewModel.cookAgain(meal); onEdit() },
+        onView = { viewModel.viewingId = meal.id; onView() },
+        onAgain = { day, serve -> viewModel.makeAgain(meal, day, serve); if (day == today) onCook() },
     )
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page), verticalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
-        item { ScreenTitle("Meals") {
-            val plan = { viewModel.newMeal(); onEdit() }
-            if (data.foods.isEmpty() && data.meals.isEmpty()) OutlinedButton(plan) { Text("Plan a meal") } else Button(plan) { Text("Plan a meal") }
-        } }
-        viewModel.mealDraft?.let { draft ->
-            item { UnsavedCard("a meal", draft.name, onEdit, Modifier.padding(horizontal = Dimens.page)) }
-        }
-        if (data.meals.isEmpty()) {
-            item {
-                val space = Modifier.fillParentMaxHeight(.7f)
-                if (data.foods.isEmpty()) {
-                    EmptyTab("Your meals will show up here", "A meal is made from your foods, so add at least one of those first.", space) {
-                        Button(onNewFood) { Text("Add a food") }
+    LaunchedEffect(tabs.currentPage) { cards.close() }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.listPage)) {
+        // A swipe that starts on a card is the card's, and anywhere else it changes tab
+        HorizontalPager(tabs, Modifier.weight(1f)) { page ->
+            val (meals, none) = when (MealTab.entries[page]) {
+                MealTab.UPCOMING -> sections.today + sections.upcoming to "Nothing planned yet. Plan a meal and choose its day."
+                MealTab.PAST -> sections.past to "No past meals yet. Meals move here once their day is over."
+                // However old, as a favourite is often a past meal to make again
+                MealTab.FAVOURITES -> data.meals.filter { it.favourite } to swipes.noFavourites("a meal")
+            }
+            // Upcoming then has a filled button of its own
+            val needsFood = page == MealTab.UPCOMING.ordinal && data.foods.isEmpty() && data.meals.isEmpty()
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page)) {
+                item {
+                    ScreenTitle("Meals") {
+                        val plan = { viewModel.newMeal(); onEdit() }
+                        if (needsFood) OutlinedButton(plan) { Text("Plan a meal") } else Button(plan) { Text("Plan a meal") }
                     }
-                } else {
-                    EmptyTab("Your meals will show up here", "Plan a meal by picking the foods and when you want to eat.", space)
+                }
+                viewModel.mealDraft?.let { draft ->
+                    item { UnsavedCard("a meal", draft.name, onEdit, inList, MaterialTheme.colorScheme.listCard) }
+                }
+                if (needsFood) {
+                    item {
+                        EmptyTab("Your meals will show up here", "A meal is made from your foods, so add at least one of those first.", Modifier.fillParentMaxHeight(.7f)) {
+                            Button(onNewFood) { Text("Add a food") }
+                        }
+                    }
+                } else if (meals.isEmpty()) {
+                    item { SoftText(none, inList) }
+                }
+                items(meals, key = { it.id }) { Card(it) }
+            }
+        }
+        MealTabs(tabs) { scope.launch { tabs.animateScrollToPage(it.ordinal) } }
+    }
+}
+
+private enum class MealTab(val title: String) { UPCOMING("Upcoming"), PAST("Past"), FAVOURITES("Favourites") }
+
+/** Within reach of a thumb, on top of the app's menu and looking like part of it. Tapped, or swiped along. */
+@Composable
+private fun MealTabs(tabs: PagerState, onChoose: (MealTab) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.background(scheme.surfaceContainerLow)) {
+        HorizontalDivider(color = scheme.surfaceVariant)
+        Row(
+            Modifier.fillMaxWidth()
+                .scrollable(tabs, Orientation.Horizontal, reverseDirection = true, flingBehavior = PagerDefaults.flingBehavior(tabs))
+                .selectableGroup()
+                .padding(horizontal = Dimens.cardGap).padding(top = Dimens.line),
+        ) {
+            MealTab.entries.forEach { tab ->
+                val chosen = tab.ordinal == tabs.targetPage
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp).selectable(chosen, role = Role.Tab) { onChoose(tab) }.padding(horizontal = Dimens.line, vertical = 6.dp)
+                        .background(if (chosen) scheme.secondaryContainer else Color.Transparent, PillShape).padding(vertical = Dimens.related),
+                    Alignment.Center,
+                ) {
+                    val style = MaterialTheme.typography.labelLarge
+                    // With very large text on a small phone, a name shrinks to fit rather than being cut short
+                    BasicText(
+                        tab.title, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(8.sp, style.fontSize, .5.sp),
+                        style = style.copy(color = if (chosen) scheme.onSecondaryContainer else scheme.onSurfaceVariant, fontWeight = if (chosen) FontWeight.Bold else style.fontWeight),
+                    )
                 }
             }
-            return@LazyColumn
-        }
-        item { FavouritesChip(favourites, { favourites = it }, Modifier.padding(horizontal = Dimens.page)) }
-        if (favourites) {
-            // In one list, however old, as a favourite is often a past meal to cook again
-            val shown = data.meals.filter { it.favourite }
-            if (shown.isEmpty()) item { SoftText("No favourites yet. Tap the heart on a meal to add it.", Modifier.padding(horizontal = Dimens.page)) }
-            items(shown, key = { it.id }) { Card(it) }
-            return@LazyColumn
-        }
-        items(sections.today, key = { it.id }) { Card(it) }
-        item { UpcomingHeader(sections.upcoming.isEmpty()) }
-        items(sections.upcoming, key = { it.id }) { Card(it) }
-        if (sections.past.isNotEmpty()) {
-            item { PastMealsHeader(sections.past.size, showPast) { showPast = !showPast } }
-            if (showPast) items(sections.past, key = { it.id }) { Card(it) }
         }
     }
 }
 
-@Composable
-private fun UpcomingHeader(empty: Boolean) {
-    Column(Modifier.padding(horizontal = Dimens.page).padding(top = Dimens.related)) {
-        Text("Upcoming meals", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        if (empty) SoftText("Nothing planned yet. Plan a meal and choose its day.")
-    }
-}
-
-/** The cut that past meals are folded under. */
-@Composable
-private fun PastMealsHeader(count: Int, open: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .semantics { role = Role.Button; stateDescription = if (open) "Open" else "Closed" }
-            .clickable(onClickLabel = if (open) "Hide" else "Show", onClick = onClick)
-            .heightIn(min = Dimens.row)
-            .padding(horizontal = Dimens.page),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Past meals", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            SoftText(plural(count, "meal", "meals"))
-        }
-        Icon(
-            if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * A meal in brief, with its date down the side. Tapping it opens Cook, or View for a past meal, which is there to look
+ * at. Everything else is a swipe or a long press away.
+ */
 @Composable
 private fun MealCard(
     data: PlannerData,
     meal: Meal,
     today: LocalDate,
+    swipes: SwipePair,
+    cards: SwipedCards,
     onFavourite: (Boolean) -> Unit,
     onCook: () -> Unit,
-    onStartNow: () -> Unit,
     onEdit: () -> Unit,
-    onAgain: () -> Unit,
+    onView: () -> Unit,
+    onAgain: (LocalDate, String) -> Unit,
 ) {
-    AppCard(Modifier.padding(horizontal = Dimens.page)) {
-        Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DayTile(meal.day(), today)
-                Column(Modifier.weight(1f), Arrangement.spacedBy(Dimens.line)) {
-                    Text(meal.name, style = MaterialTheme.typography.titleLarge)
-                    Text("${if (meal.day() == today) "Today, serve" else "Serve"} at ${meal.serve}", style = MaterialTheme.typography.bodyMedium)
-                    sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    SoftText(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }.joinToString(", "))
+    val past = meal.isPast(today)
+    val times = remember(meal, data.foods, data.settings, today) {
+        timesText(meal, planMeal(meal, data.foods.associateBy { it.id }, data.settings), today)
+    }
+    val makeAgain = rememberMakeAgain(meal)
+    SwipeCard(
+        meal.id, swipes, CardDeeds(meal.favourite, onFavourite, onEdit, makeAgain::open, onView), cards,
+        if (past) "View" else "Cook", if (past) onView else onCook,
+        inList, MaterialTheme.colorScheme.listCard,
+        swipeable = !makeAgain.choosing,
+        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.card)) },
+    ) {
+        val strip = MaterialTheme.colorScheme.surfaceVariant
+        // Grows with the words in it, up to a point
+        val width = STRIP * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+        Row(
+            // Drawn rather than laid out, as the date doesn't know how tall the words beside it are
+            Modifier.fillMaxWidth().drawBehind { drawRect(strip, size = Size(width.toPx(), size.height)) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DateStrip(meal.day(), today, times.length, Modifier.width(width))
+            Column(Modifier.weight(1f).padding(horizontal = Dimens.card, vertical = Dimens.cardGap), Arrangement.spacedBy(Dimens.line)) {
+                Row {
+                    Text(meal.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    FavouriteMark(meal.favourite)
                 }
-                FavouriteButton(meal.name, meal.favourite, onFavourite)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
-                Button(onClick = onCook) { Text("Cook") }
-                StartNow(data, meal, today, onStartNow) { onClick -> OutlinedButton(onClick) { Text("Start now") } }
-                OutlinedButton(onClick = onEdit) { Text("Edit") }
-                TextButton(onClick = onAgain) { Text("Cook again") }
+                Text(times.text, Modifier.clearAndSetSemantics { contentDescription = times.spoken }, style = MaterialTheme.typography.labelMedium)
+                daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
             }
         }
     }
 }
 
+/** Up to two lines of a meal's foods. A screen reader gets them all, and so does View. */
 @Composable
-private fun DayTile(day: LocalDate?, today: LocalDate) {
-    val colours = LocalChartColors.current
+private fun FoodList(names: List<String>) {
+    if (names.isEmpty()) return
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyMedium
+    BoxWithConstraints(Modifier.clearAndSetSemantics { contentDescription = "Foods: ${names.joinToString(", ")}" }) {
+        val width = constraints.maxWidth
+        val text = remember(names, width, style, measurer) {
+            shortList(names) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
+        }
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private val STRIP = 64.dp
+
+/** The date, and under it how long the meal takes. The length is read out with the times, so only the date is here. */
+@Composable
+private fun DateStrip(day: LocalDate?, today: LocalDate, length: String?, modifier: Modifier) {
+    val small = MaterialTheme.typography.labelMedium
     Column(
-        Modifier.width(52.dp)
-            .background(colours.deck, MaterialTheme.shapes.small)
-            .padding(vertical = 6.dp)
-            .clearAndSetSemantics { contentDescription = dayText(day, today) },
+        modifier.padding(vertical = Dimens.cardGap).clearAndSetSemantics { contentDescription = dayText(day, today) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (day == null) {
-            Text("No date", color = colours.onDeck, style = MaterialTheme.typography.labelMedium)
+            Text("No date", style = small)
         } else {
-            Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = colours.onDeck, style = MaterialTheme.typography.labelMedium)
-            Text("${day.dayOfMonth}", color = colours.accent, style = MaterialTheme.typography.titleLarge)
-            Text(day.month.getDisplayName(TextStyle.SHORT, Locale.UK), color = colours.onDeck, style = MaterialTheme.typography.labelMedium)
+            Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), style = small)
+            Text("${day.dayOfMonth}", style = MaterialTheme.typography.titleLarge)
+            Text(day.month.getDisplayName(TextStyle.SHORT, Locale.UK), style = small)
         }
+        length?.let { Text(it, Modifier.padding(top = 6.dp), MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false, style = small) }
     }
 }

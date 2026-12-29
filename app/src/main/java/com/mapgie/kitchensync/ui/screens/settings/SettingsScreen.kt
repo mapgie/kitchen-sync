@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.ViewTimeline
 import androidx.compose.material3.Button
@@ -65,7 +66,7 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 import com.mapgie.kitchensync.ui.theme.timelineLook
 
-private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, DATA, APPEARANCE, TIMELINE, ABOUT }
+private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, DATA, APPEARANCE, TIMELINE, SWIPES, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,6 +114,10 @@ fun SettingsScreen(
                 onPatterns = viewModel::setTimelinePatterns,
                 onBack = { subScreen = null },
             )
+        }
+        SettingsSubScreen.SWIPES -> {
+            val prefs by viewModel.preferences.collectAsState()
+            SwipeSubScreen(prefs.swipes, viewModel::setSwipe, onBack = { subScreen = null })
         }
         SettingsSubScreen.ABOUT -> AboutSubScreen(
             onBack = { subScreen = null },
@@ -190,6 +195,12 @@ private fun SettingsMainList(
                 )
             }
             SettingsGroup("The app") {
+                SettingsNavItem(
+                    title    = "Swipe actions",
+                    subtitle = "What swiping a meal or food does",
+                    icon     = Icons.Filled.Swipe,
+                    onClick  = { onNavigate(SettingsSubScreen.SWIPES) },
+                )
                 SettingsNavItem(
                     title    = "About",
                     subtitle = "Version, what’s new and licences",

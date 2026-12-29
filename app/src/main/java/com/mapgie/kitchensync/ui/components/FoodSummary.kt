@@ -62,16 +62,19 @@ fun CategoryBadge(category: Category, settings: PlannerSettings, size: Dp, modif
     }
 }
 
-/** A food's name, category, cooking stages and tags. */
+/** A food's name, category, cooking stages and tags. [actions] sit beside the name, and everything else has the full width. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modifier) {
+fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(food.name, style = MaterialTheme.typography.titleMedium)
-            settings.categories.find { it.id == food.category }?.let {
-                ColourLabel(it.name, PlannerColors.categories.getValue(colourOf(it, settings)), icon = CategoryIcons[iconOf(it)])
+        Row {
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(food.name, style = MaterialTheme.typography.titleMedium)
+                settings.categories.find { it.id == food.category }?.let {
+                    ColourLabel(it.name, PlannerColors.categories.getValue(colourOf(it, settings)), icon = CategoryIcons[iconOf(it)])
+                }
             }
+            actions()
         }
         stageLines(food, settings).forEach { stage ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

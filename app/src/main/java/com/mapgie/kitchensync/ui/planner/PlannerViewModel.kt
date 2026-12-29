@@ -32,6 +32,9 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     /** The meal chosen on the Cook screen, or null to follow the next one coming up. */
     var cookingId by mutableStateOf<String?>(null)
 
+    /** The meal open in the read-only view. */
+    var viewingId by mutableStateOf<String?>(null)
+
     /** The unsaved food or meal, or null when none is being edited. A blank id means it's new. */
     var foodDraft by mutableStateOf<Food?>(null)
     var mealDraft by mutableStateOf<Meal?>(null)
@@ -73,9 +76,14 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
         mealDraft = meal
     }
 
-    /** The new meal isn't a favourite too, or the favourites would fill up with copies of the same one. */
-    fun cookAgain(meal: Meal) {
-        mealDraft = meal.uncooked().copy(id = "", date = LocalDate.now().toString(), favourite = false)
+    /**
+     * Plans [meal] again as a new meal, and leaves this one as it is. The new one isn't a favourite too,
+     * or the favourites would fill up with copies. If it's for today, it's ready to open on the Cook screen.
+     */
+    fun makeAgain(meal: Meal, day: LocalDate, serve: String) {
+        val again = meal.uncooked().copy(id = PlannerRepository.newId(meal.name), date = day.toString(), serve = serve, favourite = false)
+        save { addMeal(again) }
+        if (day == LocalDate.now()) cookingId = again.id
     }
 
     /** Returns what's missing, or null once saved. */

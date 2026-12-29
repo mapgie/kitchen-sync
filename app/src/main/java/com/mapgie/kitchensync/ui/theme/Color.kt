@@ -1389,6 +1389,13 @@ fun ColorScheme.grounds(): List<Pair<String, Color>> = listOf(
 )
 
 /**
+ * The page and the cards of a list whose cards stand out from a tinted page, as choreDash's do. In a dark theme the
+ * card is the lighter of the two as well, so there they're the usual page and card.
+ */
+val ColorScheme.listPage: Color get() = if (surface.needsLightText()) surface else surfaceContainer
+val ColorScheme.listCard: Color get() = if (surface.needsLightText()) surfaceContainer else surface
+
+/**
  * Gives a palette its own card and tab bar colours, as steps from its page colour
  * towards its [ColorScheme.surfaceVariant]. Without this, a palette that doesn't set
  * them gets Material's lilac grey, which belongs to none of them.

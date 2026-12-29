@@ -1,8 +1,9 @@
 package com.mapgie.kitchensync.ui.screens.foods
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,14 +18,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -35,15 +34,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.data.model.SwipeList
+import com.mapgie.kitchensync.data.model.SwipePair
 import com.mapgie.kitchensync.data.model.PlannerSettings
-import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.CardDeeds
+import com.mapgie.kitchensync.ui.components.FavouriteMark
+import com.mapgie.kitchensync.ui.components.SwipeCard
+import com.mapgie.kitchensync.ui.components.SwipedCards
 import com.mapgie.kitchensync.ui.components.CategoryBadge
 import com.mapgie.kitchensync.ui.components.EmptyTab
-import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.FavouritesChip
 import com.mapgie.kitchensync.ui.components.FilledFilterChip
 import com.mapgie.kitchensync.ui.components.FoodSummary
@@ -58,7 +60,8 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.PillShape
 
 @Composable
-fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit) {
+fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, swipes: SwipePair = SwipeList.FOODS.usual) {
+    val cards = remember { SwipedCards() }
     var query by rememberSaveable { mutableStateOf("") }
     var favourites by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf("") }
@@ -91,17 +94,13 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         }
         if (found.isEmpty()) {
             val noFavourites = favourites && data.foods.none { it.favourite }
-            item { SoftText(if (noFavourites) "No favourites yet. Tap the heart on a food to add it." else "Nothing here yet. Clear the filters, or add a food.", page) }
+            item { SoftText(if (noFavourites) swipes.noFavourites("a food") else "Nothing here yet. Clear the filters, or add a food.", page) }
         }
         items(found, key = { it.id }) { food ->
-            AppCard(page) {
-                Row(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp), Alignment.Top) {
-                    FoodSummary(food, data.settings, Modifier.weight(1f))
-                    FavouriteButton(food.name, food.favourite, { viewModel.setFavouriteFood(food.id, it) })
-                    OutlinedButton(
-                        onClick = { viewModel.editFood(food); onEdit() },
-                        Modifier.semantics { contentDescription = "Edit ${food.name}" },
-                    ) { Text("Edit") }
+            val edit = { viewModel.editFood(food); onEdit() }
+            SwipeCard(food.id, swipes, CardDeeds(food.favourite, { viewModel.setFavouriteFood(food.id, it) }, edit), cards, "Edit", edit, page) {
+                FoodSummary(food, data.settings, Modifier.fillMaxWidth().padding(Dimens.card)) {
+                    FavouriteMark(food.favourite)
                 }
             }
         }

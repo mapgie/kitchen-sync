@@ -26,7 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.ui.theme.Dimens
 
-/** A scrolling form with Save always in reach at the bottom. [intro] goes under the title, and [more] adds buttons beside Cancel. */
+/** A scrolling form with Save always in reach at the bottom. [intro] goes under the title, [beside] beside it, and [more] adds buttons beside Cancel. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FormScreen(
@@ -38,11 +38,12 @@ fun FormScreen(
     intro: String? = null,
     cancelLabel: String = "Cancel",
     more: @Composable () -> Unit = {},
+    beside: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            title?.let { ScreenTitle(it, underName = false, intro = intro) }
+            title?.let { ScreenTitle(it, underName = false, intro = intro, action = beside) }
             Column(Modifier.padding(Dimens.page), Arrangement.spacedBy(Dimens.section), content = content)
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {

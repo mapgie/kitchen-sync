@@ -7,6 +7,9 @@ import com.mapgie.kitchensync.data.db.dao.CustomColorThemeDao
 import com.mapgie.kitchensync.data.db.entities.CustomColorTheme
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.data.preferences.AppPreferencesStore
+import com.mapgie.kitchensync.data.model.SwipeAction
+import com.mapgie.kitchensync.data.model.SwipeDirection
+import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.ui.theme.TimelineColour
 import com.mapgie.kitchensync.ui.theme.BarPattern
 import com.mapgie.kitchensync.ui.theme.TimelineSlot
@@ -58,6 +61,10 @@ class SettingsViewModel(
 
     fun setTimelinePatterns(slots: Collection<TimelineSlot>, on: Boolean) {
         viewModelScope.launch { preferencesStore.setTimelinePatterns(slots.map { it.name }.toSet(), on) }
+    }
+
+    fun setSwipe(list: SwipeList, direction: SwipeDirection, action: SwipeAction) {
+        viewModelScope.launch { preferencesStore.setSwipe(list, direction, action) }
     }
 
     fun setTimerPresets(minutes: List<Int>) {
