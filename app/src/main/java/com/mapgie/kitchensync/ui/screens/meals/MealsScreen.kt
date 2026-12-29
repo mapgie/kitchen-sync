@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
@@ -54,7 +53,6 @@ import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
-import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
@@ -172,7 +170,6 @@ private fun MealCard(
                     Text(meal.name, style = MaterialTheme.typography.titleLarge)
                     Text("${if (meal.day() == today) "Today, serve" else "Serve"} at ${meal.serve}", style = MaterialTheme.typography.bodyMedium)
                     sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    extraText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
                     SoftText(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }.joinToString(", "))
                 }
                 FavouriteButton(meal.name, meal.favourite, onFavourite)

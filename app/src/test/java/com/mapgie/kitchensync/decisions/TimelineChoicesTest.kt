@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.decisions
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -83,6 +84,15 @@ class TimelineChoicesTest {
         tap(hasContentDescription("Hob: dots"))
         app.waitUntil(10_000) { amountOf(TimelineColour.GOLD) < plain }
         assertTrue(amountOf(TimelineColour.GOLD) > 0)
+
+        // A pattern picked for a bar that has none switches it on
+        assertTrue("Microwave" !in patterned())
+        tap(hasText("Microwave") and hasClickAction())
+        tap(hasContentDescription("Microwave: Rings"))
+        app.waitUntil(10_000) { "Microwave" in patterned() }
+        app.onNode(hasContentDescription("Microwave: rings") and isToggleable()).assertIsOn()
+        tap(hasContentDescription("Microwave: rings") and isToggleable())
+        app.waitUntil(10_000) { "Microwave" !in patterned() }
 
         tap(hasContentDescription("Waiting: arrows"))
         app.waitUntil(10_000) { patterned() == listOf("Preheating", "Hob", "Resting") }

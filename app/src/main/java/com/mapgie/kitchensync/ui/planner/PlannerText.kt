@@ -90,20 +90,13 @@ fun startNowText(start: StartNow, today: LocalDate): String = listOfNotNull(
     "The last time you cooked this stays in your meals.".takeIf { start.again },
 ).joinToString(" ")
 
-/** What's left over, for the meals list. */
-fun extraText(meal: Meal, today: LocalDate): String {
-    if (meal.extra == 0) return ""
-    val until = meal.day()?.plusDays(2)?.let { ", eat by ${it.inSentence(today)}" }.orEmpty()
-    return "Leftovers for ${plural(meal.extra, "more meal", "more meals")}$until"
-}
-
 /**
- * How to keep leftovers safely, or null when none are planned. UK Food Standards Agency
+ * How to keep leftovers safely, or null when it isn't cooked to last more than a day. UK Food Standards Agency
  * advice: chill within 1 to 2 hours, eat within 48 hours, reheat once.
  */
 fun leftoversText(meal: Meal, today: LocalDate): String? {
-    if (meal.days < 2 && meal.extra == 0) return null
-    val keep = if (meal.days < 2) 2 else min(meal.days - 1, 2)
+    if (meal.days < 2) return null
+    val keep = min(meal.days - 1, 2)
     val last = meal.day()?.plusDays(keep.toLong())?.inSentence(today) ?: "two days later"
     val freeze = if (meal.days > 3) ", and freeze what you’re keeping for later than that" else ""
     return "Cool, cover and get them into the fridge within 1 to 2 hours. Eat by $last$freeze. " +

@@ -27,6 +27,7 @@ import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.foodProblem
 import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.iconOf
+import com.mapgie.kitchensync.ui.planner.leftoversText
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.minutesText
 import com.mapgie.kitchensync.ui.planner.moved
@@ -43,6 +44,7 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlannerTextTest {
@@ -77,6 +79,12 @@ class PlannerTextTest {
         assertEquals("4 adults, 3 children", servingText(dinner, kitchen))
         assertEquals("12 adults, 3 days", servingText(dinner.copy(people = People(adults = 12), days = 3), kitchen))
         assertEquals("How many people and days", servingText(dinner, Kitchen()))
+    }
+
+    @Test
+    fun `leftovers advice is for meals planned to last more than a day`() {
+        assertTrue(leftoversText(dinner.copy(days = 2), today)!!.contains("Eat by Sun 4 Jan."))
+        assertNull(leftoversText(dinner.copy(extra = 2), today))
     }
 
     @Test

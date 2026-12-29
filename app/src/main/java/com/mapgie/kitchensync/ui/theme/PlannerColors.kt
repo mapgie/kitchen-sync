@@ -73,8 +73,9 @@ data class ChartColors(
     }
 
     /**
-     * The colour of a bar's pattern. Most are cut out in the panel's colour, but preheating has stripes
-     * of its oven's colour on a tint of it. They're made stronger where they have to reach 3:1 on that tint.
+     * The colour of a bar's pattern. Most are cut out in the panel's colour, but preheating's is drawn
+     * in its oven's colour on a tint of it, so it never looks like its oven whichever pattern each has.
+     * It's made stronger where it has to reach 3:1 on that tint.
      */
     fun ink(kind: BarKind, oven: Int?, look: TimelineLook): Color {
         if (kind != BarKind.HEAT) return panel

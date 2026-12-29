@@ -156,6 +156,28 @@ fun NumberInput(
     )
 }
 
+/** A small whole number, changed one at a time. */
+@Composable
+fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        IconButton({ onChange(value - 1) }, enabled = value > range.first) { Icon(Icons.Default.Remove, "$label: one fewer") }
+        Text(
+            "$value",
+            Modifier.widthIn(min = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        IconButton({ onChange(value + 1) }, enabled = value < range.last) { Icon(Icons.Default.Add, "$label: one more") }
+    }
+}
+
+@Composable
+fun PeopleSteppers(people: People, onChange: (People) -> Unit) {
+    Stepper("Adults", people.adults, 0..50) { onChange(people.copy(adults = it)) }
+    Stepper("Children", people.children, 0..50) { onChange(people.copy(children = it)) }
+}
+
 /** A short whole number in a small box after its name, so several can share a row. Out of range is kept in range; blank changes nothing. */
 @Composable
 fun SmallNumber(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -183,28 +205,6 @@ fun SmallNumber(label: String, value: Int, range: IntRange, onChange: (Int) -> U
             },
         )
     }
-}
-
-/** A small whole number, changed one at a time. */
-@Composable
-fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        IconButton({ onChange(value - 1) }, enabled = value > range.first) { Icon(Icons.Default.Remove, "$label: one fewer") }
-        Text(
-            "$value",
-            Modifier.widthIn(min = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        IconButton({ onChange(value + 1) }, enabled = value < range.last) { Icon(Icons.Default.Add, "$label: one more") }
-    }
-}
-
-@Composable
-fun PeopleSteppers(people: People, onChange: (People) -> Unit) {
-    Stepper("Adults", people.adults, 0..50) { onChange(people.copy(adults = it)) }
-    Stepper("Children", people.children, 0..50) { onChange(people.copy(children = it)) }
 }
 
 /** Pick one of [options], each a value and its name. [onAddNew] adds an "Add new" row at the end. */

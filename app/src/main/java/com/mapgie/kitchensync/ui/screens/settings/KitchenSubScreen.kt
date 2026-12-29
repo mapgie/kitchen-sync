@@ -46,6 +46,9 @@ fun KitchenSubScreen(settings: PlannerSettings, onSave: (PlannerSettings, List<I
                 },
                 onCancel = onBack,
             ) {
+                Section("Household size", help = "Meals are for this many unless you change one.") {
+                    Column { PeopleSteppers(kitchen.people ?: People()) { kitchen = kitchen.copy(people = it) } }
+                }
                 Section("Appliances", help = "The plan shares these out, and warns you when things won’t fit.") {
                     ApplianceList(appliances) { appliances = it }
                 }
@@ -60,9 +63,6 @@ fun KitchenSubScreen(settings: PlannerSettings, onSave: (PlannerSettings, List<I
 private fun Cooking(kitchen: Kitchen, change: (Kitchen) -> Unit) {
     Section("Oven temperatures on your foods", help = "For an oven of the other kind, the plan changes them by 20°C.") {
         Segmented(listOf(true to "For a fan oven", false to "No fan"), kitchen.fan, { change(kitchen.copy(fan = it)) })
-    }
-    Section("Household size", help = "Meals are for this many unless you change one.") {
-        Column { PeopleSteppers(kitchen.people ?: People()) { change(kitchen.copy(people = it)) } }
     }
     Section("Everything else") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.section)) {

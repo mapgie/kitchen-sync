@@ -22,6 +22,7 @@ import com.mapgie.kitchensync.ui.theme.ChartColors
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.LocalTimelineLook
 import com.mapgie.kitchensync.ui.theme.TimelineLook
+import com.mapgie.kitchensync.ui.theme.TimelineSlot
 
 /** A bar filled with [colour], and with [pattern] in [ink] if it has one. See [ChartColors.fill] and [ChartColors.ink]. */
 private fun DrawScope.drawPatterned(pattern: BarPattern?, colour: Color, ink: Color, origin: Offset, size: Size, corner: CornerRadius) {
@@ -36,7 +37,7 @@ private fun DrawScope.drawPatterned(pattern: BarPattern?, colour: Color, ink: Co
             BarPattern.DOUBLE_DASHES -> dashes(area, ink, line, rows = 2)
             BarPattern.TRIPLE_DASHES -> dashes(area, ink, line, rows = 3)
             BarPattern.DIAGONAL -> along(area.left - area.height, area.right, 9.dp.toPx()) { x ->
-                // Broad, and as much stripe as tint, so it reads as a lighter kind of oven bar
+                // Broad, so that preheating is nearly as much stripe as tint, and reads as a lighter kind of oven bar
                 drawLine(ink, Offset(x, area.bottom), Offset(x + area.height / 2, area.top), 4.dp.toPx(), StrokeCap.Square)
             }
             BarPattern.CROSSED -> along(area.left - area.height, area.right, step * 1.4f) { x ->
@@ -128,11 +129,13 @@ fun DrawScope.drawTimelineBar(
     drawPatterned(look.pattern(kind, oven), colours.fill(kind, oven, look), colours.ink(kind, oven, look), origin, size, corner)
 }
 
-/** A small sample of a bar, to go beside its name. */
+/** A small sample of a bar, to go beside its name. [pattern] shows how it would look with that one. */
 @Composable
-fun BarSwatch(kind: BarKind, oven: Int? = null, modifier: Modifier = Modifier) {
+fun BarSwatch(kind: BarKind, oven: Int? = null, modifier: Modifier = Modifier, pattern: BarPattern? = null) {
     val colours = LocalChartColors.current
-    val look = LocalTimelineLook.current
+    val saved = LocalTimelineLook.current
+    val slot = TimelineSlot.of(kind, oven)
+    val look = if (pattern == null) saved else saved.copy(patterns = saved.patterns + slot, chosenPatterns = saved.chosenPatterns + (slot to pattern))
     Canvas(modifier.size(28.dp, 16.dp)) {
         drawTimelineBar(kind, oven, colours, look, Offset.Zero, size, CornerRadius(4.dp.toPx()))
     }

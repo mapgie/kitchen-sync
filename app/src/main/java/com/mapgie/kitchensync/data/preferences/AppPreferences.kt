@@ -1,6 +1,7 @@
 package com.mapgie.kitchensync.data.preferences
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -37,6 +38,8 @@ data class AppPreferences(
     val customActiveProfileId: Long = -1L,
     // Timeline: bar to colour, by name, for the ones that aren't the usual colour
     val timelineColours: Map<String, String> = emptyMap(),
+    // Timeline: bar to pattern, by name, for the ones that aren't the usual pattern
+    val timelinePatterns: Map<String, String> = emptyMap(),
     // Timeline: bars with their pattern on while wcagMode is off. What comes before and after cooking starts with one
     val timelinePatternsOn: Set<String> = setOf("PREHEATING", "WAITING", "RESTING"),
     // Timeline: bars whose pattern was turned off, used while wcagMode is on
@@ -83,6 +86,7 @@ class AppPreferencesStore(private val context: Context) {
         val SHARED_WITH              = stringPreferencesKey("shared_with")
         val CUSTOM_ACTIVE_PROFILE_ID = longPreferencesKey("custom_active_profile_id")
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
+        val TIMELINE_PATTERNS        = stringSetPreferencesKey("timeline_patterns")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
         val WELCOMED                 = booleanPreferencesKey("welcomed")
         val TIMELINE_PATTERNS_OFF    = stringSetPreferencesKey("timeline_patterns_off")
@@ -103,7 +107,8 @@ class AppPreferencesStore(private val context: Context) {
             customDarkBackgroundArgb  = prefs[Keys.CUSTOM_DARK_BG_ARGB] ?: 0,
             customThemeMode           = prefs[Keys.CUSTOM_THEME_MODE] ?: "SYSTEM",
             customActiveProfileId     = prefs[Keys.CUSTOM_ACTIVE_PROFILE_ID] ?: -1L,
-            timelineColours           = prefs[Keys.TIMELINE_COLOURS].orEmpty().associate { it.substringBefore('=') to it.substringAfter('=') },
+            timelineColours           = prefs[Keys.TIMELINE_COLOURS].choices(),
+            timelinePatterns          = prefs[Keys.TIMELINE_PATTERNS].choices(),
             timelinePatternsOn        = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
             timelinePatternsOff       = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
             welcomed                  = prefs[Keys.WELCOMED] ?: false,
@@ -164,26 +169,47 @@ class AppPreferencesStore(private val context: Context) {
     /** Sets a bar's colour on the timeline, or goes back to the usual one with null. */
     suspend fun setTimelineColour(bar: String, colour: String?) {
         context.prefsDataStore.edit { prefs ->
-            val others = prefs[Keys.TIMELINE_COLOURS].orEmpty().filterNot { it.substringBefore('=') == bar }.toSet()
-            prefs[Keys.TIMELINE_COLOURS] = if (colour == null) others else others + "$bar=$colour"
+            prefs[Keys.TIMELINE_COLOURS] = prefs[Keys.TIMELINE_COLOURS].choosing(bar, colour)
         }
     }
 
-    suspend fun clearTimelineColours() {
-        context.prefsDataStore.edit { it.remove(Keys.TIMELINE_COLOURS) }
+    /** Sets a bar's pattern on the timeline and turns it on. Null goes back to the usual pattern. */
+    suspend fun setTimelinePattern(bar: String, pattern: String?) {
+        context.prefsDataStore.edit { prefs ->
+            prefs[Keys.TIMELINE_PATTERNS] = prefs[Keys.TIMELINE_PATTERNS].choosing(bar, pattern)
+            prefs.switchTimelinePatterns(setOf(bar), true)
+        }
+    }
+
+    /** Goes back to the usual colours and patterns, and leaves the patterns that are on switched on. */
+    suspend fun clearTimelineLook() {
+        context.prefsDataStore.edit {
+            it.remove(Keys.TIMELINE_COLOURS)
+            it.remove(Keys.TIMELINE_PATTERNS)
+        }
     }
 
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
     suspend fun setTimelinePatterns(bars: Set<String>, on: Boolean) {
-        context.prefsDataStore.edit { prefs ->
-            val picked = AppPreferences(
-                wcagMode = prefs[Keys.WCAG_MODE] ?: false,
-                timelinePatternsOn = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
-                timelinePatternsOff = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
-            ).withTimelinePatterns(bars, on)
-            prefs[Keys.TIMELINE_PATTERNS_ON] = picked.timelinePatternsOn
-            prefs[Keys.TIMELINE_PATTERNS_OFF] = picked.timelinePatternsOff
-        }
+        context.prefsDataStore.edit { it.switchTimelinePatterns(bars, on) }
+    }
+
+    private fun MutablePreferences.switchTimelinePatterns(bars: Set<String>, on: Boolean) {
+        val picked = AppPreferences(
+            wcagMode = this[Keys.WCAG_MODE] ?: false,
+            timelinePatternsOn = this[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
+            timelinePatternsOff = this[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
+        ).withTimelinePatterns(bars, on)
+        this[Keys.TIMELINE_PATTERNS_ON] = picked.timelinePatternsOn
+        this[Keys.TIMELINE_PATTERNS_OFF] = picked.timelinePatternsOff
+    }
+
+    /** What was picked for each bar. Saved as "HOB=GOLD". */
+    private fun Set<String>?.choices(): Map<String, String> = orEmpty().associate { it.substringBefore('=') to it.substringAfter('=') }
+
+    private fun Set<String>?.choosing(bar: String, choice: String?): Set<String> {
+        val others = orEmpty().filterNot { it.substringBefore('=') == bar }.toSet()
+        return if (choice == null) others else others + "$bar=$choice"
     }
 
     suspend fun setTimerPresets(minutes: List<Int>) {

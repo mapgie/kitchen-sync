@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.People
@@ -90,7 +89,6 @@ class AdultsAndChildrenTest {
     fun `the household size is set in adults and children`() {
         var saved: Kitchen? = null
         screen.setContent { KitchenSyncTheme { Surface { KitchenSubScreen(PlannerSettings(), { settings, _ -> saved = settings.kitchen }, {}) } } }
-        screen.onNodeWithText("Children").performScrollTo()
         tap("Adults: one more", 4)
         tap("Children: one more", 3)
         screen.onNodeWithText("Save kitchen").performClick()
