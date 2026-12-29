@@ -79,7 +79,7 @@ class SkipStepTest {
         KitchenSyncTheme {
             Surface {
                 viewModel.data.collectAsState().value?.let {
-                    CookScreen(it, viewModel, phone.timers.collectAsState().value, { change -> runBlocking { timers.change() } }, onEditMeal = {})
+                    CookScreen(it, viewModel, phone.timers.collectAsState().value, { change -> runBlocking { timers.change() } }, onEditMeal = {}, onNewFood = {}, onKitchen = {})
                 }
             }
         }

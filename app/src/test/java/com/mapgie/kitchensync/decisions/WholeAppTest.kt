@@ -41,6 +41,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,7 +50,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/** Opens the app itself, as someone who has just installed it. */
+/** Opens the app itself, as someone who has just installed it and skipped the welcome. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp")
@@ -61,6 +62,9 @@ class WholeAppTest {
     private val tabs = listOf("Cook", "Meals", "Foods", "Settings")
     private val preferences get() = (app.activity.application as KitchenSyncApplication).preferencesStore
     private val planner get() = (app.activity.application as KitchenSyncApplication).plannerRepository
+
+    @Before
+    fun skipTheWelcome() = runBlocking { preferences.setWelcomed(true) }
 
     private fun openTab(name: String) {
         val tab = hasText(name) and hasClickAction()
@@ -164,6 +168,26 @@ class WholeAppTest {
     @Decision("Start now is part of cooking a meal: it's on the Cook screen, not on the cards in Meals.")
     fun `an upcoming meal can be started from Cook, not from its card`() {
         cookFromMeals(3)
+    }
+
+    @Test
+    @Decision("Tapping a meal only opens it on Cook. It doesn't start it, or change the one being cooked.")
+    fun `opening a later meal leaves it, and the one being cooked, as they were`() {
+        val curry = planRice(0)
+        val stew = curry.copy(id = "stew", name = "Stew", date = LocalDate.now().plusDays(3).toString())
+        runBlocking { planner.addMeal(stew) }
+        app.waitUntil(10_000) { app.onAllNodesWithText("Stew").fetchSemanticsNodes().isNotEmpty() }
+        app.onNodeWithText("Curry").performClick()
+        waitForStartNow()
+        startNow("Curry")
+        fun meals() = runBlocking { planner.data.first().meals.associateBy { it.name } }
+        val before = meals()
+        openTab("Meals")
+        app.onNodeWithText("Stew").performClick()
+        app.waitUntil(10_000) { app.onAllNodesWithText("Start now").fetchSemanticsNodes().isNotEmpty() }
+        app.onNodeWithText("Stew").assertIsDisplayed()
+        assertEquals(before, meals())
+        assertEquals(stew, meals()["Stew"])
     }
 
     @Test

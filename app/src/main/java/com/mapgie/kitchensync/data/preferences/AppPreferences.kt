@@ -53,6 +53,10 @@ data class AppPreferences(
     val swipes: Map<SwipeList, SwipePair> = SwipeList.entries.associateWith { it.usual },
     /** What the meal cards show with colour. */
     val mealLook: MealLook = MealLook(),
+    /** Whether meals can be labelled breakfast, lunch and so on, and show it. */
+    val showMealtimes: Boolean = false,
+    /** Set once someone chooses to skip the welcome. */
+    val welcomed: Boolean = false,
     // Add more user-configurable preferences here
 ) {
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
@@ -97,9 +101,11 @@ class AppPreferencesStore(private val context: Context) {
         val MEAL_COLOUR_BY_TAG       = booleanPreferencesKey("meal_colour_by_tag")
         val MEAL_TAG_GROUP           = stringPreferencesKey("meal_tag_group")
         val MEAL_TAG_BADGES          = booleanPreferencesKey("meal_tag_badges")
+        val SHOW_MEALTIMES           = booleanPreferencesKey("show_mealtimes")
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
         val TIMELINE_PATTERNS        = stringSetPreferencesKey("timeline_patterns")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
+        val WELCOMED                 = booleanPreferencesKey("welcomed")
         val TIMELINE_PATTERNS_OFF    = stringSetPreferencesKey("timeline_patterns_off")
     }
 
@@ -129,6 +135,8 @@ class AppPreferencesStore(private val context: Context) {
                 group       = prefs[Keys.MEAL_TAG_GROUP].orEmpty(),
                 badges      = prefs[Keys.MEAL_TAG_BADGES] ?: false,
             ),
+            showMealtimes             = prefs[Keys.SHOW_MEALTIMES] ?: false,
+            welcomed                  = prefs[Keys.WELCOMED] ?: false,
         )
     }
 
@@ -165,6 +173,10 @@ class AppPreferencesStore(private val context: Context) {
                 prefs[Keys.SESSION_URL] = url
             }
         }
+    }
+
+    suspend fun setWelcomed(welcomed: Boolean) {
+        context.prefsDataStore.edit { it[Keys.WELCOMED] = welcomed }
     }
 
     suspend fun setTheme(theme: String) {
@@ -236,6 +248,10 @@ class AppPreferencesStore(private val context: Context) {
             prefs[Keys.MEAL_TAG_GROUP]     = look.group
             prefs[Keys.MEAL_TAG_BADGES]    = look.badges
         }
+    }
+
+    suspend fun setShowMealtimes(show: Boolean) {
+        context.prefsDataStore.edit { it[Keys.SHOW_MEALTIMES] = show }
     }
 
     suspend fun setTimerPresets(minutes: List<Int>) {

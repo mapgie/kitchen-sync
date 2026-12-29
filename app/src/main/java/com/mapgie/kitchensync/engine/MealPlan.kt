@@ -55,6 +55,8 @@ data class PlanJob(
     val oven: Int?,
     /** It has happened, so its time is fixed. */
     val logged: Boolean,
+    /** For grilling or microwaving when there's more than one appliance for it: the one used, by its place in the kitchen. */
+    val inside: Int? = null,
 ) {
     /** Food can do without these. Putting it in to cook, taking it out and heating the oven can't be left out. */
     val canSkip get() = kind in SKIPPABLE && keys.none(COOKS::containsMatchIn)
@@ -88,7 +90,8 @@ data class PlanBar(
     val food: String? = null,
 )
 
-data class PlannedOven(val name: String, val trays: Int, val temp: Double?)
+/** [temp] is what to set this oven to, which isn't the food's own temperature when only one of them is for a fan oven. */
+data class PlannedOven(val name: String, val trays: Int, val temp: Double?, val fan: Boolean = true)
 
 data class PrepJob(val key: String, val name: String, val what: String, val minutes: Int, val raw: Boolean, val food: String)
 

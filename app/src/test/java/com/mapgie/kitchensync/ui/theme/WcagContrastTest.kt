@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.decisions.Decision
 import com.mapgie.kitchensync.decisions.ProtectsDecisions
@@ -223,6 +224,19 @@ class WcagContrastTest {
     fun `every colour a bar can be given stands out from its panel`() = check {
         charts(wcag = false).forEach { (label, c) ->
             TimelineColour.entries.forEach { reads("$label ${it.title} on the panel", c.shown(it), c.panel, GRAPHICS) }
+        }
+    }
+
+    @Test
+    fun `mealtime icons stand out on every ground in every theme, custom ones included`() = check {
+        val custom = listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFFB06040).map { it.toInt() }.map { ground ->
+            "custom %08X".format(ground) to accessibleCustomColorScheme({ buildCustomColorScheme(0f, 120f, 240f, 0, 0, 0, it, false) }, ground)
+        }
+        val built = listOf(false, true).flatMap { wcag -> cases.map { it.label to colorSchemeFor(it.theme, it.systemDark, wcag) } }
+        (built + custom).forEach { (label, scheme) ->
+            MealLabel.entries.forEach { meal ->
+                scheme.grounds().forEach { (name, ground) -> reads("$label ${meal.title} on $name", scheme.mealtimeColour(meal), ground, GRAPHICS) }
+            }
         }
     }
 

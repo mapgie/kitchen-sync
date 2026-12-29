@@ -58,7 +58,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -79,26 +78,26 @@ import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.StartNow
 import com.mapgie.kitchensync.ui.components.TimeEntry
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
-import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.leftoversText
 import com.mapgie.kitchensync.ui.planner.nextMeal
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import kotlin.math.ceil
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import kotlin.math.ceil
-import kotlinx.coroutines.delay
 
 private const val CHILL_KEY = "chill"
 
@@ -109,6 +108,10 @@ fun CookScreen(
     timers: List<CookTimer>,
     changeTimers: (suspend CookingTimers.() -> Unit) -> Unit,
     onEditMeal: () -> Unit,
+    onNewFood: () -> Unit,
+    onKitchen: () -> Unit,
+    /** Whether a shared kitchen is on its way, so there may be meals in a moment. */
+    fetching: Boolean = false,
 ) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
@@ -119,7 +122,12 @@ fun CookScreen(
     val today = now.toLocalDate()
     val meal = data.meals.find { it.id == viewModel.cookingId } ?: nextMeal(data.meals, today)
     if (meal == null) {
-        NothingToCook(onPlan = { viewModel.newMeal(); onEditMeal() })
+        if (fetching) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) { SoftText("Getting the shared kitchen…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        } else {
+            val mealtimes = LocalShowMealtimes.current
+            FirstSteps(data, onKitchen, onNewFood, onPlan = { viewModel.newMeal(mealtimes); onEditMeal() })
+        }
         return
     }
     // Ticks don't change the plan, so ticking a job doesn't work it all out again
@@ -136,19 +144,6 @@ fun CookScreen(
             onCancel = { changeTimers { cancel(it) } },
             modifier,
         )
-    }
-}
-
-@Composable
-private fun NothingToCook(onPlan: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(Dimens.section), Arrangement.spacedBy(Dimens.cardGap, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Text("Nothing to cook yet", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Put a meal together from your foods, and the timings show up here.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onPlan) { Text("Plan a meal") }
     }
 }
 
@@ -314,7 +309,7 @@ private fun Deck(
                 onSkip = { jobs -> viewModel.skip(meal.id, jobs.flatMap { it.keys }, true) },
                 onDone = { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) },
             )
-            PlanChart(plan, degrees(data.settings.kitchen), progress.left, selected, onSelect)
+            PlanChart(plan, progress.left, selected, onSelect)
         }
     }
 }

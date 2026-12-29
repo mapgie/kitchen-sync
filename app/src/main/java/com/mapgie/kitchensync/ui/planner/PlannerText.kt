@@ -1,15 +1,20 @@
 package com.mapgie.kitchensync.ui.planner
 
+import com.mapgie.kitchensync.data.model.Appliance
+import com.mapgie.kitchensync.data.model.ApplianceJob
 import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.CategoryIcon
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.StartNow
+import com.mapgie.kitchensync.engine.peopleFor
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.begins
@@ -53,6 +58,9 @@ fun numberText(n: Double?): String = when {
     else -> n.toString()
 }
 
+/** "18:00, dinner", or only the time for a meal without a label. */
+fun serveText(meal: Meal): String = listOfNotNull(meal.serve, MealLabel.of(meal)?.title?.lowercase()).joinToString(", ")
+
 /** "Over 2 days, to Sun 4 Jan", or blank for a meal eaten in one. */
 fun daysText(meal: Meal, today: LocalDate): String {
     if (meal.days <= 1) return ""
@@ -87,11 +95,23 @@ fun timesText(meal: Meal, plan: MealPlan, today: LocalDate): TimesText {
     return TimesText("$lead$start → ${meal.serve}", "${if (isToday) "Today, start" else "Start"} $start, serve ${meal.serve}, $long", short)
 }
 
-/** "For 4 people over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
+/** "3 adults, 2 children", leaving out whichever there are none of. */
+fun peopleText(people: People): String = listOfNotNull(
+    plural(people.adults, "adult", "adults").takeIf { people.adults > 0 },
+    plural(people.children, "child", "children").takeIf { people.children > 0 },
+).joinToString(", ")
+
+/** The line on the meal form that opens to change who it's for and how many days it lasts. */
+fun servingText(meal: Meal, kitchen: Kitchen): String = listOfNotNull(
+    peopleFor(meal, kitchen)?.let(::peopleText),
+    plural(meal.days, "day", "days").takeIf { meal.days > 1 },
+).joinToString(", ").ifEmpty { "How many people and days" }
+
+/** "For 3 adults, 2 children over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
 fun sizeText(meal: Meal, kitchen: Kitchen, today: LocalDate): String {
-    val people = meal.people ?: kitchen.people
+    val people = peopleFor(meal, kitchen)
     val days = daysText(meal, today)
-    return if (people == null) days else "For ${plural(people, "person", "people")} ${days.replaceFirst("Over", "over")}".trim()
+    return if (people == null) days else "For ${peopleText(people)} ${days.replaceFirst("Over", "over")}".trim()
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
@@ -155,7 +175,32 @@ fun stepChoices(food: Food, settings: PlannerSettings): List<Pair<Int, String>> 
             i to "Step ${i + 1}: " + if (step.label.isNotEmpty()) "${step.label}, ${method.lowercase()}" else method
         }
 
-fun degrees(kitchen: Kitchen) = if (kitchen.fan) "°C fan" else "°C"
+fun degrees(kitchen: Kitchen) = degrees(kitchen.fan)
+
+fun degrees(fan: Boolean) = if (fan) "°C fan" else "°C"
+
+/** What an appliance does and how it's set up, on one line: "Bakes, grills and microwaves. 1 tray, fan. Used last." */
+fun applianceText(appliance: Appliance): String {
+    if (appliance.off) return "Out of use. Its setup is kept."
+    val jobs = ApplianceJob.entries.filter { it in appliance.does }.mapNotNull {
+        when (it) {
+            ApplianceJob.BAKE -> "bakes"
+            ApplianceJob.GRILL -> "grills"
+            ApplianceJob.MICROWAVE -> "microwaves"
+            ApplianceJob.HOB -> null // Its rings say it
+        }
+    }
+    val details = buildList {
+        if (appliance.bakes) add(if (appliance.trays == 1) "1 tray" else "${appliance.trays} trays")
+        if (appliance.bakes) add(if (appliance.fan) "fan" else "no fan")
+        if (ApplianceJob.HOB in appliance.does) add(if (appliance.rings == 1) "1 ring" else "${appliance.rings} rings")
+    }
+    return listOf(
+        if (appliance.does.isEmpty()) "Not used for anything yet" else jobs.joinToString(", ").replaceFirstChar { it.uppercaseChar() },
+        details.joinToString(", ").replaceFirstChar { it.uppercaseChar() },
+        if (appliance.last && appliance.bakes) "Used last" else "",
+    ).filter { it.isNotEmpty() }.joinToString(". ", postfix = ".")
+}
 
 fun CookStep.kind(settings: PlannerSettings) =
     settings.methods.find { it.id == method }?.kind ?: MethodKind.OTHER

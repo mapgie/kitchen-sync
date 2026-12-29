@@ -87,7 +87,7 @@ class SwipeActionsTest {
         runBlocking { listOf(pie, stew).forEach { planner.addMeal(it) } }
         screen.setContent {
             view = LocalView.current
-            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, { edits++ }, {}, {}, swipes) } } }
+            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, { edits++ }, {}, {}, {}, swipes) } } }
         }
         screen.waitUntil(5_000) { screen.onAllNodesWithText("Pie").fetchSemanticsNodes().isNotEmpty() }
     }

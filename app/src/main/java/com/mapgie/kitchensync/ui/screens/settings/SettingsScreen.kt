@@ -97,7 +97,7 @@ fun SettingsScreen(
         SettingsSubScreen.TIMERS -> TimersSubScreen(viewModel, onBack = { subScreen = null })
         SettingsSubScreen.KITCHEN -> KitchenSubScreen(
             settings = data.settings,
-            onSave = planner::saveSettings,
+            onSave = planner::saveKitchen,
             onBack = { subScreen = null },
         )
         SettingsSubScreen.CATEGORIES -> CategoriesSubScreen(data, planner, onBack = { subScreen = null })
@@ -115,7 +115,7 @@ fun SettingsScreen(
             TimelineSubScreen(
                 look = prefs.timelineLook(),
                 wcag = prefs.wcagMode,
-                ovens = data.settings.kitchen.ovens.map { it.name },
+                ovens = data.settings.kitchen.appliances.filter { it.bakes }.map { it.name },
                 onColour = viewModel::setTimelineColour,
                 onPattern = viewModel::setTimelinePattern,
                 onUsual = viewModel::clearTimelineLook,
@@ -295,6 +295,11 @@ private fun AppearanceSubScreen(
             )
 
             GroupLabel("Meals", Modifier.padding(top = Dimens.related))
+            SwitchRow(
+                "Show mealtime indicators",
+                "Label a meal breakfast, lunch, dinner or snack, and see its icon in Meals",
+                prefs.showMealtimes, viewModel::setShowMealtimes,
+            )
             MealLookSettings(prefs.mealLook, settings, viewModel::setMealLook, onTags)
         }
     }

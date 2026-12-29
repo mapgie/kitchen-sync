@@ -30,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MealLook
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.SwipeList
@@ -59,8 +61,11 @@ import com.mapgie.kitchensync.engine.begins
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.CardDeeds
 import com.mapgie.kitchensync.ui.components.ClearText
+import com.mapgie.kitchensync.ui.components.EmptyTab
 import com.mapgie.kitchensync.ui.components.FavouriteMark
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
+import com.mapgie.kitchensync.ui.components.MealtimeIcon
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.SwipeCard
@@ -72,6 +77,7 @@ import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.components.tagStrip
 import com.mapgie.kitchensync.ui.planner.CookingTime
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
+import com.mapgie.kitchensync.ui.planner.TimesText
 import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
@@ -104,6 +110,7 @@ fun MealsScreen(
     onEdit: () -> Unit,
     onView: () -> Unit,
     onCook: () -> Unit,
+    onNewFood: () -> Unit,
     swipes: SwipePair = SwipeList.MEALS.usual,
     look: MealLook = MealLook(),
 ) {
@@ -112,6 +119,7 @@ fun MealsScreen(
     val tabs = rememberPagerState { MealTab.entries.size }
     val scope = rememberCoroutineScope()
     val cards = remember { SwipedCards() }
+    val mealtimes = LocalShowMealtimes.current
 
     @Composable
     fun Card(meal: Meal) = MealCard(
@@ -133,12 +141,27 @@ fun MealsScreen(
                 // However old, as a favourite is often a past meal to make again
                 MealTab.FAVOURITES -> data.meals.filter { it.favourite } to swipes.noFavourites("a meal")
             }
+            // Upcoming then has a filled button of its own
+            val needsFood = page == MealTab.UPCOMING.ordinal && data.foods.isEmpty() && data.meals.isEmpty()
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page)) {
-                item { ScreenTitle("Meals") { Button(onClick = { viewModel.newMeal(); onEdit() }) { Text("Plan a meal") } } }
+                item {
+                    ScreenTitle("Meals") {
+                        val plan = { viewModel.newMeal(mealtimes); onEdit() }
+                        if (needsFood) OutlinedButton(plan) { Text("Plan a meal") } else Button(plan) { Text("Plan a meal") }
+                    }
+                }
                 viewModel.mealDraft?.let { draft ->
                     item { UnsavedCard("a meal", draft.name, onEdit, inList, MaterialTheme.colorScheme.listCard) }
                 }
-                if (meals.isEmpty()) item { SoftText(none, inList) }
+                if (needsFood) {
+                    item {
+                        EmptyTab("Your meals will show up here", "A meal is made from your foods, so add at least one of those first.", Modifier.fillParentMaxHeight(.7f)) {
+                            Button(onNewFood) { Text("Add a food") }
+                        }
+                    }
+                } else if (meals.isEmpty()) {
+                    item { SoftText(none, inList) }
+                }
                 items(meals, key = { it.id }) { Card(it) }
             }
         }
@@ -236,13 +259,27 @@ private fun MealCard(
                     FavouriteMark(meal.favourite)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(times.text, Modifier.clearAndSetSemantics { contentDescription = times.spoken }, style = MaterialTheme.typography.labelMedium)
+                    TimesLine(times, MealLabel.of(meal).takeIf { LocalShowMealtimes.current })
                     if (tag != null && colour != null && look.badges) TagBadge(tag.name, colour)
                 }
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
             }
         }
+    }
+}
+
+/** When to cook and serve, with [mealtime]'s icon after it. It's read out as one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TimesLine(times: TimesText, mealtime: MealLabel?) {
+    FlowRow(
+        Modifier.clearAndSetSemantics { contentDescription = listOfNotNull(times.spoken, mealtime?.title?.lowercase()).joinToString(", ") },
+        horizontalArrangement = Arrangement.spacedBy(Dimens.related),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(times.text, style = MaterialTheme.typography.labelMedium)
+        mealtime?.let { MealtimeIcon(it) }
     }
 }
 

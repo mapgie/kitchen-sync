@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -84,9 +85,10 @@ object PlannerJson {
         name = o.str("name"),
         date = o.str("date"),
         serve = o.str("serve").ifEmpty { "16:00" },
+        label = o.str("label"),
         prep = prepWhen(o.str("prep")) ?: PrepWhen.BEFORE,
         restIn = restIn(o.str("restIn")),
-        people = o.positive("people")?.toInt(),
+        people = people(o),
         days = o.positive("days")?.toInt() ?: 1,
         items = o.objects("items").map {
             MealItem(
@@ -102,6 +104,7 @@ object PlannerJson {
             value.text()?.toDoubleOrNull()?.let { key to it.roundToInt() }
         }.toMap(),
         ovens = o.obj("ovens").mapNotNull { (key, value) -> value.text()?.toIntOrNull()?.let { key to it } }.toMap(),
+        leaveOut = o.indexes("leaveOut"),
         extra = o.num("extra")?.toInt() ?: 0,
         favourite = o.flag("favourite"),
         tags = o.list("tags").mapNotNull { it.text() },
@@ -122,13 +125,11 @@ object PlannerJson {
                 MealTagGroup(group.str("id"), group.str("name"), group.objects("tags").map { MealTag(it.str("id"), it.str("name"), it.str("colour")) })
             },
             kitchen = Kitchen(
-                ovens = kitchen.objects("ovens").map { Oven(it.str("name"), it.positive("trays")?.toInt() ?: 2) },
-                rings = kitchen.positive("rings")?.toInt() ?: 4,
-                grillInOven = kitchen.str("grill").toIntOrNull(),
+                appliances = appliances(kitchen),
                 plate = kitchen.positive("plate")?.roundToInt() ?: 5,
                 preheat = kitchen.positive("preheat")?.roundToInt() ?: 20,
                 fan = kitchen.flag("fan"),
-                people = kitchen.positive("people")?.toInt(),
+                people = people(kitchen),
                 restIn = restIn(kitchen.str("restIn")) ?: RestIn.OVEN,
             ),
         )
@@ -183,15 +184,18 @@ object PlannerJson {
         put("name", meal.name)
         put("date", meal.date)
         put("serve", meal.serve)
+        // Written even when blank, so taking the label off is saved too
+        put("label", meal.label)
         put("prep", meal.prep.name.lowercase())
         put("restIn", meal.restIn?.name?.lowercase().orEmpty())
-        put("people", numberOrBlank(meal.people))
+        putPeople(meal.people)
         put("days", meal.days)
         put("items", itemsJson(meal.items))
         put("ticks", JsonObject(meal.ticks.mapValues { JsonPrimitive(it.value) }))
         if (meal.skips.isNotEmpty()) put("skips", JsonObject(meal.skips.mapValues { JsonPrimitive(it.value) }))
         put("log", JsonObject(meal.log.mapValues { JsonPrimitive(it.value) }))
         if (meal.ovens.isNotEmpty()) put("ovens", JsonObject(meal.ovens.mapValues { JsonPrimitive(it.value) }))
+        if (meal.leaveOut.isNotEmpty()) put("leaveOut", indexes(meal.leaveOut))
         put("extra", meal.extra)
         if (meal.favourite) put("favourite", true)
         if (meal.tags.isNotEmpty()) put("tags", strings(meal.tags))
@@ -199,9 +203,87 @@ object PlannerJson {
 
     /** The parts of a meal its form edits. What has been done, and whether it's a favourite, are left out so saving the form can't undo them. */
     fun planPatch(meal: Meal) = JsonObject(
-        // Always with its tags, as a patch without them couldn't take the last one off
-        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra", "favourite") + ("tags" to strings(meal.tags)),
+        // Always with these, as a patch without them couldn't take the last tag off or bring an appliance back
+        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra", "favourite") +
+            mapOf("tags" to strings(meal.tags), "leaveOut" to indexes(meal.leaveOut)),
     )
+
+    /** What changes in [before] when the kitchen's list does, given the meal [after] that. */
+    fun appliancePatch(before: Meal, after: Meal) = buildJsonObject {
+        put("items", itemsJson(after.items))
+        put("leaveOut", indexes(after.leaveOut))
+        put("ovens", JsonObject(before.ovens.mapValues { (key, _) -> after.ovens[key]?.let(::JsonPrimitive) ?: JsonNull }))
+    }
+
+    /** A kitchen saved before it was a list of appliances has "ovens", "rings", and where the grill and microwave are. */
+    private fun appliances(kitchen: JsonObject): List<Appliance> {
+        val fan = kitchen.flag("fan")
+        if ("appliances" in kitchen) {
+            return kitchen.objects("appliances").map { a ->
+                Appliance(
+                    name = a.str("name"),
+                    does = a.list("does").mapNotNull { job -> ApplianceJob.entries.find { it.name.equals(job.text(), ignoreCase = true) } }.toSet(),
+                    trays = a.positive("trays")?.toInt() ?: 2,
+                    rings = a.positive("rings")?.toInt() ?: 4,
+                    fan = a.flag("fan"),
+                    last = a.flag("last"),
+                    off = a.flag("off"),
+                )
+            }
+        }
+        val inside = mapOf(ApplianceJob.GRILL to kitchen.str("grill").toIntOrNull(), ApplianceJob.MICROWAVE to kitchen.str("microwave").toIntOrNull())
+        val ovens = kitchen.objects("ovens").mapIndexed { n, it ->
+            Appliance(
+                it.str("name"), setOf(ApplianceJob.BAKE) + inside.filterValues { oven -> oven == n }.keys,
+                trays = it.positive("trays")?.toInt() ?: 2, fan = fan, last = it.flag("last"),
+            )
+        }
+        val hob = Appliance("Hob", setOf(ApplianceJob.HOB), rings = kitchen.positive("rings")?.toInt() ?: 4)
+        val separate = inside.filterValues { it !in ovens.indices }.keys.map { job ->
+            Appliance(if (job == ApplianceJob.GRILL) "Grill" else "Microwave", setOf(job))
+        }
+        return ovens + hob + separate
+    }
+
+    /** Also writes the closest thing to it that versions from before the list can read, so they still have a plan. */
+    private fun JsonObjectBuilder.putAppliances(appliances: List<Appliance>) {
+        put("appliances", JsonArray(appliances.map { a ->
+            buildJsonObject {
+                put("name", a.name)
+                put("does", strings(a.does.sorted().map { it.name.lowercase() }))
+                put("trays", a.trays)
+                put("rings", a.rings)
+                put("fan", a.fan)
+                if (a.last) put("last", true)
+                if (a.off) put("off", true)
+            }
+        }))
+        val ovens = appliances.take(appliances.indexOfLast { it.bakes } + 1)
+        put("ovens", JsonArray(ovens.map { buildJsonObject { put("name", it.name); put("trays", it.trays); if (it.last) put("last", true) } }))
+        put("rings", appliances.filter { ApplianceJob.HOB in it.does }.sumOf { it.rings }.takeIf { it > 0 } ?: 4)
+        listOf(ApplianceJob.GRILL, ApplianceJob.MICROWAVE).forEach { job ->
+            val separate = appliances.any { job in it.does && !it.bakes }
+            put(job.name.lowercase(), ovens.indexOfFirst { job in it.does }.takeIf { it >= 0 && !separate }?.toString() ?: "own")
+        }
+    }
+
+    private fun indexes(ovens: Collection<Int>) = JsonArray(ovens.sorted().map(::JsonPrimitive))
+
+    /**
+     * "people" is adults and children together, as it was before children were counted, so a phone
+     * with an older version still makes the right amount.
+     */
+    private fun JsonObjectBuilder.putPeople(people: People?) {
+        val someone = people?.takeIf { it.total > 0 }
+        put("people", numberOrBlank(someone?.total))
+        put("children", numberOrBlank(someone?.children))
+    }
+
+    /** Something saved before children were counted has only adults. */
+    private fun people(o: JsonObject): People? = o.positive("people")?.toInt()?.takeIf { it > 0 }?.let { total ->
+        val children = (o.num("children")?.toInt() ?: 0).coerceIn(0, total)
+        People(total - children, children)
+    }
 
     private fun itemsJson(items: List<MealItem>) = JsonArray(items.map {
         buildJsonObject {
@@ -241,15 +323,27 @@ object PlannerJson {
         }
         put("kitchen", buildJsonObject {
             val k = settings.kitchen
-            put("ovens", JsonArray(k.ovens.map { buildJsonObject { put("name", it.name); put("trays", it.trays) } }))
-            put("rings", k.rings)
-            put("grill", k.grillInOven?.toString() ?: "own")
+            putAppliances(k.appliances)
             put("plate", k.plate)
             put("preheat", k.preheat)
             put("fan", k.fan)
-            put("people", numberOrBlank(k.people))
+            putPeople(k.people)
             put("restIn", k.restIn.name.lowercase())
         })
+    }
+
+    /**
+     * [settings] as JSON, with whatever a newer version of the app put in [saved] that this one can't read.
+     * Without it, saving here would wipe that setting on every phone.
+     */
+    fun toJson(settings: PlannerSettings, saved: JsonObject): JsonObject {
+        val understood = toJson(settings(saved))
+        val new = toJson(settings)
+        fun withUnknown(saved: JsonObject, understood: JsonObject, new: JsonObject) = (saved - understood.keys) + new
+        return JsonObject(
+            withUnknown(saved, understood, new) +
+                ("kitchen" to JsonObject(withUnknown(saved.obj("kitchen"), understood.obj("kitchen"), new.obj("kitchen")))),
+        )
     }
 
     /** Lays [patch] over [base]. Objects merge key by key, so two people's ticks both survive; anything else is replaced. */
@@ -292,6 +386,7 @@ object PlannerJson {
     private fun JsonObject.positive(key: String): Double? = num(key)?.takeIf { it > 0 }
     private fun JsonObject.flag(key: String): Boolean = str(key) == "true"
     private fun JsonObject.list(key: String): List<JsonElement> = (this[key] as? JsonArray).orEmpty()
+    private fun JsonObject.indexes(key: String): Set<Int> = list(key).mapNotNull { it.text()?.toIntOrNull() }.toSet()
     private fun JsonObject.objects(key: String): List<JsonObject> = list(key).filterIsInstance<JsonObject>()
     private fun JsonObject.obj(key: String): JsonObject = this[key] as? JsonObject ?: JsonObject(emptyMap())
 }

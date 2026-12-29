@@ -34,10 +34,19 @@ install the release, and choose that file there.
 ## Cook your first meal
 
 The app has no foods in it yet, so the first meal takes the longest. Foods are saved for
-next time.
+next time. **Cook** lists the three steps to get there, and ticks each one off.
 
-1. **Describe your kitchen.** In **Settings > Kitchen**, set your ovens, how many trays
-   each holds, and your hob rings. Choose whether your temperatures are for a fan oven.
+When you first open the app, choose **Set up my kitchen**. If someone already shares a kitchen
+with you, choose **Join a kitchen someone shares** instead
+([you'll need their details](#share-it-with-another-phone)). To move from another phone, choose
+**Open a saved copy**. **Skip for now** goes straight in, and you can do any of these later.
+
+1. **Describe your kitchen.** Add your appliances and remove any you don't have. Open each one
+   to say what you use it for, how many trays or rings it has, and whether an oven has a fan. A
+   combination oven is one appliance that bakes, grills and microwaves. Set your **Household
+   size**, in adults and children, and meals will use it. It's all in **Settings > Kitchen**
+   too, where you can also say if the temperatures on your foods aren't for the kind of oven
+   you have.
 2. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
    temperature on the pack are enough to begin with. For each cooking step, choose the
    **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or
@@ -45,8 +54,11 @@ next time.
    For something to do part-way, such as adding butter, use **Special instructions**. If
    the food has more than one cooking step, choose which one it's for.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
-   add the foods. Change **Day** to plan ahead: it waits under **Upcoming**, and
+   add the foods. For a party or batch cooking, tap the line that says how many people it's
+   for and change it for that meal. Change **Day** to plan ahead: it waits under **Upcoming**, and
    moves to **Past** once its day is over.
+   To label meals breakfast, lunch, dinner or snack, turn on **Show mealtime indicators** in
+   **Settings > Appearance**.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. To cook before or after the time you planned, choose
    **Start now** there, and every time moves so that the first step is now. If you run

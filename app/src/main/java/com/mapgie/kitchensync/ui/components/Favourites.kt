@@ -54,7 +54,7 @@ fun FavouritesChip(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier 
         Icon(Icons.Default.FavoriteBorder, contentDescription = null, Modifier.size(18.dp))
     }
 
-/** A filter with a fill of its own, for the main ways to narrow a list. [icon], if there is one, gives way to a tick when it's on, unless [keepIcon] has it stay beside the tick. On a card, where the fill hardly shows, it needs [outlined]. */
+/** A chip with a fill of its own, for the main ways to narrow a list and for labels. [icon], if there is one, gives way to a tick when it's on, unless [keepIcon] has it stay beside the tick. On a card, where the fill hardly shows, it needs [outlined]. */
 @Composable
 fun FilledFilterChip(on: Boolean, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, outlined: Boolean = false, keepIcon: Boolean = false, icon: (@Composable () -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
