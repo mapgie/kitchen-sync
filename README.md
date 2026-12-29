@@ -36,8 +36,10 @@ install the release, and choose that file there.
 The app has no foods in it yet, so the first meal takes the longest. Foods are saved for
 next time.
 
-1. **Describe your kitchen.** In **Settings > Kitchen**, set your ovens, how many trays
-   each holds, and your hob rings. Choose whether your temperatures are for a fan oven.
+1. **Describe your kitchen.** In **Settings > Kitchen**, add your appliances and remove any
+   you don't have. Open each one to say what you use it for, how many trays or rings it has,
+   and whether an oven has a fan. A combination oven is one appliance that bakes, grills and
+   microwaves. Then choose whether the temperatures on your foods are for a fan oven.
 2. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
    temperature on the pack are enough to begin with. For each cooking step, choose the
    **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or
@@ -51,6 +53,9 @@ next time.
    off as you go. To cook before or after the time you planned, choose **Start now** there or in
    **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,
    and the rest moves to fit.
+
+Tap the heart on a food or meal to make it a favourite. Favourite foods come first when you
+plan a meal, and **Cook again** on a favourite meal plans it for another day.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an

@@ -1,6 +1,8 @@
 package com.mapgie.kitchensync.ui
 
 import com.mapgie.kitchensync.data.model.AltTemp
+import com.mapgie.kitchensync.data.model.Appliance
+import com.mapgie.kitchensync.data.model.ApplianceJob
 import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.CategoryIcon
 import com.mapgie.kitchensync.data.model.CookMethod
@@ -10,15 +12,21 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
-import com.mapgie.kitchensync.data.model.Oven
+import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.planner.DEFAULT_SETTINGS
+import com.mapgie.kitchensync.ui.components.ApplianceDraft
+import com.mapgie.kitchensync.ui.components.adding
+import com.mapgie.kitchensync.ui.components.freeName
 import com.mapgie.kitchensync.ui.planner.Course
+import com.mapgie.kitchensync.ui.planner.applianceText
 import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.foodProblem
+import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.iconOf
+import com.mapgie.kitchensync.ui.planner.leftoversText
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.minutesText
 import com.mapgie.kitchensync.ui.planner.moved
@@ -29,12 +37,12 @@ import com.mapgie.kitchensync.ui.planner.tagFrom
 import com.mapgie.kitchensync.ui.planner.tidied
 import com.mapgie.kitchensync.ui.planner.unusedColour
 import com.mapgie.kitchensync.ui.planner.withCategories
-import com.mapgie.kitchensync.ui.screens.settings.withoutOven
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 class PlannerTextTest {
     private val today = LocalDate.of(2026, 1, 3)
@@ -52,6 +60,12 @@ class PlannerTextTest {
         assertEquals("20 min", minutesText(20.0))
         assertEquals("For 4 people over 2 days, to Sun 4 Jan", sizeText(dinner.copy(people = 4, days = 2), Kitchen(), today))
         assertEquals("Oven 180°C fan 30 min", stageLines(pie, settings).single().text)
+    }
+
+    @Test
+    fun `leftovers advice is for meals planned to last more than a day`() {
+        assertTrue(leftoversText(dinner.copy(days = 2), today)!!.contains("Eat by Sun 4 Jan."))
+        assertNull(leftoversText(dinner.copy(extra = 2), today))
     }
 
     @Test
@@ -94,10 +108,20 @@ class PlannerTextTest {
     }
 
     @Test
-    fun `removing an oven keeps the grill in the right one`() {
-        val kitchen = Kitchen(ovens = listOf(Oven("Top"), Oven("Main")), grillInOven = 1)
-        assertEquals(0, kitchen.withoutOven(0).grillInOven)
-        assertNull(kitchen.withoutOven(1).grillInOven)
+    fun `an appliance says what it does on one line`() {
+        val box = Appliance("Box", setOf(ApplianceJob.MICROWAVE, ApplianceJob.BAKE), trays = 1, last = true)
+        assertEquals("Bakes, microwaves. 1 tray, fan. Used last.", applianceText(box))
+        assertEquals("5 rings.", applianceText(Appliance("Hob", setOf(ApplianceJob.HOB), rings = 5)))
+        assertEquals("Grills.", applianceText(Appliance("Grill", setOf(ApplianceJob.GRILL))))
+        assertEquals("Out of use. Its setup is kept.", applianceText(box.copy(off = true)))
+    }
+
+    @Test
+    fun `a new oven goes in after the ovens, so the others keep their colours, and gets a name of its own`() {
+        val drafts = Kitchen().appliances.mapIndexed { i, it -> ApplianceDraft(it, i) }
+        assertEquals("Oven 2", drafts.freeName("Oven"))
+        assertEquals(listOf("Oven", "Oven 2", "Hob", "Grill", "Microwave"), drafts.adding(Appliance("Oven 2")).map { it.appliance.name })
+        assertEquals("Grill 2", drafts.adding(Appliance("Grill 2", setOf(ApplianceJob.GRILL))).last().appliance.name)
     }
 
     @Test
@@ -163,5 +187,17 @@ class PlannerTextTest {
         assertFalse(DEFAULT_SETTINGS.unusedColour() in DEFAULT_SETTINGS.categories.map { colourOf(it, DEFAULT_SETTINGS) })
         val full = PlannerSettings(List(10) { Category("$it", "$it") })
         assertEquals("", full.unusedColour())
+    }
+
+    @Test
+    fun `favourites come first in each part of the meal when planning one`() {
+        val kitchen = PlannerSettings(categories = listOf(Category("pies", "Pies"), Category("veg", "Vegetables")))
+        val foods = listOf(
+            Food("beans", "Beans", "veg"), Food("cheese-pie", "Cheese pie", "pies"),
+            Food("leeks", "Leeks", "veg", favourite = true), Food("peas", "Peas", "veg"), Food("pork-pie", "Pork pie", "pies", favourite = true),
+        )
+        val found = foodsToChoose(PlannerData(kitchen, foods, emptyList()), "")
+        assertEquals(listOf("Pork pie", "Cheese pie"), found.getValue(Course.MAIN).map { it.name })
+        assertEquals(listOf("Leeks", "Beans", "Peas"), found.getValue(Course.SIDE).map { it.name })
     }
 }

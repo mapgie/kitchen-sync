@@ -50,8 +50,6 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     fun skip(mealId: String, keys: List<String>, skipped: Boolean) = save { skip(mealId, keys, skipped) }
     fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) = save { logTime(mealId, keys, minuteOfDay) }
     fun setServe(mealId: String, serve: String) = save { setServe(mealId, serve) }
-    fun setExtraMeals(mealId: String, extra: Int) = save { setExtraMeals(mealId, extra) }
-    fun setPackLasts(foodId: String, meals: Int?) = save { setPackLasts(foodId, meals) }
     fun restart(meal: Meal) = save { restart(meal) }
 
     /** Begins [meal] this minute and opens it on the Cook screen. */
@@ -59,6 +57,11 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
         cookingId = meal.id
         save { startNow(meal.id, LocalDateTime.now())?.let { cookingId = it } }
     }
+
+    // Favourites
+
+    fun setFavouriteFood(id: String, favourite: Boolean) = save { setFavouriteFood(id, favourite) }
+    fun setFavouriteMeal(id: String, favourite: Boolean) = save { setFavouriteMeal(id, favourite) }
 
     // Meals
 
@@ -70,8 +73,9 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
         mealDraft = meal
     }
 
+    /** The new meal isn't a favourite too, or the favourites would fill up with copies of the same one. */
     fun cookAgain(meal: Meal) {
-        mealDraft = meal.uncooked().copy(id = "", date = LocalDate.now().toString())
+        mealDraft = meal.uncooked().copy(id = "", date = LocalDate.now().toString(), favourite = false)
     }
 
     /** Returns what's missing, or null once saved. */
@@ -108,15 +112,17 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     }
 
     fun copyFood() {
-        foodDraft = foodDraft?.let { it.copy(id = "", name = "${it.name} copy") }
+        foodDraft = foodDraft?.let { it.copy(id = "", name = "${it.name} copy", favourite = false) }
     }
 
     /** Returns what's missing, or null once saved. */
     fun saveFood(): String? {
         val draft = foodDraft ?: return null
-        val settings = data.value?.settings ?: return null
-        foodProblem(draft, settings)?.let { return it }
-        val food = tidied(draft).let { if (it.id.isEmpty()) it.copy(id = PlannerRepository.newId(it.name)) else it }
+        val now = data.value ?: return null
+        foodProblem(draft, now.settings)?.let { return it }
+        // It may have been made a favourite while this draft was waiting to be saved
+        val favourite = now.foods.find { it.id == draft.id }?.favourite ?: draft.favourite
+        val food = tidied(draft).copy(id = draft.id.ifEmpty { PlannerRepository.newId(draft.name.trim()) }, favourite = favourite)
         save { saveFood(food) }
         if (addingToMeal) {
             mealDraft = mealDraft?.let { it.copy(items = it.items + MealItem(food.id)) }
@@ -133,6 +139,8 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     // Kitchen and lists
 
     fun saveSettings(settings: PlannerSettings) = save { saveSettings(settings) }
+
+    fun saveKitchen(settings: PlannerSettings, was: List<Int?>) = save { saveKitchen(settings, was) }
 
     /** Renames a prep or finishing job in the list and in every food that uses it. */
     fun renamePrep(settings: PlannerSettings, from: String, to: String) = renameInFoods(settings) { food ->

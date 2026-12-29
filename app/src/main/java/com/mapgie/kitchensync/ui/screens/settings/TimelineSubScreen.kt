@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +56,7 @@ import com.mapgie.kitchensync.ui.components.BarSwatch
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.screens.cook.ChartRow
 import com.mapgie.kitchensync.ui.screens.cook.title
+import com.mapgie.kitchensync.ui.theme.BarPattern
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.TimelineColour
@@ -74,12 +76,29 @@ internal fun timelineRows(ovens: List<String>): List<TimelineRow> {
     return ovenRows + others
 }
 
-/** "Hob and Grill look the same.", for each group that only their names tell apart. */
-internal fun lookAlikeText(look: TimelineLook, rows: List<TimelineRow>): String =
-    look.lookAlikes(rows.map { it.slot }).joinToString(" ") { group ->
-        val names = group.map { slot -> rows.first { it.slot == slot }.name }
-        "${names.dropLast(1).joinToString(", ")} and ${names.last()} look the same."
-    }
+/**
+ * "Hob and Grill look the same.", for each group that only their names tell apart. With
+ * [beyondColour], bars that share a pattern are mentioned too, even in different colours.
+ */
+internal fun lookAlikeText(look: TimelineLook, rows: List<TimelineRow>, beyondColour: Boolean): String {
+    val slots = rows.map { it.slot }
+    fun names(group: List<TimelineSlot>) = joined(group.map { slot -> rows.first { it.slot == slot }.name })
+    val same = look.lookAlikes(slots).map { "${names(it)} look the same." }
+    val patterns = if (beyondColour) look.samePatterns(slots).map { "${names(it)} have the same pattern." } else emptyList()
+    return (same + patterns).joinToString(" ")
+}
+
+/** "Looks the same as Grill", to go on the row itself, or null if nothing does. */
+internal fun lookAlikeNote(look: TimelineLook, rows: List<TimelineRow>, row: TimelineRow, beyondColour: Boolean): String? {
+    val slots = rows.map { it.slot }
+    fun others(groups: List<List<TimelineSlot>>) =
+        groups.find { row.slot in it }?.minus(row.slot)?.map { slot -> rows.first { it.slot == slot }.name }
+    others(look.lookAlikes(slots))?.let { return "Looks the same as ${joined(it)}" }
+    return if (beyondColour) others(look.samePatterns(slots))?.let { "Same pattern as ${joined(it)}" } else null
+}
+
+private fun joined(names: List<String>): String =
+    if (names.size < 2) names.joinToString() else "${names.dropLast(1).joinToString(", ")} and ${names.last()}"
 
 /** Settings › Timeline: a colour and a pattern for each kind of bar, with a piece of timeline to try them on. */
 @Composable
@@ -88,7 +107,8 @@ fun TimelineSubScreen(
     wcag: Boolean,
     ovens: List<String>,
     onColour: (TimelineSlot, TimelineColour) -> Unit,
-    onUsualColours: () -> Unit,
+    onPattern: (TimelineSlot, BarPattern) -> Unit,
+    onUsual: () -> Unit,
     onPatterns: (Collection<TimelineSlot>, Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -102,7 +122,7 @@ fun TimelineSubScreen(
         ) {
             Column(Modifier.padding(horizontal = Dimens.page), Arrangement.spacedBy(Dimens.related)) {
                 Preview(ovens)
-                val alike = lookAlikeText(look, rows)
+                val alike = lookAlikeText(look, rows, beyondColour = wcag)
                 if (alike.isNotEmpty()) SoftText(alike, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             Column(Modifier.padding(horizontal = Dimens.page), Arrangement.spacedBy(Dimens.related)) {
@@ -126,20 +146,22 @@ fun TimelineSubScreen(
                     if (i > 0) HorizontalDivider()
                     LookRow(
                         row, look,
+                        note = lookAlikeNote(look, rows, row, beyondColour = wcag),
                         open = open == row.slot,
                         onOpen = { open = row.slot.takeIf { it != open } },
                         onColour = { onColour(row.slot, it) },
-                        onPattern = { onPatterns(listOf(row.slot), it) },
+                        onPattern = { onPattern(row.slot, it) },
+                        onSwitch = { onPatterns(listOf(row.slot), it) },
                     )
                 }
             }
             Column {
                 SoftText(
-                    "Tap a bar to change its colour. Its switch turns the pattern on or off. These are only for this phone.",
+                    "Tap a bar to change its colour and pattern. Its switch turns the pattern on or off. These are only for this phone.",
                     Modifier.padding(horizontal = Dimens.page + Dimens.line),
                 )
-                if (look.chosen.isNotEmpty()) {
-                    TextButton(onUsualColours, Modifier.padding(horizontal = Dimens.line)) { Text("Use the usual colours") }
+                if (look.chosen.isNotEmpty() || look.chosenPatterns.isNotEmpty()) {
+                    TextButton(onUsual, Modifier.padding(horizontal = Dimens.line)) { Text("Use the usual colours and patterns") }
                 }
             }
         }
@@ -150,16 +172,17 @@ fun TimelineSubScreen(
 private fun LookRow(
     row: TimelineRow,
     look: TimelineLook,
+    note: String?,
     open: Boolean,
     onOpen: () -> Unit,
     onColour: (TimelineColour) -> Unit,
-    onPattern: (Boolean) -> Unit,
+    onPattern: (BarPattern) -> Unit,
+    onSwitch: (Boolean) -> Unit,
 ) {
     val colour = look.colour(row.slot)
     val patterned = row.slot in look.patterns
-    val opens = if (colour == null) Modifier else {
-        Modifier.semantics { role = Role.Button; stateDescription = if (open) "Colours showing" else "Colours hidden" }.clickable(onClick = onOpen)
-    }
+    val pattern = look.patternOf(row.slot)
+    val opens = Modifier.semantics { role = Role.Button; stateDescription = if (open) "Choices showing" else "Choices hidden" }.clickable(onClick = onOpen)
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -174,22 +197,57 @@ private fun LookRow(
                 Column(Modifier.weight(1f)) {
                     Text(row.name, style = MaterialTheme.typography.titleMedium)
                     val hue = colour?.title ?: "Its oven’s colour"
-                    SoftText(if (patterned) "$hue, ${row.slot.pattern.title.lowercase()}" else hue)
+                    SoftText(if (patterned) "$hue, ${pattern.title.lowercase()}" else hue)
+                    if (note != null) SoftText(note)
                 }
-                if (colour != null) {
-                    Icon(
-                        if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Icon(
+                    if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Switch(
-                patterned, onPattern,
-                Modifier.padding(horizontal = 12.dp).semantics { contentDescription = "${row.name}: ${row.slot.pattern.title.lowercase()}" },
+                patterned, onSwitch,
+                Modifier.padding(horizontal = 12.dp).semantics { contentDescription = "${row.name}: ${pattern.title.lowercase()}" },
             )
         }
-        if (open && colour != null) ColourDots(row.name, colour, onColour)
+        if (open) {
+            if (colour != null) {
+                Choices("Colour")
+                ColourDots(row.name, colour, onColour)
+            }
+            Choices("Pattern")
+            PatternSamples(row, pattern.takeIf { patterned }, onPattern)
+        }
+    }
+}
+
+@Composable
+private fun Choices(of: String) = SoftText(of, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.line).semantics { heading() })
+
+/** Every pattern in the bar's own colour. The one in use has a ring around it, and none does while its pattern is off. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PatternSamples(row: TimelineRow, selected: BarPattern?, onSelect: (BarPattern) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp).selectableGroup(),
+        Arrangement.spacedBy(4.dp),
+        maxItemsInEachRow = 5,
+    ) {
+        BarPattern.entries.forEach { pattern ->
+            val chosen = pattern == selected
+            val ring = if (chosen) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(10.dp)) else Modifier
+            Box(
+                Modifier.size(58.dp, 48.dp).clip(RoundedCornerShape(10.dp))
+                    .semantics { role = Role.RadioButton; contentDescription = "${row.name}: ${pattern.title}" }
+                    .selectable(chosen, onClick = { onSelect(pattern) }),
+                Alignment.Center,
+            ) {
+                Box(ring.background(LocalChartColors.current.panel, RoundedCornerShape(10.dp)).padding(6.dp)) {
+                    BarSwatch(row.kind, row.oven, Modifier.size(44.dp, 24.dp), pattern)
+                }
+            }
+        }
     }
 }
 

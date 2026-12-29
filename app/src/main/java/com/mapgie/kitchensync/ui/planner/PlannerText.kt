@@ -1,5 +1,7 @@
 package com.mapgie.kitchensync.ui.planner
 
+import com.mapgie.kitchensync.data.model.Appliance
+import com.mapgie.kitchensync.data.model.ApplianceJob
 import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.CategoryIcon
 import com.mapgie.kitchensync.data.model.CookStep
@@ -74,20 +76,13 @@ fun startNowText(start: StartNow, today: LocalDate): String = listOfNotNull(
     "The last time you cooked this stays in your meals.".takeIf { start.again },
 ).joinToString(" ")
 
-/** What's left over, for the meals list. */
-fun extraText(meal: Meal, today: LocalDate): String {
-    if (meal.extra == 0) return ""
-    val until = meal.day()?.plusDays(2)?.let { ", eat by ${it.inSentence(today)}" }.orEmpty()
-    return "Leftovers for ${plural(meal.extra, "more meal", "more meals")}$until"
-}
-
 /**
- * How to keep leftovers safely, or null when none are planned. UK Food Standards Agency
+ * How to keep leftovers safely, or null when it isn't cooked to last more than a day. UK Food Standards Agency
  * advice: chill within 1 to 2 hours, eat within 48 hours, reheat once.
  */
 fun leftoversText(meal: Meal, today: LocalDate): String? {
-    if (meal.days < 2 && meal.extra == 0) return null
-    val keep = if (meal.days < 2) 2 else min(meal.days - 1, 2)
+    if (meal.days < 2) return null
+    val keep = min(meal.days - 1, 2)
     val last = meal.day()?.plusDays(keep.toLong())?.inSentence(today) ?: "two days later"
     val freeze = if (meal.days > 3) ", and freeze what you’re keeping for later than that" else ""
     return "Cool, cover and get them into the fridge within 1 to 2 hours. Eat by $last$freeze. " +
@@ -119,7 +114,32 @@ fun stepChoices(food: Food, settings: PlannerSettings): List<Pair<Int, String>> 
             i to "Step ${i + 1}: " + if (step.label.isNotEmpty()) "${step.label}, ${method.lowercase()}" else method
         }
 
-fun degrees(kitchen: Kitchen) = if (kitchen.fan) "°C fan" else "°C"
+fun degrees(kitchen: Kitchen) = degrees(kitchen.fan)
+
+fun degrees(fan: Boolean) = if (fan) "°C fan" else "°C"
+
+/** What an appliance does and how it's set up, on one line: "Bakes, grills and microwaves. 1 tray, fan. Used last." */
+fun applianceText(appliance: Appliance): String {
+    if (appliance.off) return "Out of use. Its setup is kept."
+    val jobs = ApplianceJob.entries.filter { it in appliance.does }.mapNotNull {
+        when (it) {
+            ApplianceJob.BAKE -> "bakes"
+            ApplianceJob.GRILL -> "grills"
+            ApplianceJob.MICROWAVE -> "microwaves"
+            ApplianceJob.HOB -> null // Its rings say it
+        }
+    }
+    val details = buildList {
+        if (appliance.bakes) add(if (appliance.trays == 1) "1 tray" else "${appliance.trays} trays")
+        if (appliance.bakes) add(if (appliance.fan) "fan" else "no fan")
+        if (ApplianceJob.HOB in appliance.does) add(if (appliance.rings == 1) "1 ring" else "${appliance.rings} rings")
+    }
+    return listOf(
+        if (appliance.does.isEmpty()) "Not used for anything yet" else jobs.joinToString(", ").replaceFirstChar { it.uppercaseChar() },
+        details.joinToString(", ").replaceFirstChar { it.uppercaseChar() },
+        if (appliance.last && appliance.bakes) "Used last" else "",
+    ).filter { it.isNotEmpty() }.joinToString(". ", postfix = ".")
+}
 
 fun CookStep.kind(settings: PlannerSettings) =
     settings.methods.find { it.id == method }?.kind ?: MethodKind.OTHER
@@ -219,6 +239,12 @@ fun Food.matches(query: String, settings: PlannerSettings): Boolean {
     return q.isEmpty() || q in name.lowercase() || tags.any { q in it } ||
         settings.categories.find { it.id == category }?.name?.lowercase()?.contains(q) == true
 }
+
+/** The foods to offer when planning a meal, by the part of the meal they're for, with favourites first in each. */
+fun foodsToChoose(data: PlannerData, query: String): Map<Course, List<Food>> =
+    data.foods.filter { it.matches(query, data.settings) }
+        .sortedByDescending { it.favourite }
+        .groupBy { food -> courseOf(data.settings.categories.find { it.id == food.category }) }
 
 /** The meal to open Cook on: the next one coming up, or else the latest. [meals] are newest first. */
 fun nextMeal(meals: List<Meal>, today: LocalDate): Meal? =
