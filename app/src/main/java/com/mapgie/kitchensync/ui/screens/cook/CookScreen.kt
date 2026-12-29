@@ -78,6 +78,7 @@ import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.StartNow
 import com.mapgie.kitchensync.ui.components.TimeEntry
@@ -90,13 +91,13 @@ import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import kotlin.math.ceil
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import kotlin.math.ceil
-import kotlinx.coroutines.delay
 
 private const val CHILL_KEY = "chill"
 
@@ -124,7 +125,8 @@ fun CookScreen(
         if (fetching) {
             Box(Modifier.fillMaxSize(), Alignment.Center) { SoftText("Getting the shared kitchen…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         } else {
-            FirstSteps(data, onKitchen, onNewFood, onPlan = { viewModel.newMeal(); onEditMeal() })
+            val mealtimes = LocalShowMealtimes.current
+            FirstSteps(data, onKitchen, onNewFood, onPlan = { viewModel.newMeal(mealtimes); onEditMeal() })
         }
         return
     }

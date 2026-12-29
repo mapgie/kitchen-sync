@@ -101,6 +101,8 @@ data class Meal(
     val date: String = "",
     /** 24 hour "HH:MM". */
     val serve: String = "16:00",
+    /** A [MealLabel.id], or blank for none. Kept as saved, in case a newer version added it. */
+    val label: String = "",
     val prep: PrepWhen = PrepWhen.BEFORE,
     val restIn: RestIn? = null,
     /** Null to use the household size. */

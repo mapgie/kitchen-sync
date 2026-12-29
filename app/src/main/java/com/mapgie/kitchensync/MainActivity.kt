@@ -23,6 +23,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import com.mapgie.kitchensync.ui.AppState
 import com.mapgie.kitchensync.ui.MainViewModel
 import com.mapgie.kitchensync.ui.components.AlarmPermissions
 import com.mapgie.kitchensync.ui.components.AppNameBar
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.navigation.Screen
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.isFetching
@@ -107,7 +109,10 @@ class MainActivity : ComponentActivity() {
                         CircularProgressIndicator()
                     }
 
-                    AppState.READY -> MainNavHost(app = app)
+                    AppState.READY -> {
+                        val prefs by app.preferencesStore.preferences.collectAsState(initialPrefs)
+                        CompositionLocalProvider(LocalShowMealtimes provides prefs.showMealtimes) { MainNavHost(app = app) }
+                    }
                 }
             }
         }

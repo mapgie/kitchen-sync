@@ -57,6 +57,8 @@ with you, choose **Join a kitchen someone shares** instead
    add the foods. For a party or batch cooking, tap the line that says how many people it's
    for and change it for that meal. Change **Day** to plan ahead: it waits under **Upcoming**, and
    moves to **Past** once its day is over.
+   To label meals breakfast, lunch, dinner or snack, turn on **Show mealtime indicators** in
+   **Settings > Appearance**.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. To cook before or after the time you planned, choose
    **Start now** there, and every time moves so that the first step is now. If you run

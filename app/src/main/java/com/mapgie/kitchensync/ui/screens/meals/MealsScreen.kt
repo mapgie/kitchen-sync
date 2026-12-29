@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.data.model.SwipePair
@@ -57,7 +60,9 @@ import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.CardDeeds
 import com.mapgie.kitchensync.ui.components.EmptyTab
 import com.mapgie.kitchensync.ui.components.FavouriteMark
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
+import com.mapgie.kitchensync.ui.components.MealtimeIcon
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.SwipeCard
@@ -65,6 +70,7 @@ import com.mapgie.kitchensync.ui.components.SwipedCards
 import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
+import com.mapgie.kitchensync.ui.planner.TimesText
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.daysText
@@ -76,10 +82,10 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.PillShape
 import com.mapgie.kitchensync.ui.theme.listCard
 import com.mapgie.kitchensync.ui.theme.listPage
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 /** Where each thing in the list sits: in from the sides, and a gap below the one before. */
 private val inList = Modifier.padding(horizontal = Dimens.page).padding(top = Dimens.cardGap)
@@ -99,6 +105,7 @@ fun MealsScreen(
     val tabs = rememberPagerState { MealTab.entries.size }
     val scope = rememberCoroutineScope()
     val cards = remember { SwipedCards() }
+    val mealtimes = LocalShowMealtimes.current
 
     @Composable
     fun Card(meal: Meal) = MealCard(
@@ -125,7 +132,7 @@ fun MealsScreen(
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page)) {
                 item {
                     ScreenTitle("Meals") {
-                        val plan = { viewModel.newMeal(); onEdit() }
+                        val plan = { viewModel.newMeal(mealtimes); onEdit() }
                         if (needsFood) OutlinedButton(plan) { Text("Plan a meal") } else Button(plan) { Text("Plan a meal") }
                     }
                 }
@@ -224,11 +231,25 @@ private fun MealCard(
                     Text(meal.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     FavouriteMark(meal.favourite)
                 }
-                Text(times.text, Modifier.clearAndSetSemantics { contentDescription = times.spoken }, style = MaterialTheme.typography.labelMedium)
+                TimesLine(times, MealLabel.of(meal).takeIf { LocalShowMealtimes.current })
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
             }
         }
+    }
+}
+
+/** When to cook and serve, with [mealtime]'s icon after it. It's read out as one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TimesLine(times: TimesText, mealtime: MealLabel?) {
+    FlowRow(
+        Modifier.clearAndSetSemantics { contentDescription = listOfNotNull(times.spoken, mealtime?.title?.lowercase()).joinToString(", ") },
+        horizontalArrangement = Arrangement.spacedBy(Dimens.related),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(times.text, style = MaterialTheme.typography.labelMedium)
+        mealtime?.let { MealtimeIcon(it) }
     }
 }
 

@@ -85,6 +85,7 @@ object PlannerJson {
         name = o.str("name"),
         date = o.str("date"),
         serve = o.str("serve").ifEmpty { "16:00" },
+        label = o.str("label"),
         prep = prepWhen(o.str("prep")) ?: PrepWhen.BEFORE,
         restIn = restIn(o.str("restIn")),
         people = people(o),
@@ -179,6 +180,8 @@ object PlannerJson {
         put("name", meal.name)
         put("date", meal.date)
         put("serve", meal.serve)
+        // Written even when blank, so taking the label off is saved too
+        put("label", meal.label)
         put("prep", meal.prep.name.lowercase())
         put("restIn", meal.restIn?.name?.lowercase().orEmpty())
         putPeople(meal.people)

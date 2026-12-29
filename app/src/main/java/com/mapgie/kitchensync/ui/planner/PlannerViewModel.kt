@@ -10,10 +10,12 @@ import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.servedAt
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -68,8 +70,10 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
 
     // Meals
 
-    fun newMeal() {
-        mealDraft = Meal(id = "", name = "", date = LocalDate.now().toString(), serve = "18:00")
+    /** Only starts with a label if [labelled], as otherwise nobody would see it had one. */
+    fun newMeal(labelled: Boolean = false) {
+        val label = if (labelled) MealLabel.DINNER.id else ""
+        mealDraft = Meal(id = "", name = "", date = LocalDate.now().toString(), serve = "18:00", label = label)
     }
 
     fun editMeal(meal: Meal) {
@@ -81,7 +85,10 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
      * or the favourites would fill up with copies. If it's for today, it's ready to open on the Cook screen.
      */
     fun makeAgain(meal: Meal, day: LocalDate, serve: String) {
-        val again = meal.uncooked().copy(id = PlannerRepository.newId(meal.name), date = day.toString(), serve = serve, favourite = false)
+        // Its label is asked for as a new meal's, so a dinner made again at midday becomes a lunch
+        val label = meal.copy(id = "").servedAt(serve).label
+        val again = meal.uncooked()
+            .copy(id = PlannerRepository.newId(meal.name), date = day.toString(), serve = serve, label = label, favourite = false)
         save { addMeal(again) }
         if (day == LocalDate.now()) cookingId = again.id
     }

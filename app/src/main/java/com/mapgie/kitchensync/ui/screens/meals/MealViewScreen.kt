@@ -39,6 +39,7 @@ import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.FavouriteButton
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.PinnedTitlePage
 import com.mapgie.kitchensync.ui.components.Section
@@ -48,6 +49,7 @@ import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.isPast
+import com.mapgie.kitchensync.ui.planner.serveText
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.screens.cook.PlanChart
 import com.mapgie.kitchensync.ui.theme.Dimens
@@ -78,7 +80,7 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
         ) {
             Column(Modifier.padding(Dimens.page), Arrangement.spacedBy(Dimens.section)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
-                    Text("${dayText(meal.day(), today)}, serve at ${meal.serve}", style = MaterialTheme.typography.titleMedium)
+                    Text("${dayText(meal.day(), today)}, serve at ${if (LocalShowMealtimes.current) serveText(meal) else meal.serve}", style = MaterialTheme.typography.titleMedium)
                     sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it) }
                 }
                 Foods(data, meal)

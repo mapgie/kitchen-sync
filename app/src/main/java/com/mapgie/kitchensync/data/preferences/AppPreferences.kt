@@ -50,6 +50,8 @@ data class AppPreferences(
     val timelinePatternsOff: Set<String> = emptySet(),
     /** What swiping a card does. */
     val swipes: Map<SwipeList, SwipePair> = SwipeList.entries.associateWith { it.usual },
+    /** Whether meals can be labelled breakfast, lunch and so on, and show it. */
+    val showMealtimes: Boolean = false,
     /** Set once someone chooses to skip the welcome. */
     val welcomed: Boolean = false,
     // Add more user-configurable preferences here
@@ -92,6 +94,7 @@ class AppPreferencesStore(private val context: Context) {
         val SHARED_WITH              = stringPreferencesKey("shared_with")
         val CUSTOM_ACTIVE_PROFILE_ID = longPreferencesKey("custom_active_profile_id")
         fun swipe(list: SwipeList, direction: SwipeDirection) = stringPreferencesKey("swipe_${list.name}_${direction.name}".lowercase())
+        val SHOW_MEALTIMES           = booleanPreferencesKey("show_mealtimes")
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
         val TIMELINE_PATTERNS        = stringSetPreferencesKey("timeline_patterns")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
@@ -119,6 +122,7 @@ class AppPreferencesStore(private val context: Context) {
             timelinePatternsOn        = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
             timelinePatternsOff       = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
             swipes                    = SwipeList.entries.associateWith { it.saved(prefs[Keys.swipe(it, SwipeDirection.LEFT)], prefs[Keys.swipe(it, SwipeDirection.RIGHT)]) },
+            showMealtimes             = prefs[Keys.SHOW_MEALTIMES] ?: false,
             welcomed                  = prefs[Keys.WELCOMED] ?: false,
         )
     }
@@ -222,6 +226,10 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setSwipe(list: SwipeList, direction: SwipeDirection, action: SwipeAction) {
         context.prefsDataStore.edit { it[Keys.swipe(list, direction)] = action.name }
+    }
+
+    suspend fun setShowMealtimes(show: Boolean) {
+        context.prefsDataStore.edit { it[Keys.SHOW_MEALTIMES] = show }
     }
 
     suspend fun setTimerPresets(minutes: List<Int>) {

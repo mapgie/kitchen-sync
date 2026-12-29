@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -43,17 +45,22 @@ import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PrepWhen
 import com.mapgie.kitchensync.data.model.RestIn
+import com.mapgie.kitchensync.data.model.servedAt
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.DayAndTime
+import com.mapgie.kitchensync.ui.components.FilledFilterChip
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.FormScreen
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
+import com.mapgie.kitchensync.ui.components.MealtimeIcon
 import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.PeopleSteppers
 import com.mapgie.kitchensync.ui.components.Picker
@@ -98,8 +105,9 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
             DayAndTime(
                 meal.day(), meal.serve,
                 onDay = { change(meal.copy(date = it?.toString().orEmpty())) },
-                onServe = { change(meal.copy(serve = it)) },
+                onServe = { change(meal.servedAt(it)) },
             )
+            if (LocalShowMealtimes.current) LabelRow(meal, change)
             Serving(meal, kitchen, change)
         }
         Foods(data, meal, change, onNewFood)
@@ -120,6 +128,18 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                 listOf(null to "As set in Kitchen", RestIn.OVEN to "Next to the oven time", RestIn.OWN to "In a box of its own"),
                 { change(meal.copy(restIn = it)) }, Modifier.fillMaxWidth(),
             )
+        }
+    }
+}
+
+/** Breakfast, lunch and so on. Tapping the chosen one takes it off again. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LabelRow(meal: Meal, change: (Meal) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
+        MealLabel.entries.forEach { label ->
+            val on = meal.label == label.id
+            FilledFilterChip(on, label.title, { change(meal.copy(label = if (on) "" else label.id)) }) { MealtimeIcon(label, says = null) }
         }
     }
 }
