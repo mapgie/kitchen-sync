@@ -21,6 +21,9 @@ private val OneOff.outKey get() = "$ONE_OFF$id-out"
 /** Every key in [Meal.ticks] and [Meal.log] that belongs to this step. */
 fun OneOff.keys() = listOf(heatKey, inKey, outKey)
 
+/** What this step is called in [Meal.moves] and [MealPlan.times], where foods go by their ids. */
+val OneOff.oneOffFood get() = "$ONE_OFF$id"
+
 internal fun isOneOff(key: String) = key.startsWith(ONE_OFF)
 
 /** The one-off step that [job] is part of. */
@@ -56,13 +59,16 @@ private val ApplianceJob.title get() = when (this) {
 /** When [step] goes in and comes out, in minutes before serving. What has really happened wins. */
 internal fun MealPlan.timesOf(step: OneOff, meal: Meal, kitchen: Kitchen): Pair<Int, Int> {
     fun logged(key: String) = meal.log[key]?.let { nearest(serve - it) }
-    val start = logged(step.inKey) ?: when {
-        step.start != null -> nearest(serve - step.start)
-        step.ready != null -> nearest(serve - step.ready) + step.minutes
-        // With everything else, which leaves time for plating
-        else -> end + kitchen.plate + step.minutes
-    }
+    val start = logged(step.inKey) ?: meal.moves[step.oneOffFood]?.let { nearest(serve - it) } ?: plannedStart(step, kitchen)
     return start to (logged(step.outKey) ?: (start - step.minutes))
+}
+
+/** When [step] would go in if it hadn't been moved. */
+private fun MealPlan.plannedStart(step: OneOff, kitchen: Kitchen): Int = when {
+    step.start != null -> nearest(serve - step.start)
+    step.ready != null -> nearest(serve - step.ready) + step.minutes
+    // With everything else, which leaves time for plating
+    else -> end + kitchen.plate + step.minutes
 }
 
 /** This plan with the meal's one-off steps in it. Nothing that was in it changes. */
@@ -98,8 +104,8 @@ private fun MealPlan.with(step: OneOff, meal: Meal, kitchen: Kitchen): MealPlan 
                 "Allow about ${kitchen.preheat} minutes. For ${step.name.lowerFirst()}.", JobKind.HEAT, oven, step.heatKey in meal.log,
             ))
         }
-        add(PlanJob(listOf(step.inKey), from, inTitle, "For ${minutesText(step.minutes)}. Added just for this meal.", JobKind.IN, oven, step.inKey in meal.log, inside))
-        add(PlanJob(listOf(step.outKey), to, outTitle, "", JobKind.OUT, oven, step.outKey in meal.log, inside))
+        add(PlanJob(listOf(step.inKey), from, inTitle, "For ${minutesText(step.minutes)}. Added just for this meal.", JobKind.IN, oven, step.inKey in meal.log, inside, listOf(step.oneOffFood)))
+        add(PlanJob(listOf(step.outKey), to, outTitle, "", JobKind.OUT, oven, step.outKey in meal.log, inside, listOf(step.oneOffFood)))
     }
     val kind = when (step.job) {
         ApplianceJob.BAKE -> BarKind.OVEN
@@ -129,6 +135,7 @@ private fun MealPlan.with(step: OneOff, meal: Meal, kitchen: Kitchen): MealPlan 
         start = max(start, added.maxOf { it.before }),
         warnings = warnings + if (step.inKey in meal.log) emptyList() else worriesAbout(step, meal, kitchen),
         countdowns = countdowns + waits,
+        times = times + (step.oneOffFood to FoodTime(step.name, from, to, if (step.oneOffFood in meal.moves) plannedStart(step, kitchen) else null, listOf(step.oneOffFood))),
     )
 }
 

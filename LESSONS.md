@@ -217,6 +217,9 @@ DataStore and the Room singleton outlive each Robolectric test, so a first-launc
 **Testing a screen with a live countdown: stop the clock, and don't scroll or type in a dialog**
 A screen that redraws every second is never idle, so Compose tests time out after a minute. Set `mainClock.autoAdvance = false` and move on with `advanceTimeBy`. `performScrollTo` then waits for ever, because scrolling needs the clock: make the test screen tall enough instead. Typing into a text field inside an `AlertDialog` also never goes idle under Robolectric. Editing in place avoids that, and is how the rest of the app does it.
 
+**Dragging a row in a list that re-sorts: listen on the list, and measure against the rows that stay put**
+A row that is dragged past others changes its place in the list, and one that leaves the screen is thrown away, taking its gesture with it. Put the press and drag on the `LazyColumn` and find the row under the finger from `layoutInfo`. Turning a distance into a time has the same trap: rows that move with the drag change the answer as they move, so it flickers between two times. Only use the rows that stay put (`DragScale`).
+
 **Pin GitHub Actions to a full commit SHA, not a floating version tag**
 Floating tags (`@v4`, `@v7`) can be yanked, deprecated, or removed by the action author. When GitHub cannot resolve the reference at workflow startup, every run fails immediately with `startup_failure` — before any job even starts, so there are no logs to debug from. Always pin to a full 40-character SHA with a version comment: `actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3`. Dependabot keeps these up to date automatically when the `github-actions` ecosystem is enabled in `.github/dependabot.yml`.
 

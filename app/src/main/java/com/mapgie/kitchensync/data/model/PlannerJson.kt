@@ -110,6 +110,7 @@ object PlannerJson {
         favourite = o.flag("favourite"),
         tags = o.list("tags").mapNotNull { it.text() },
         oneOffs = o.obj("oneOffs").mapNotNull { (id, value) -> (value as? JsonObject)?.let { oneOff(id, it) } },
+        moves = o.obj("moves").mapNotNull { (key, value) -> value.text()?.toDoubleOrNull()?.let { key to it.roundToInt() } }.toMap(),
     )
 
     private fun oneOff(id: String, o: JsonObject) = OneOff(
@@ -214,7 +215,11 @@ object PlannerJson {
         if (meal.favourite) put("favourite", true)
         if (meal.tags.isNotEmpty()) put("tags", strings(meal.tags))
         if (meal.oneOffs.isNotEmpty()) put("oneOffs", oneOffsJson(meal.oneOffs))
+        if (meal.moves.isNotEmpty()) put("moves", movesJson(meal.moves))
     }
+
+    /** Null takes a food's own time away again. */
+    fun movesJson(moves: Map<String, Int?>) = JsonObject(moves.mapValues { (_, time) -> time?.let(::JsonPrimitive) ?: JsonNull })
 
     /** Kept by id, not in a list, so that a step added on each phone at once leaves both. */
     fun oneOffsJson(steps: List<OneOff>) = JsonObject(steps.associate { it.id to toJson(it) })
@@ -233,7 +238,7 @@ object PlannerJson {
     /** The parts of a meal its form edits. What has been done, and whether it's a favourite, are left out so saving the form can't undo them. */
     fun planPatch(meal: Meal) = JsonObject(
         // Always with these, as a patch without them couldn't take the last tag off or bring an appliance back
-        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "ovenTemps", "extra", "favourite", "oneOffs") +
+        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "ovenTemps", "extra", "favourite", "oneOffs", "moves") +
             mapOf("tags" to strings(meal.tags), "leaveOut" to indexes(meal.leaveOut)),
     )
 

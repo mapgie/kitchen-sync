@@ -9,6 +9,12 @@ import kotlin.math.abs
 /** The key of a job's row. It can change with a new time, as jobs done in one trip are joined, so look jobs up by [PlanJob.keys]. */
 internal val PlanJob.id get() = keys.joinToString("|")
 
+/** How many jobs come before "Serve up" in the list. Food that has been moved can be ready after it. */
+internal val MealPlan.servedAt get() = jobs.count { it.before >= end }
+
+/** Where the job at [at] is among the rows, counting "Serve up". */
+private fun MealPlan.rowOf(at: Int) = if (at >= servedAt) at + 1 else at
+
 /**
  * Keeps the Cook screen's list where someone was looking. A new time sorts the steps again, and left to itself the list
  * follows whichever row is at its top, wherever that has gone. This moves the list so that the step in hand stays put
@@ -23,7 +29,7 @@ internal class StepHolder(private val list: LazyListState) {
 
     private fun rows(plan: MealPlan): List<Row> {
         val seen = list.layoutInfo.visibleItemsInfo.associateBy { it.key }
-        return plan.jobs.mapIndexedNotNull { i, job -> seen[job.id]?.let { Row(job, it.index - i, it.offset) } }
+        return plan.jobs.mapIndexedNotNull { i, job -> seen[job.id]?.let { Row(job, it.index - plan.rowOf(i), it.offset) } }
     }
 
     /** Call as [job] is ticked, skipped or given a time, to keep it where it is once that's saved. */
@@ -54,7 +60,7 @@ internal class StepHolder(private val list: LazyListState) {
 
     private fun put(plan: MealPlan, row: Row) {
         val at = plan.jobs.indexOfFirst { job -> job.keys.any(row.job.keys::contains) }
-        if (at >= 0) list.requestScrollToItem(row.above + at, -row.offset)
+        if (at >= 0) list.requestScrollToItem(row.above + plan.rowOf(at), -row.offset)
     }
 }
 

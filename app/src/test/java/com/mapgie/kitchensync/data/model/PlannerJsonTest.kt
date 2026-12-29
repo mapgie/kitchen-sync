@@ -250,4 +250,10 @@ class PlannerJsonTest {
         val meal = Meal("tea", "Tea", oneOffs = listOf(OneOff("f", "Fillet", 20, ApplianceJob.BAKE, 1, 200.0, ready = 1050), OneOff("g", "Gravy out of the fridge", 1)))
         assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
     }
+
+    @Test
+    fun `food that has been moved survives being shared`() {
+        val meal = Meal("tea", "Tea", moves = mapOf("gravy" to 1070))
+        assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
+    }
 }
