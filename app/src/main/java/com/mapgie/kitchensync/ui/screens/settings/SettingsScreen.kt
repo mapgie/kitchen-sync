@@ -108,7 +108,8 @@ fun SettingsScreen(
                 wcag = prefs.wcagMode,
                 ovens = data.settings.kitchen.ovens.map { it.name },
                 onColour = viewModel::setTimelineColour,
-                onUsualColours = viewModel::clearTimelineColours,
+                onPattern = viewModel::setTimelinePattern,
+                onUsual = viewModel::clearTimelineLook,
                 onPatterns = viewModel::setTimelinePatterns,
                 onBack = { subScreen = null },
             )
