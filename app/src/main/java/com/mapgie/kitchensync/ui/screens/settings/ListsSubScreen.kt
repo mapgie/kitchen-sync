@@ -108,12 +108,12 @@ fun ListsSubScreen(data: PlannerData, viewModel: PlannerViewModel, onBack: () ->
             }
             item {
                 val tags = tagCounts(data)
-                ItemList("Tags", tags, { it.first }, { it.second }, help = "Tags are made when you add foods.", canAdd = false, onEdit = { tag ->
+                ItemList("Food tags", tags, { it.first }, { it.second }, help = "Tags are made when you add foods.", canAdd = false, onEdit = { tag ->
                     if (tag != null) editing = { close -> TagDialog(tag.first, tag.second, tags.map { it.first }, data, viewModel, close) }
                 }, describe = { (tag, _) -> SoftText(settings.tagGroups.find { it.id == settings.tagIn[tag] }?.name ?: "Not sorted yet") })
             }
             item {
-                ItemList("Tag categories", settings.tagGroups, { it.name }, { g -> settings.tagIn.count { it.value == g.id } }, unit = "tag" to "tags", onEdit = { group ->
+                ItemList("Food tag categories", settings.tagGroups, { it.name }, { g -> settings.tagIn.count { it.value == g.id } }, unit = "tag" to "tags", onEdit = { group ->
                     editing = { close ->
                         NamedDialog(
                             "tag category", group, settings.tagGroups, 0, close,

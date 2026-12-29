@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,17 +26,17 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -46,32 +48,45 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealLook
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.data.model.SwipePair
+import com.mapgie.kitchensync.engine.begins
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.CardDeeds
+import com.mapgie.kitchensync.ui.components.ClearText
 import com.mapgie.kitchensync.ui.components.FavouriteMark
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.SwipeCard
 import com.mapgie.kitchensync.ui.components.SwipedCards
+import com.mapgie.kitchensync.ui.components.TagBadge
+import com.mapgie.kitchensync.ui.components.TimeDot
 import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
+import com.mapgie.kitchensync.ui.components.tagStrip
+import com.mapgie.kitchensync.ui.planner.CookingTime
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
+import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.daysText
 import com.mapgie.kitchensync.ui.planner.extraText
+import com.mapgie.kitchensync.ui.planner.groupIn
 import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.shortList
+import com.mapgie.kitchensync.ui.planner.tagOf
 import com.mapgie.kitchensync.ui.planner.timesText
 import com.mapgie.kitchensync.ui.theme.Dimens
+import com.mapgie.kitchensync.ui.theme.LocalBeyondColour
 import com.mapgie.kitchensync.ui.theme.PillShape
+import com.mapgie.kitchensync.ui.theme.TagStrip
 import com.mapgie.kitchensync.ui.theme.listCard
 import com.mapgie.kitchensync.ui.theme.listPage
+import com.mapgie.kitchensync.ui.theme.tagStrip
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -88,6 +103,7 @@ fun MealsScreen(
     onView: () -> Unit,
     onCook: () -> Unit,
     swipes: SwipePair = SwipeList.MEALS.usual,
+    look: MealLook = MealLook(),
 ) {
     val today = LocalDate.now()
     val sections = remember(data.meals, today) { mealSections(data.meals, today) }
@@ -97,7 +113,7 @@ fun MealsScreen(
 
     @Composable
     fun Card(meal: Meal) = MealCard(
-        data, meal, today, swipes, cards,
+        data, meal, today, swipes, cards, look,
         onFavourite = { viewModel.setFavouriteMeal(meal.id, it) },
         onCook = { viewModel.cookingId = meal.id; onCook() },
         onEdit = { viewModel.editMeal(meal); onEdit() },
@@ -163,6 +179,7 @@ private fun MealTabs(tabs: PagerState, onChoose: (MealTab) -> Unit) {
  * A meal in brief, with its date down the side. Tapping it opens Cook, or View for a past meal, which is there to look
  * at. Everything else is a swipe or a long press away.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MealCard(
     data: PlannerData,
@@ -170,6 +187,7 @@ private fun MealCard(
     today: LocalDate,
     swipes: SwipePair,
     cards: SwipedCards,
+    look: MealLook,
     onFavourite: (Boolean) -> Unit,
     onCook: () -> Unit,
     onEdit: () -> Unit,
@@ -177,9 +195,13 @@ private fun MealCard(
     onAgain: (LocalDate, String) -> Unit,
 ) {
     val past = meal.isPast(today)
-    val times = remember(meal, data.foods, data.settings, today) {
-        timesText(meal, planMeal(meal, data.foods.associateBy { it.id }, data.settings), today)
+    val (times, minutes) = remember(meal, data.foods, data.settings, today) {
+        val plan = planMeal(meal, data.foods.associateBy { it.id }, data.settings)
+        timesText(meal, plan, today) to plan.begins(meal)
     }
+    val group = look.groupIn(data.settings)
+    val tag = group?.tagOf(meal)
+    val colour = tag?.let { group.colourOf(it) }
     val makeAgain = rememberMakeAgain(meal)
     SwipeCard(
         meal.id, swipes, CardDeeds(meal.favourite, onFavourite, onEdit, makeAgain::open, onView), cards,
@@ -188,21 +210,31 @@ private fun MealCard(
         swipeable = !makeAgain.choosing,
         below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.card)) },
     ) {
-        val strip = MaterialTheme.colorScheme.surfaceVariant
+        val scheme = MaterialTheme.colorScheme
+        val strip = colour?.let { scheme.tagStrip(it, LocalBeyondColour.current) }
+            ?: TagStrip(scheme.surfaceVariant, scheme.outline, scheme.onSurface, pattern = null)
         // Grows with the words in it, up to a point
         val width = STRIP * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
         Row(
             // Drawn rather than laid out, as the date doesn't know how tall the words beside it are
-            Modifier.fillMaxWidth().drawBehind { drawRect(strip, size = Size(width.toPx(), size.height)) },
+            Modifier.fillMaxWidth().tagStrip(strip, width),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DateStrip(meal.day(), today, times.length, Modifier.width(width))
+            DateStrip(
+                meal.day(), today, times.length, strip, Modifier.width(width),
+                time = CookingTime.of(minutes).takeIf { look.timeDots },
+                // Said here when it's shown only as a colour
+                tag = tag?.name?.takeIf { !look.badges },
+            )
             Column(Modifier.weight(1f).padding(horizontal = Dimens.card, vertical = Dimens.cardGap), Arrangement.spacedBy(Dimens.line)) {
                 Row {
                     Text(meal.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     FavouriteMark(meal.favourite)
                 }
-                Text(times.text, Modifier.clearAndSetSemantics { contentDescription = times.spoken }, style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(times.text, Modifier.clearAndSetSemantics { contentDescription = times.spoken }, style = MaterialTheme.typography.labelMedium)
+                    if (tag != null && colour != null && look.badges) TagBadge(tag.name, colour)
+                }
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 extraText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
                 FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
@@ -228,21 +260,33 @@ private fun FoodList(names: List<String>) {
 
 private val STRIP = 64.dp
 
-/** The date, and under it how long the meal takes. The length is read out with the times, so only the date is here. */
+/**
+ * The date, and under it how long the meal takes, with a dot for [time]. The length is read out with the times, so only
+ * the date and [tag] are here.
+ */
 @Composable
-private fun DateStrip(day: LocalDate?, today: LocalDate, length: String?, modifier: Modifier) {
+private fun DateStrip(day: LocalDate?, today: LocalDate, length: String?, strip: TagStrip, modifier: Modifier, time: CookingTime?, tag: String?) {
     val small = MaterialTheme.typography.labelMedium
-    Column(
-        modifier.padding(vertical = Dimens.cardGap).clearAndSetSemantics { contentDescription = dayText(day, today) },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (day == null) {
-            Text("No date", style = small)
-        } else {
-            Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), style = small)
-            Text("${day.dayOfMonth}", style = MaterialTheme.typography.titleLarge)
-            Text(day.month.getDisplayName(TextStyle.SHORT, Locale.UK), style = small)
+    val clear = strip.fill.takeIf { strip.pattern != null }
+    CompositionLocalProvider(LocalContentColor provides strip.text) {
+        Column(
+            modifier.padding(vertical = Dimens.cardGap)
+                .clearAndSetSemantics { contentDescription = listOfNotNull(dayText(day, today), tag).joinToString(", ") },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (day == null) {
+                ClearText("No date", small, clear)
+            } else {
+                ClearText(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), small, clear)
+                ClearText("${day.dayOfMonth}", MaterialTheme.typography.titleLarge, clear)
+                ClearText(day.month.getDisplayName(TextStyle.SHORT, Locale.UK), small, clear)
+            }
+            length?.let {
+                Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(if (clear == null) 4.dp else 2.dp), Alignment.CenterVertically) {
+                    time?.let { TimeDot(it, clear = clear) }
+                    ClearText(it, small, clear)
+                }
+            }
         }
-        length?.let { Text(it, Modifier.padding(top = 6.dp), MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false, style = small) }
     }
 }

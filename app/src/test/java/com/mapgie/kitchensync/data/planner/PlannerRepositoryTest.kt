@@ -7,6 +7,7 @@ import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MealTagGroup
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.PlannerData
@@ -15,14 +16,16 @@ import com.mapgie.kitchensync.decisions.Decision
 import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.planMeal
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.time.LocalDateTime
 
 class PlannerRepositoryTest {
     @get:Rule
@@ -162,5 +165,20 @@ class PlannerRepositoryTest {
         val started = repository.startNow("tea", LocalDateTime.of(2026, 1, 5, 17, 0))
         assertNotEquals("tea", started)
         assertEquals(mapOf("tea" to true, started to false), data().meals.associate { it.id to it.favourite })
+    }
+
+    @Test
+    fun `two quick changes to meal tags are both kept`() = runBlocking {
+        listOf("Cuisine", "Season").map { name -> launch { repository.changeMealTags { it + MealTagGroup(name, name) } } }.joinAll()
+        assertEquals(setOf("Cuisine", "Season"), data().settings.mealTags.map { it.name }.toSet())
+    }
+
+    @Test
+    fun `importing a planner that has no meal tags keeps the ones here`() = runBlocking {
+        repository.changeMealTags { listOf(MealTagGroup("c", "Cuisine")) }
+        repository.import(PlannerData(PlannerSettings(), emptyList(), emptyList()))
+        assertEquals(listOf("Cuisine"), data().settings.mealTags.map { it.name })
+        repository.import(PlannerData(PlannerSettings(mealTags = listOf(MealTagGroup("s", "Season"))), emptyList(), emptyList()))
+        assertEquals(listOf("Season"), data().settings.mealTags.map { it.name })
     }
 }

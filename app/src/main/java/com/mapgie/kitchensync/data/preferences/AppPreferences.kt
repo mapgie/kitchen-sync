@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.mapgie.kitchensync.data.model.MealLook
 import com.mapgie.kitchensync.data.model.SwipeAction
 import com.mapgie.kitchensync.data.model.SwipeDirection
 import com.mapgie.kitchensync.data.model.SwipeList
@@ -47,6 +48,8 @@ data class AppPreferences(
     val timelinePatternsOff: Set<String> = emptySet(),
     /** What swiping a card does. */
     val swipes: Map<SwipeList, SwipePair> = SwipeList.entries.associateWith { it.usual },
+    /** What the meal cards show with colour. */
+    val mealLook: MealLook = MealLook(),
     // Add more user-configurable preferences here
 ) {
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
@@ -87,6 +90,10 @@ class AppPreferencesStore(private val context: Context) {
         val SHARED_WITH              = stringPreferencesKey("shared_with")
         val CUSTOM_ACTIVE_PROFILE_ID = longPreferencesKey("custom_active_profile_id")
         fun swipe(list: SwipeList, direction: SwipeDirection) = stringPreferencesKey("swipe_${list.name}_${direction.name}".lowercase())
+        val MEAL_TIME_DOTS           = booleanPreferencesKey("meal_time_dots")
+        val MEAL_COLOUR_BY_TAG       = booleanPreferencesKey("meal_colour_by_tag")
+        val MEAL_TAG_GROUP           = stringPreferencesKey("meal_tag_group")
+        val MEAL_TAG_BADGES          = booleanPreferencesKey("meal_tag_badges")
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
         val TIMELINE_PATTERNS_OFF    = stringSetPreferencesKey("timeline_patterns_off")
@@ -111,6 +118,12 @@ class AppPreferencesStore(private val context: Context) {
             timelinePatternsOn        = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
             timelinePatternsOff       = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
             swipes                    = SwipeList.entries.associateWith { it.saved(prefs[Keys.swipe(it, SwipeDirection.LEFT)], prefs[Keys.swipe(it, SwipeDirection.RIGHT)]) },
+            mealLook                  = MealLook(
+                timeDots    = prefs[Keys.MEAL_TIME_DOTS] ?: false,
+                colourByTag = prefs[Keys.MEAL_COLOUR_BY_TAG] ?: false,
+                group       = prefs[Keys.MEAL_TAG_GROUP].orEmpty(),
+                badges      = prefs[Keys.MEAL_TAG_BADGES] ?: false,
+            ),
         )
     }
 
@@ -188,6 +201,15 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setSwipe(list: SwipeList, direction: SwipeDirection, action: SwipeAction) {
         context.prefsDataStore.edit { it[Keys.swipe(list, direction)] = action.name }
+    }
+
+    suspend fun setMealLook(look: MealLook) {
+        context.prefsDataStore.edit { prefs ->
+            prefs[Keys.MEAL_TIME_DOTS]     = look.timeDots
+            prefs[Keys.MEAL_COLOUR_BY_TAG] = look.colourByTag
+            prefs[Keys.MEAL_TAG_GROUP]     = look.group
+            prefs[Keys.MEAL_TAG_BADGES]    = look.badges
+        }
     }
 
     suspend fun setTimerPresets(minutes: List<Int>) {

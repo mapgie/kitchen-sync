@@ -85,6 +85,7 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                 onDay = { change(meal.copy(date = it?.toString().orEmpty())) },
                 onServe = { change(meal.copy(serve = it)) },
             )
+            if (data.settings.mealTags.isNotEmpty()) MealTagsLine(data.settings, meal, change, viewModel)
         }
         Section("How much are you making?", help = "More than 1 day means you’re cooking extra to eat as leftovers.") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
