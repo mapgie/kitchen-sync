@@ -25,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.R
 import com.mapgie.kitchensync.ui.theme.BrandFontFamily
@@ -47,10 +48,10 @@ fun AppNameBar() {
     }
 }
 
-/** A screen's title on the coloured band, with its main button if it has one. [underName] is false where [AppNameBar] isn't above it. */
+/** A screen's title on the coloured band, with its main button if it has one. [underName] is false where [AppNameBar] isn't above it. [intro] is a line under the title. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ScreenTitle(title: String, underName: Boolean = true, action: @Composable () -> Unit = {}) {
+fun ScreenTitle(title: String, underName: Boolean = true, intro: String? = null, action: @Composable () -> Unit = {}) {
     val colours = LocalChartColors.current
     Surface(color = colours.deck, contentColor = colours.onDeck) {
         FlowRow(
@@ -60,6 +61,7 @@ fun ScreenTitle(title: String, underName: Boolean = true, action: @Composable ()
         ) {
             Text(title, Modifier.heightIn(min = 48.dp).wrapContentHeight().semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             action()
+            intro?.let { Text(it, Modifier.fillMaxWidth()) }
         }
     }
 }
@@ -72,6 +74,16 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface),
         content = content,
     )
+}
+
+/** What a tab says while it's empty, and how to start filling it. */
+@Composable
+fun EmptyTab(title: String, text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
+    Column(modifier.fillMaxWidth().padding(Dimens.section), Arrangement.spacedBy(Dimens.cardGap, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        action()
+    }
 }
 
 /** Offers to go back to a form that was left without saving. */

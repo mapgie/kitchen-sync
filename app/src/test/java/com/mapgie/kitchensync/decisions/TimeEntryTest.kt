@@ -64,7 +64,7 @@ class TimeEntryTest {
     }
 
     private fun showCook() = screen.setContent {
-        KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { CookScreen(it, viewModel, emptyList(), {}, onEditMeal = {}) } } }
+        KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { CookScreen(it, viewModel, emptyList(), {}, onEditMeal = {}, onNewFood = {}, onKitchen = {}) } } }
     }
 
     private fun savedMeal() = runBlocking { planner.data.first().meals.single() }

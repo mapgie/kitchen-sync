@@ -45,6 +45,10 @@ internal fun List<ApplianceDraft>.adding(appliance: Appliance): List<ApplianceDr
     return take(at) + ApplianceDraft(appliance) + drop(at)
 }
 
+/** The appliances to save, giving any left without a name one. */
+internal fun List<ApplianceDraft>.named(): List<Appliance> =
+    mapIndexed { i, it -> it.appliance.copy(name = it.appliance.name.trim().ifEmpty { "Appliance ${i + 1}" }) }
+
 /** "Oven", or "Oven 2" when there's one already. */
 internal fun List<ApplianceDraft>.freeName(name: String): String {
     val taken = map { it.appliance.name.trim().lowercase() }

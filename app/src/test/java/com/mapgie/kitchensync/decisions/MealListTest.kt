@@ -46,7 +46,7 @@ class MealListTest {
     private fun showMeals(vararg meals: Meal) {
         runBlocking { meals.forEach { planner.addMeal(it) } }
         screen.setContent {
-            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}) } } }
+            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}) } } }
         }
         screen.waitUntil(5_000) { screen.onAllNodes(hasText("Upcoming meals")).fetchSemanticsNodes().isNotEmpty() }
     }

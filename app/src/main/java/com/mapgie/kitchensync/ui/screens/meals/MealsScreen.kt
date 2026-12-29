@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.EmptyTab
 import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.FavouritesChip
 import com.mapgie.kitchensync.ui.components.ScreenTitle
@@ -62,7 +63,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, onCook: () -> Unit) {
+fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, onCook: () -> Unit, onNewFood: () -> Unit) {
     val today = LocalDate.now()
     var favourites by rememberSaveable { mutableStateOf(false) }
     val sections = remember(data.meals, today) { mealSections(data.meals, today) }
@@ -79,12 +80,24 @@ fun MealsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
     )
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page), verticalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
-        item { ScreenTitle("Meals") { Button(onClick = { viewModel.newMeal(); onEdit() }) { Text("Plan a meal") } } }
+        item { ScreenTitle("Meals") {
+            val plan = { viewModel.newMeal(); onEdit() }
+            if (data.foods.isEmpty() && data.meals.isEmpty()) OutlinedButton(plan) { Text("Plan a meal") } else Button(plan) { Text("Plan a meal") }
+        } }
         viewModel.mealDraft?.let { draft ->
             item { UnsavedCard("a meal", draft.name, onEdit, Modifier.padding(horizontal = Dimens.page)) }
         }
         if (data.meals.isEmpty()) {
-            item { SoftText("No meals yet.", Modifier.padding(horizontal = Dimens.page)) }
+            item {
+                val space = Modifier.fillParentMaxHeight(.7f)
+                if (data.foods.isEmpty()) {
+                    EmptyTab("Your meals will show up here", "A meal is made from your foods, so add at least one of those first.", space) {
+                        Button(onNewFood) { Text("Add a food") }
+                    }
+                } else {
+                    EmptyTab("Your meals will show up here", "Plan a meal by picking the foods and when you want to eat.", space)
+                }
+            }
             return@LazyColumn
         }
         item { FavouritesChip(favourites, { favourites = it }, Modifier.padding(horizontal = Dimens.page)) }
