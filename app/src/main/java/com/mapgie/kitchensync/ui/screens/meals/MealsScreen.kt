@@ -5,9 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Kitchen
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -57,7 +52,9 @@ import com.mapgie.kitchensync.data.model.SwipePair
 import com.mapgie.kitchensync.ui.components.CardDeeds
 import com.mapgie.kitchensync.ui.components.FavouriteMark
 import com.mapgie.kitchensync.ui.components.FavouritesChip
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
+import com.mapgie.kitchensync.ui.components.MealtimeIcon
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.SwipeCard
@@ -94,6 +91,7 @@ fun MealsScreen(
     var showPast by rememberSaveable { mutableStateOf(false) }
 
     val cards = remember { SwipedCards() }
+    val mealtimes = LocalShowMealtimes.current
 
     @Composable
     fun Card(meal: Meal) = MealCard(
@@ -106,7 +104,7 @@ fun MealsScreen(
     )
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page), verticalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
-        item { ScreenTitle("Meals") { Button(onClick = { viewModel.newMeal(); onEdit() }) { Text("Plan a meal") } } }
+        item { ScreenTitle("Meals") { Button(onClick = { viewModel.newMeal(mealtimes); onEdit() }) { Text("Plan a meal") } } }
         viewModel.mealDraft?.let { draft ->
             item { UnsavedCard("a meal", draft.name, onEdit, Modifier.padding(horizontal = Dimens.page)) }
         }
@@ -136,10 +134,15 @@ fun MealsScreen(
 @Composable
 private fun SectionHeader(title: String, note: String? = null) {
     Column(Modifier.padding(horizontal = Dimens.page).padding(top = Dimens.related)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        SectionLabel(title)
         note?.let { SoftText(it) }
     }
 }
+
+/** Small and quiet, so the meals stand out and not what they're filed under. */
+@Composable
+private fun SectionLabel(title: String) =
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** The cut that past meals are folded under. */
 @Composable
@@ -153,7 +156,7 @@ private fun PastMealsHeader(count: Int, open: Boolean, onClick: () -> Unit) {
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Text("Past meals", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        SectionLabel("Past meals")
         SoftText(plural(count, "meal", "meals"), Modifier.weight(1f))
         Icon(
             if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -179,32 +182,43 @@ private fun MealCard(
 ) {
     val past = meal.isPast(today)
     val makeAgain = rememberMakeAgain(meal)
-    val nameStyle = MaterialTheme.typography.titleLarge
     SwipeCard(
         meal.id, swipes, CardDeeds(meal.favourite, onFavourite, onEdit, makeAgain::open), cards, "View", onView,
         Modifier.padding(horizontal = Dimens.page),
         swipeable = !makeAgain.choosing,
-        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.cardGap)) },
+        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.card)) },
     ) {
-        Column(Modifier.padding(horizontal = Dimens.card, vertical = Dimens.cardGap), Arrangement.spacedBy(Dimens.line)) {
+        Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DayTile(meal.day(), today)
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), Arrangement.spacedBy(Dimens.line)) {
                     Row {
-                        Text(meal.name, Modifier.weight(1f), style = nameStyle)
-                        FavouriteMark(meal.favourite, nameStyle)
+                        Text(meal.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        FavouriteMark(meal.favourite)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ServeDetail(meal, Modifier.weight(1f).padding(end = Dimens.related))
-                        // Choosing when to make it again has a main button of its own
-                        if (!makeAgain.choosing) Button(if (past) onView else onCook) { Text(if (past) "View" else "Cook") }
-                    }
+                    ServeLine(meal)
+                    daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    extraText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
+                    FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
                 }
             }
-            Detail(Icons.Default.DateRange, daysText(meal, today))
-            Detail(Icons.Default.Kitchen, extraText(meal, today), weight = FontWeight.Bold)
-            FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
+            // Choosing when to make it again has a main button of its own
+            if (!makeAgain.choosing) Button(if (past) onView else onCook) { Text(if (past) "View" else "Cook") }
         }
+    }
+}
+
+/** The serving time, with the mealtime's icon after it when those are shown. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ServeLine(meal: Meal) {
+    FlowRow(
+        Modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Dimens.related),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Serve at ${meal.serve}", style = MaterialTheme.typography.bodyMedium)
+        if (LocalShowMealtimes.current) MealLabel.of(meal)?.let { MealtimeIcon(it) }
     }
 }
 
@@ -214,44 +228,12 @@ private fun FoodList(names: List<String>) {
     if (names.isEmpty()) return
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodyMedium
-    Row(
-        Modifier.clearAndSetSemantics { contentDescription = "Foods: ${names.joinToString(", ")}" },
-        Arrangement.spacedBy(Dimens.related),
-    ) {
-        Icon(Icons.AutoMirrored.Default.FormatListBulleted, contentDescription = null, Modifier.size(18.dp))
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val width = constraints.maxWidth
-            val text = remember(names, width, style, measurer) {
-                shortList(names) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
-            }
-            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    BoxWithConstraints(Modifier.clearAndSetSemantics { contentDescription = "Foods: ${names.joinToString(", ")}" }) {
+        val width = constraints.maxWidth
+        val text = remember(names, width, style, measurer) {
+            shortList(names) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
         }
-    }
-}
-
-/** The serving time and the meal's label. Where they don't fit side by side, the label starts a line of its own, so it's never split. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ServeDetail(meal: Meal, modifier: Modifier) {
-    val label = MealLabel.of(meal)?.title?.lowercase()
-    val style = MaterialTheme.typography.bodyMedium
-    FlowRow(modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Dimens.line)) {
-        // Not a Detail, which would be read out apart from the label
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
-            Icon(Icons.Default.Schedule, "Serve at", Modifier.size(18.dp))
-            Text(if (label == null) meal.serve else "${meal.serve},", style = style)
-        }
-        label?.let { Text(it, style = style) }
-    }
-}
-
-/** One line about a meal, or nothing if [text] is blank. */
-@Composable
-private fun Detail(icon: ImageVector, text: String, modifier: Modifier = Modifier, weight: FontWeight? = null) {
-    if (text.isBlank()) return
-    Row(modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(Dimens.related)) {
-        Icon(icon, contentDescription = null, Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = weight)
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -80,6 +80,7 @@ import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.SoftText
@@ -95,13 +96,13 @@ import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import kotlin.math.ceil
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import kotlin.math.ceil
-import kotlinx.coroutines.delay
 
 private const val CHILL_KEY = "chill"
 
@@ -122,7 +123,8 @@ fun CookScreen(
     val today = now.toLocalDate()
     val meal = data.meals.find { it.id == viewModel.cookingId } ?: nextMeal(data.meals, today)
     if (meal == null) {
-        NothingToCook(onPlan = { viewModel.newMeal(); onEditMeal() })
+        val mealtimes = LocalShowMealtimes.current
+        NothingToCook(onPlan = { viewModel.newMeal(mealtimes); onEditMeal() })
         return
     }
     // Ticks don't change the plan, so ticking a job doesn't work it all out again

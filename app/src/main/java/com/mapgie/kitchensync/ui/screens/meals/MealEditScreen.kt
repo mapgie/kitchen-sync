@@ -48,6 +48,8 @@ import com.mapgie.kitchensync.ui.components.DayAndTime
 import com.mapgie.kitchensync.ui.components.FilledFilterChip
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.FormScreen
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
+import com.mapgie.kitchensync.ui.components.MealtimeIcon
 import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.Section
@@ -90,7 +92,7 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                 onDay = { change(meal.copy(date = it?.toString().orEmpty())) },
                 onServe = { change(meal.servedAt(it)) },
             )
-            LabelRow(meal, change)
+            if (LocalShowMealtimes.current) LabelRow(meal, change)
         }
         Section("How much are you making?", help = "More than 1 day means you’re cooking extra to eat as leftovers.") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -137,7 +139,7 @@ private fun LabelRow(meal: Meal, change: (Meal) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
         MealLabel.entries.forEach { label ->
             val on = meal.label == label.id
-            FilledFilterChip(on, label.title, { change(meal.copy(label = if (on) "" else label.id)) })
+            FilledFilterChip(on, label.title, { change(meal.copy(label = if (on) "" else label.id)) }) { MealtimeIcon(label, says = null) }
         }
     }
 }

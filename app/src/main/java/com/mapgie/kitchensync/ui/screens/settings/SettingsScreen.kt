@@ -276,6 +276,13 @@ private fun AppearanceSubScreen(
                 onDelete        = { viewModel.deleteCustomColorTheme(it) },
                 onRename        = { theme, name -> viewModel.renameCustomColorTheme(theme, name) },
             )
+
+            GroupLabel("Meals", Modifier.padding(top = Dimens.related))
+            SwitchRow(
+                "Show mealtime indicators",
+                "Label a meal breakfast, lunch, dinner or snack, and see its icon in Meals",
+                prefs.showMealtimes, viewModel::setShowMealtimes,
+            )
         }
     }
 

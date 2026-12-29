@@ -1,6 +1,6 @@
 {
   "bump": "minor",
   "added": [
-    "Label a meal breakfast, lunch, dinner or snack when you plan it. The serving time suggests one, and it shows beside the time on the meal's card"
+    "Turn on Show mealtime indicators in Settings > Appearance to label meals breakfast, lunch, dinner or snack. The serving time suggests one, and its icon shows beside the time in Meals"
   ]
 }

@@ -88,8 +88,8 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         items(found, key = { it.id }) { food ->
             val edit = { viewModel.editFood(food); onEdit() }
             SwipeCard(food.id, swipes, CardDeeds(food.favourite, { viewModel.setFavouriteFood(food.id, it) }, edit), cards, "Edit", edit, page) {
-                FoodSummary(food, data.settings, Modifier.fillMaxWidth().padding(horizontal = Dimens.card, vertical = Dimens.cardGap)) {
-                    FavouriteMark(food.favourite, MaterialTheme.typography.titleMedium)
+                FoodSummary(food, data.settings, Modifier.fillMaxWidth().padding(Dimens.card)) {
+                    FavouriteMark(food.favourite)
                 }
             }
         }

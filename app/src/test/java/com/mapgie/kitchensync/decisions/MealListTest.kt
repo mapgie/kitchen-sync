@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.height
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
@@ -42,12 +44,14 @@ import com.mapgie.kitchensync.data.planner.FakeDao
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
+import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.screens.meals.MealViewScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -179,7 +183,7 @@ class MealListTest {
     fun `a meal made again for another day waits in the list, and Cook stays where it was`() {
         showMeals(meal("Pie", -1))
         viewModel.makeAgain(meal("Pie", -1), LocalDate.now().plusDays(3), "18:00")
-        screen.waitUntil(5_000) { screen.onAllNodesWithText("18:00").fetchSemanticsNodes().isNotEmpty() }
+        screen.waitUntil(5_000) { screen.onAllNodesWithText("Serve at 18:00").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(null, viewModel.cookingId)
     }
 
@@ -216,9 +220,26 @@ class MealListTest {
     }
 
     @Test
-    fun `a screen reader says what the time on a meal's card is`() {
-        showMeals(meal("Pie", 1))
-        screen.onNode(hasContentDescription("Serve at") and hasText("00:00")).assertIsDisplayed()
+    @Decision("A meal's card lines its words up in one column beside the date, with its button at the bottom left.")
+    fun `the name, time, days and foods share a left edge, and Cook is on its own underneath, level with the date`() {
+        runBlocking { planner.saveFood(Food("peas", "Peas")) }
+        showMeals(meal("Pie", 1).copy(days = 2, items = listOf(MealItem("peas"))))
+        fun at(what: SemanticsMatcher) = screen.onNode(what, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val words = listOf(hasText("Pie"), hasText("Serve at 00:00"), hasText("Over 2 days", substring = true), hasContentDescription("Foods: Peas")).map(::at)
+        assertEquals(words.toString(), 1, words.map { it.left }.toSet().size)
+        assertEquals(words, words.sortedBy { it.top })
+        val cook = screen.onNodeWithText("Cook").getUnclippedBoundsInRoot()
+        val date = at(hasContentDescription(dayText(LocalDate.now().plusDays(1), LocalDate.now())))
+        assertEquals(date.left, cook.left)
+        assertTrue(cook.top >= words.last().bottom)
+    }
+
+    @Test
+    @Decision("The headings on Meals are small and quiet, not large and bold.")
+    fun `Today, Upcoming meals and Past meals are smaller than a meal's name`() {
+        showMeals(meal("Pie", 0), meal("Stew", -1))
+        fun height(text: String) = screen.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().height
+        listOf("Today", "Upcoming meals", "Past meals").forEach { assertTrue(it, height(it) < height("Pie")) }
     }
 
     @Test

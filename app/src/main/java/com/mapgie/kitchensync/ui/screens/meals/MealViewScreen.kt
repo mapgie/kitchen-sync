@@ -41,6 +41,7 @@ import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.FavouriteButton
+import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.Section
@@ -81,7 +82,7 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
             }
             Column(Modifier.padding(Dimens.page), Arrangement.spacedBy(Dimens.section)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
-                    Text("${dayText(meal.day(), today)}, serve at ${serveText(meal)}", style = MaterialTheme.typography.titleMedium)
+                    Text("${dayText(meal.day(), today)}, serve at ${if (LocalShowMealtimes.current) serveText(meal) else meal.serve}", style = MaterialTheme.typography.titleMedium)
                     listOf(sizeText(meal, data.settings.kitchen, today), extraText(meal, today)).filter { it.isNotEmpty() }.forEach { Text(it) }
                 }
                 Foods(data, meal)

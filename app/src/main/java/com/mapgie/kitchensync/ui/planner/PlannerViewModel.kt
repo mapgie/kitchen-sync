@@ -72,8 +72,10 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
 
     // Meals
 
-    fun newMeal() {
-        mealDraft = Meal(id = "", name = "", date = LocalDate.now().toString(), serve = "18:00", label = MealLabel.DINNER.id)
+    /** Only starts with a label if [labelled], as otherwise nobody would see it had one. */
+    fun newMeal(labelled: Boolean = false) {
+        val label = if (labelled) MealLabel.DINNER.id else ""
+        mealDraft = Meal(id = "", name = "", date = LocalDate.now().toString(), serve = "18:00", label = label)
     }
 
     fun editMeal(meal: Meal) {

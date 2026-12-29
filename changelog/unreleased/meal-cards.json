@@ -7,9 +7,9 @@
     "View: tap a meal to see its foods, Timeline, steps and what was ticked. Its heart, Edit and Make again are there too"
   ],
   "changed": [
-    "Cards on Meals and Foods are shorter. A long list of foods stops at two lines and says how many more there are",
+    "A long list of foods on a meal's card stops at two lines and says how many more there are",
     "Meal cards have one button: Cook, or View for past meals. The heart on a card only marks a favourite now, and tapping a food opens it to edit",
-    "Today's meals have their own heading",
+    "Today's meals have their own heading, and the headings on Meals are smaller",
     "Meal cards no longer say how many people the meal is for. It's still on the Cook screen and in the meal itself",
     "Start now is only on the Cook screen. Tap Cook on a meal to open it there",
     "Make again replaces Cook again",

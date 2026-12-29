@@ -46,6 +46,10 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesStore.setWcagMode(enabled) }
     }
 
+    fun setShowMealtimes(show: Boolean) {
+        viewModelScope.launch { preferencesStore.setShowMealtimes(show) }
+    }
+
     fun setTimelineColour(slot: TimelineSlot, colour: TimelineColour) {
         viewModelScope.launch { preferencesStore.setTimelineColour(slot.name, colour.takeIf { it != slot.usualColour }?.name) }
     }
