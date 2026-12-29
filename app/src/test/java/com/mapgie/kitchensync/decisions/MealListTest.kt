@@ -138,7 +138,7 @@ class MealListTest {
         openTab("Past")
         screen.onNodeWithText("No past meals yet. Meals move here once their day is over.").assertIsDisplayed()
         openTab("Favourites")
-        screen.onNodeWithText("No favourites yet. Swipe a meal to the right to add it.").assertIsDisplayed()
+        screen.onNodeWithText("No favourites yet. Swipe a meal to the right, then tap Favourite.").assertIsDisplayed()
     }
 
     @Test

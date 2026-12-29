@@ -35,7 +35,7 @@ fun SwipeSubScreen(swipes: Map<SwipeList, SwipePair>, onChoose: (SwipeList, Swip
             Arrangement.spacedBy(Dimens.section),
         ) {
             SoftText(
-                "Swipe a card sideways to act on it without opening it. Choose Nothing to turn that swipe off. This is for this phone only.",
+                "Swipe a card sideways to uncover buttons, then tap one. Choose Nothing to turn that swipe off. This is for this phone only.",
                 Modifier.padding(horizontal = Dimens.page),
             )
             SwipeList.entries.forEach { list ->

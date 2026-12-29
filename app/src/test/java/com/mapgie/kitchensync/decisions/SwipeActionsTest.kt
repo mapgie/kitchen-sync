@@ -59,7 +59,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
-private const val SWIPES = "Swiping a card from the left makes it a favourite. Swiping it from the right is to edit it or make it again."
+private const val SWIPES = "Swiping a card from the left is to favourite it. Swiping it from the right is to edit it or make it again."
+private const val TAPPED = "A swipe only uncovers buttons. Nothing happens until one is tapped."
 private const val CONFIGURABLE = "What each swipe does can be chosen in Settings."
 
 /** Swipes the cards on the real Meals and Foods screens. */
@@ -109,18 +110,51 @@ class SwipeActionsTest {
         screen.waitForIdle()
     }
 
+    private fun tap(button: String) {
+        screen.onNodeWithText(button).performClick()
+        screen.waitForIdle()
+    }
+
     private fun left(name: String) = screen.onNodeWithText(name).getUnclippedBoundsInRoot().left
 
     @Test
     @Decision(SWIPES)
-    fun `swiping a meal right makes it a favourite, and again takes it off`() {
+    fun `swiping a meal right and tapping Favourite makes it one, and the same takes it off`() {
         meals()
         pull("Pie", 150f)
+        tap("Favourite")
         waitForFavourites("pie")
         screen.onNode(hasText("Pie") and hasContentDescription("Favourite")).assertIsDisplayed()
         assertEquals(16.dp, left("Pie"))
         pull("Pie", 150f)
+        tap("Remove")
         waitForFavourites()
+    }
+
+    @Test
+    @Decision(TAPPED)
+    fun `a swipe alone does nothing, however far it goes`() {
+        meals()
+        pull("Pie", 210f, from = 100f)
+        screen.onNodeWithText("Favourite").assertIsDisplayed().assertHeightIsAtLeast(44.dp)
+        assertEquals("It stays open", 16.dp + 92.dp, left("Pie"))
+        assertEquals(emptyList<String>(), favourites())
+        pull("Pie", -100f)
+        assertEquals(16.dp, left("Pie"))
+        assertEquals(emptyList<String>(), favourites())
+    }
+
+    @Test
+    @Decision(TAPPED)
+    fun `swiping a food does nothing until its button is tapped either`() {
+        foods()
+        pull("Peas", 210f, from = 100f)
+        screen.onNodeWithText("Favourite").assertIsDisplayed()
+        assertEquals(emptyList<String>(), favourites())
+        pull("Peas", -100f)
+        pull("Peas", -210f, from = 300f)
+        screen.onNodeWithText("Edit").assertIsDisplayed()
+        assertEquals(0, edits)
     }
 
     @Test
@@ -142,12 +176,14 @@ class SwipeActionsTest {
 
     @Test
     @Decision(SWIPES)
-    fun `swiping a food right makes it a favourite, and left edits it`() {
+    fun `swiping a food right is to favourite it, and left is to edit it`() {
         foods()
         pull("Peas", 150f)
+        tap("Favourite")
         waitForFavourites("peas")
         assertEquals(0, edits)
         pull("Peas", -150f)
+        tap("Edit")
         assertEquals("Peas", viewModel.foodDraft?.name)
         assertEquals(1, edits)
     }
@@ -155,8 +191,8 @@ class SwipeActionsTest {
     @Test
     fun `a short swipe, or one that something else takes over, does nothing`() {
         meals()
-        pull("Pie", 60f)
-        pull("Pie", -60f)
+        pull("Pie", 40f)
+        pull("Pie", -40f)
         pull("Pie", 150f) { cancel() }
         pull("Pie", -150f) { cancel() }
         assertEquals(emptyList<String>(), favourites())
@@ -190,7 +226,9 @@ class SwipeActionsTest {
         pull("Pie", -150f, from = 350f)
         assertEquals(emptyList<String>(), favourites())
         screen.onAllNodesWithText("Edit").assertCountEquals(0)
+        screen.onAllNodesWithText("Favourite").assertCountEquals(0)
         pull("Pie", 150f, from = 40f)
+        tap("Favourite")
         waitForFavourites("pie")
     }
 
@@ -263,6 +301,7 @@ class SwipeActionsTest {
     fun `the swipes do what's chosen, either way round`() {
         meals(SwipePair(left = SwipeAction.FAVOURITE, right = SwipeAction.EDIT_AND_MAKE_AGAIN))
         pull("Pie", -150f)
+        tap("Favourite")
         waitForFavourites("pie")
         pull("Pie", 150f)
         screen.onNodeWithText("Edit").assertIsDisplayed().performClick()
@@ -277,6 +316,7 @@ class SwipeActionsTest {
         assertEquals(16.dp, left("Pie"))
         screen.onNodeWithText("Pie").performTouchInput { up() }
         pull("Pie", 150f)
+        tap("Make again")
         screen.onNodeWithText("Cook today").assertExists()
     }
 
@@ -312,8 +352,8 @@ class SwipeActionsTest {
 
     @Test
     fun `an empty list of favourites says how to add one, with the swipes as they are`() {
-        assertEquals("No favourites yet. Swipe a meal to the right to add it.", SwipeList.MEALS.usual.noFavourites("a meal"))
-        assertEquals("No favourites yet. Swipe a food to the left to add it.", SwipePair(SwipeAction.FAVOURITE, SwipeAction.EDIT).noFavourites("a food"))
+        assertEquals("No favourites yet. Swipe a meal to the right, then tap Favourite.", SwipeList.MEALS.usual.noFavourites("a meal"))
+        assertEquals("No favourites yet. Swipe a food to the left, then tap Favourite.", SwipePair(SwipeAction.FAVOURITE, SwipeAction.EDIT).noFavourites("a food"))
         assertEquals("No favourites yet. Open a food and tap its heart to add it.", SwipePair(SwipeAction.EDIT, SwipeAction.NONE).noFavourites("a food"))
     }
 }

@@ -89,13 +89,14 @@ class FavouritesTest {
 
     @Test
     @Decision("Foods and meals can be made favourites.")
-    fun `swiping a food right makes it a favourite, and Favourites shows only those`() {
+    fun `swiping a food right and tapping Favourite makes it one, and Favourites shows only those`() {
         show(foods = true)
         screen.onNodeWithText("Favourites").performClick()
-        screen.onNodeWithText("No favourites yet. Swipe a food to the right to add it.").assertIsDisplayed()
+        screen.onNodeWithText("No favourites yet. Swipe a food to the right, then tap Favourite.").assertIsDisplayed()
         screen.onNodeWithText("Favourites").performClick()
 
         screen.onNodeWithText("Peas").performTouchInput { swipeRight() }
+        screen.onNodeWithText("Favourite").performClick()
         waitFor { saved.foods.single { it.id == "peas" }.favourite }
         screen.onNodeWithText("Favourites").performClick()
         waitFor { count("Chips") == 0 }
@@ -104,10 +105,11 @@ class FavouritesTest {
 
     @Test
     @Decision("Foods and meals can be made favourites.")
-    fun `swiping a meal right makes it a favourite, and Favourites shows only those, however old`() {
+    fun `swiping a meal right and tapping Favourite makes it one, and Favourites shows only those, however old`() {
         show(foods = false)
         screen.onNodeWithText("Past").performClick()
         screen.onNodeWithText("Tea").performTouchInput { swipeRight() }
+        screen.onNodeWithText("Favourite").performClick()
         waitFor { saved.meals.single { it.id == "tea" }.favourite }
         screen.onNodeWithText("Favourites").performClick()
         waitFor { count("Roast") == 0 }
