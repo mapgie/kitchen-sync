@@ -108,7 +108,7 @@ data class Meal(
     val log: Map<String, Int> = emptyMap(),
     /** Job key to the oven, counting from 0, it was done in. The plan keeps that food there. */
     val ovens: Map<String, Int> = emptyMap(),
-    /** How many more meals the leftovers will make. */
+    /** How many more meals the leftovers made. No longer asked or shown, but kept with the meals that have it. */
     val extra: Int = 0,
     val favourite: Boolean = false,
     /** Ids of [MealTag]s. One that isn't in the settings is kept, in case it only hasn't arrived yet. */

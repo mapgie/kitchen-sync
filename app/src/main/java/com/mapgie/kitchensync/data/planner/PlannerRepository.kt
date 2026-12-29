@@ -46,11 +46,6 @@ class PlannerRepository(private val dao: PlannerDocDao) {
 
     suspend fun deleteFood(id: String) = change(FOODS, id, PendingChange.Delete)
 
-    /** Remembers how many meals a pack made, without touching the rest of the food. */
-    suspend fun setPackLasts(foodId: String, meals: Int?) = change(
-        FOODS, foodId, PendingChange.Patch(buildJsonObject { put("lasts", meals?.let(::JsonPrimitive) ?: JsonPrimitive("")) }),
-    )
-
     /** Shares only the favourite, so it can't undo what the other phone changed in the same food. */
     suspend fun setFavouriteFood(id: String, favourite: Boolean) = change(FOODS, id, PendingChange.Patch(favouritePatch(favourite)))
 
@@ -66,8 +61,6 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     suspend fun deleteMeal(id: String) = change(MEALS, id, PendingChange.Delete)
 
     suspend fun setServe(mealId: String, serve: String) = patchMeal(mealId) { put("serve", serve) }
-
-    suspend fun setExtraMeals(mealId: String, extra: Int) = patchMeal(mealId) { put("extra", extra) }
 
     /**
      * Ticks jobs off, or takes the ticks away. A ticked job is done, so the time and oven the

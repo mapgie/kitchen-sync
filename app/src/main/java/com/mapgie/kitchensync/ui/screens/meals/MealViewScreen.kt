@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Edit
@@ -42,7 +40,7 @@ import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.MakeAgain
-import com.mapgie.kitchensync.ui.components.ScreenTitle
+import com.mapgie.kitchensync.ui.components.PinnedTitlePage
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
@@ -50,7 +48,6 @@ import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.degrees
-import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.screens.cook.PlanChart
@@ -71,17 +68,19 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
     val plan = remember(meal, data.foods, data.settings) { planMeal(meal, data.foods.associateBy { it.id }, data.settings) }
     val makeAgain = rememberMakeAgain(meal)
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            ScreenTitle(meal.name, underName = false) {
+        PinnedTitlePage(
+            meal.name, Modifier.weight(1f),
+            action = {
                 Row {
                     FavouriteButton(meal.name, meal.favourite, { viewModel.setFavouriteMeal(meal.id, it) })
                     IconButton({ viewModel.editMeal(meal); onEdit() }) { Icon(Icons.Outlined.Edit, contentDescription = "Edit ${meal.name}") }
                 }
-            }
+            },
+        ) {
             Column(Modifier.padding(Dimens.page), Arrangement.spacedBy(Dimens.section)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
                     Text("${dayText(meal.day(), today)}, serve at ${meal.serve}", style = MaterialTheme.typography.titleMedium)
-                    listOf(sizeText(meal, data.settings.kitchen, today), extraText(meal, today)).filter { it.isNotEmpty() }.forEach { Text(it) }
+                    sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it) }
                 }
                 Foods(data, meal)
                 Timeline(plan, degrees(data.settings.kitchen))

@@ -76,7 +76,6 @@ import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.daysText
-import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.groupIn
 import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.mealSections
@@ -241,7 +240,6 @@ private fun MealCard(
                     if (tag != null && colour != null && look.badges) TagBadge(tag.name, colour)
                 }
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                extraText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
                 FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
             }
         }

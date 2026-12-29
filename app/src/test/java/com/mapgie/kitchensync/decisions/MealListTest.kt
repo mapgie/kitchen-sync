@@ -38,12 +38,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
@@ -65,6 +67,7 @@ import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import com.mapgie.kitchensync.ui.theme.listCard
 import com.mapgie.kitchensync.ui.theme.listPage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -329,6 +332,54 @@ class MealListTest {
         val buttons = screen.onAllNodes(hasClickAction()).fetchSemanticsNodes()
             .map { (it.config.getOrNull(SemanticsProperties.Text) ?: it.config[SemanticsProperties.ContentDescription]).joinToString("") }
         assertEquals(listOf("Favourite Friday tea", "Edit Friday tea", "Make again…", "Close"), buttons)
+    }
+
+    private val longName = "Christmas dinner for the whole family and the neighbours"
+
+    /** Opens View on a meal with enough foods to scroll, at [font] times the usual text size. */
+    private fun viewLongMeal(font: Float = 1f, foods: Int = 40) {
+        runBlocking {
+            repeat(foods) { planner.saveFood(Food("f$it", "Food $it")) }
+            planner.addMeal(meal(longName, -1).copy(items = List(foods) { MealItem("f$it") }))
+        }
+        viewModel.viewingId = longName
+        screen.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) {
+                KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealViewScreen(it, viewModel, {}, {}, {}) } } }
+            }
+        }
+        screen.waitUntil(5_000) { screen.onAllNodesWithText("Foods").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun title() = screen.onNodeWithText(longName).assertIsDisplayed().getUnclippedBoundsInRoot()
+
+    private fun assertTitlePins() {
+        val full = title()
+        assertTrue("The page starts under its title", screen.onNodeWithText("serve at", substring = true).getUnclippedBoundsInRoot().top >= full.bottom)
+        screen.onNodeWithText("Food 39").performScrollTo()
+        val small = title()
+        assertTrue("$small", small.top >= 0.dp && small.bottom <= 64.dp && small.bottom - small.top < full.bottom - full.top)
+        screen.onNodeWithContentDescription("Favourite $longName").assertIsDisplayed()
+        screen.onNodeWithContentDescription("Edit $longName").assertIsDisplayed().performClick()
+        assertEquals(longName, viewModel.mealDraft?.name)
+        screen.onNodeWithText("serve at", substring = true).performScrollTo()
+        repeat(2) { screen.onRoot().performTouchInput { swipeDown(startY = height * .5f, endY = height * .8f) } }
+        screen.waitForIdle()
+        assertEquals(full, title())
+    }
+
+    @Test
+    @Decision("When a meal's View is scrolled, its name stays at the top.")
+    fun `a meal's name, heart and pen stay at the top of View, and take less room once it's scrolled`() {
+        viewLongMeal()
+        assertTitlePins()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp")
+    fun `a long name stays at the top on a small phone with large text too`() {
+        viewLongMeal(font = 2f)
+        assertTitlePins()
     }
 
     @Test

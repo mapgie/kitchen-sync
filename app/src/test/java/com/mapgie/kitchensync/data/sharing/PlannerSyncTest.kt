@@ -96,7 +96,7 @@ class PlannerSyncTest {
 
     @Test
     fun `a deleted food goes from both phones, even if it was being changed`() = sharing {
-        theirs.planner.setPackLasts("peas", 3)
+        theirs.planner.setFavouriteFood("peas", true)
         mine.planner.deleteFood("peas")
         mine.sync.sync(joining = false)
         theirs.sync.sync(joining = false)
