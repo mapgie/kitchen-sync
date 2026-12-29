@@ -9,9 +9,11 @@ import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.StartNow
+import com.mapgie.kitchensync.engine.peopleFor
 import com.mapgie.kitchensync.ui.theme.PlannerColors
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.begins
@@ -89,11 +91,23 @@ fun timesText(meal: Meal, plan: MealPlan, today: LocalDate): TimesText {
     return TimesText("$lead$start → ${meal.serve}", "${if (isToday) "Today, start" else "Start"} $start, serve ${meal.serve}, $long", short)
 }
 
-/** "For 4 people over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
+/** "3 adults, 2 children", leaving out whichever there are none of. */
+fun peopleText(people: People): String = listOfNotNull(
+    plural(people.adults, "adult", "adults").takeIf { people.adults > 0 },
+    plural(people.children, "child", "children").takeIf { people.children > 0 },
+).joinToString(", ")
+
+/** The line on the meal form that opens to change who it's for and how many days it lasts. */
+fun servingText(meal: Meal, kitchen: Kitchen): String = listOfNotNull(
+    peopleFor(meal, kitchen)?.let(::peopleText),
+    plural(meal.days, "day", "days").takeIf { meal.days > 1 },
+).joinToString(", ").ifEmpty { "How many people and days" }
+
+/** "For 3 adults, 2 children over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
 fun sizeText(meal: Meal, kitchen: Kitchen, today: LocalDate): String {
-    val people = meal.people ?: kitchen.people
+    val people = peopleFor(meal, kitchen)
     val days = daysText(meal, today)
-    return if (people == null) days else "For ${plural(people, "person", "people")} ${days.replaceFirst("Over", "over")}".trim()
+    return if (people == null) days else "For ${peopleText(people)} ${days.replaceFirst("Over", "over")}".trim()
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)

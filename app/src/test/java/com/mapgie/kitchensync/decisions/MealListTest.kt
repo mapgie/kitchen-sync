@@ -53,6 +53,7 @@ import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.SwipeAction
 import com.mapgie.kitchensync.data.model.SwipeList
@@ -397,8 +398,8 @@ class MealListTest {
     @Test
     @Decision("A meal's card doesn't say how many people it's for.")
     fun `a meal's card leaves out the number of people, but says if it lasts more than a day`() {
-        showMeals(meal("Pie", 1).copy(people = 2), meal("Stew", 2).copy(people = 4, days = 2))
-        screen.onAllNodes(hasText("people", substring = true)).assertCountEquals(0)
+        showMeals(meal("Pie", 1).copy(people = People(2)), meal("Stew", 2).copy(people = People(4), days = 2))
+        listOf("people", "adult").forEach { screen.onAllNodes(hasText(it, substring = true)).assertCountEquals(0) }
         screen.onNodeWithText("Over 2 days", substring = true).assertIsDisplayed()
     }
 

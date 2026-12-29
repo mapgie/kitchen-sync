@@ -1,17 +1,24 @@
 package com.mapgie.kitchensync.ui.screens.meals
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -27,7 +34,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Food
@@ -35,6 +44,7 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PrepWhen
 import com.mapgie.kitchensync.data.model.RestIn
@@ -45,9 +55,11 @@ import com.mapgie.kitchensync.ui.components.DayAndTime
 import com.mapgie.kitchensync.ui.components.FoodSummary
 import com.mapgie.kitchensync.ui.components.FormScreen
 import com.mapgie.kitchensync.ui.components.NumberInput
+import com.mapgie.kitchensync.ui.components.PeopleSteppers
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.Stepper
 import com.mapgie.kitchensync.ui.components.TextInput
 import com.mapgie.kitchensync.ui.components.ToggleChips
 import com.mapgie.kitchensync.ui.planner.Course
@@ -55,6 +67,7 @@ import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.kind
+import com.mapgie.kitchensync.ui.planner.servingText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
 
@@ -87,23 +100,7 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                 onDay = { change(meal.copy(date = it?.toString().orEmpty())) },
                 onServe = { change(meal.copy(serve = it)) },
             )
-        }
-        Section("How much are you making?", help = "More than 1 day means you’re cooking extra to eat as leftovers.") {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NumberInput(
-                    "How many people", meal.people?.toDouble(),
-                    { n -> change(meal.copy(people = n?.toInt()?.takeIf { it > 0 })) },
-                    Modifier.weight(1f),
-                    placeholder = kitchen.people?.let { "$it, as usual" } ?: "As the packs say",
-                    whole = true,
-                )
-                NumberInput(
-                    "How many days", meal.days.toDouble(),
-                    { n -> change(meal.copy(days = (n?.toInt() ?: 1).coerceIn(1, 14))) },
-                    Modifier.weight(1f),
-                    whole = true,
-                )
-            }
+            Serving(meal, kitchen, change)
         }
         Foods(data, meal, change, onNewFood)
         if (kitchen.appliances.size > 1) AppliancesForMeal(kitchen, meal, change)
@@ -123,6 +120,31 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                 listOf(null to "As set in Kitchen", RestIn.OVEN to "Next to the oven time", RestIn.OWN to "In a box of its own"),
                 { change(meal.copy(restIn = it)) }, Modifier.fillMaxWidth(),
             )
+        }
+    }
+}
+
+/** Who it's for and how many days it lasts, in one line until it's tapped, as most meals use the household size. */
+@Composable
+private fun Serving(meal: Meal, kitchen: Kitchen, change: (Meal) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .semantics { role = Role.Button; stateDescription = if (open) "Open" else "Closed" }
+                .clickable { open = !open }
+                .heightIn(min = 48.dp),
+            Arrangement.spacedBy(Dimens.related),
+            Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Group, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(servingText(meal, kitchen), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (open) {
+            PeopleSteppers(meal.people ?: kitchen.people ?: People()) { change(meal.copy(people = it)) }
+            Stepper("Days", meal.days, 1..14) { change(meal.copy(days = it)) }
+            SoftText("More than 1 day means you’re cooking extra to eat as leftovers.")
         }
     }
 }

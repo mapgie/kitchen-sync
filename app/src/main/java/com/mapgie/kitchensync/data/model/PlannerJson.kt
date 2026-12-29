@@ -87,7 +87,7 @@ object PlannerJson {
         serve = o.str("serve").ifEmpty { "16:00" },
         prep = prepWhen(o.str("prep")) ?: PrepWhen.BEFORE,
         restIn = restIn(o.str("restIn")),
-        people = o.positive("people")?.toInt(),
+        people = people(o),
         days = o.positive("days")?.toInt() ?: 1,
         items = o.objects("items").map {
             MealItem(
@@ -124,7 +124,7 @@ object PlannerJson {
                 plate = kitchen.positive("plate")?.roundToInt() ?: 5,
                 preheat = kitchen.positive("preheat")?.roundToInt() ?: 20,
                 fan = kitchen.flag("fan"),
-                people = kitchen.positive("people")?.toInt(),
+                people = people(kitchen),
                 restIn = restIn(kitchen.str("restIn")) ?: RestIn.OVEN,
             ),
         )
@@ -181,7 +181,7 @@ object PlannerJson {
         put("serve", meal.serve)
         put("prep", meal.prep.name.lowercase())
         put("restIn", meal.restIn?.name?.lowercase().orEmpty())
-        put("people", numberOrBlank(meal.people))
+        putPeople(meal.people)
         put("days", meal.days)
         put("items", itemsJson(meal.items))
         put("ticks", JsonObject(meal.ticks.mapValues { JsonPrimitive(it.value) }))
@@ -261,6 +261,22 @@ object PlannerJson {
 
     private fun indexes(ovens: Collection<Int>) = JsonArray(ovens.sorted().map(::JsonPrimitive))
 
+    /**
+     * "people" is adults and children together, as it was before children were counted, so a phone
+     * with an older version still makes the right amount.
+     */
+    private fun JsonObjectBuilder.putPeople(people: People?) {
+        val someone = people?.takeIf { it.total > 0 }
+        put("people", numberOrBlank(someone?.total))
+        put("children", numberOrBlank(someone?.children))
+    }
+
+    /** Something saved before children were counted has only adults. */
+    private fun people(o: JsonObject): People? = o.positive("people")?.toInt()?.takeIf { it > 0 }?.let { total ->
+        val children = (o.num("children")?.toInt() ?: 0).coerceIn(0, total)
+        People(total - children, children)
+    }
+
     private fun itemsJson(items: List<MealItem>) = JsonArray(items.map {
         buildJsonObject {
             put("food", it.food)
@@ -294,7 +310,7 @@ object PlannerJson {
             put("plate", k.plate)
             put("preheat", k.preheat)
             put("fan", k.fan)
-            put("people", numberOrBlank(k.people))
+            putPeople(k.people)
             put("restIn", k.restIn.name.lowercase())
         })
     }
