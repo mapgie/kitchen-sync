@@ -217,6 +217,9 @@ When a branch is protected against force push and upstream has moved on, `git re
 **A colour scheme's defaults depend on how it was built, not on how dark it looks**
 To tell whether a theme had set its own card colours, `withOwnGrounds()` compared them with Material's light or dark defaults, chosen by the background's brightness. A custom theme can put a dark background in a light scheme, so its untouched light cards looked deliberate and stayed. Compare with both sets of defaults, and test custom themes with backgrounds that don't match their mode.
 
+**When two answers score the same, say which one wins**
+`minBy` keeps the first of equal scores, so carrots at 180°C and potatoes at 200°C sharing an oven got whichever temperature belonged to the food listed first, and adding foods in another order changed the plan. Where a tie is likely, choose the winner on purpose and test it with the list in both orders.
+
 **A parameter present in a function signature but never forwarded at the call site**
 A function may accept a flag (`wcag: Boolean = false`) and correctly wire it through internally, yet if the call site omits it the flag silently takes its default for every caller. Function signature looks correct, internal logic looks correct — only the gap between them is wrong. This is especially common in theming chains, feature flags, and composable parameter cascades where defaults mask the omission. When adding a parameter to a shared function, grep all call sites and verify each one explicitly passes the new argument.
 

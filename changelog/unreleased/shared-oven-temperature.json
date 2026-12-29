@@ -1,0 +1,12 @@
+{
+  "bump": "minor",
+  "added": [
+    "When foods share an oven but want different temperatures, Cook asks how hot it should be before you start. It suggests the hottest and shows what each choice does to the other foods."
+  ],
+  "changed": [
+    "Food in an oven that isn't at its own temperature now gets a new time to suit, up to 20°C either way. Meat, fish and food that rests are never given less time on an estimate."
+  ],
+  "fixed": [
+    "The temperature of a shared oven no longer depends on which food you added to the meal first."
+  ]
+}

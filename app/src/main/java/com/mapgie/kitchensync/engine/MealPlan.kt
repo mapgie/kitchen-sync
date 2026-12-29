@@ -91,7 +91,15 @@ data class PlanBar(
 )
 
 /** [temp] is what to set this oven to, which isn't the food's own temperature when only one of them is for a fan oven. */
-data class PlannedOven(val name: String, val trays: Int, val temp: Double?, val fan: Boolean = true)
+data class PlannedOven(
+    val name: String, val trays: Int, val temp: Double?, val fan: Boolean = true,
+    /** Ids of the foods that bake in it. */
+    val foods: List<String> = emptyList(),
+    /** [temp] as the foods have it. */
+    val foodTemp: Double? = null,
+    /** Set when the foods in it want different temperatures. */
+    val shared: SharedOven? = null,
+)
 
 data class PrepJob(val key: String, val name: String, val what: String, val minutes: Int, val raw: Boolean, val food: String)
 

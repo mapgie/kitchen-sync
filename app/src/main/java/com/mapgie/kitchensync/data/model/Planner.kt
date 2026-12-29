@@ -118,6 +118,11 @@ data class Meal(
     val ovens: Map<String, Int> = emptyMap(),
     /** Appliances, counting from 0, that this meal does without. */
     val leaveOut: Set<Int> = emptySet(),
+    /**
+     * What to set an oven to when its foods want different temperatures, as the foods have it. The key is their ids,
+     * sorted and joined with "|". An oven that has been heated or filled is here too, so that it stays as it was.
+     */
+    val ovenTemps: Map<String, Double> = emptyMap(),
     /** How many more meals the leftovers made. No longer asked or shown, but kept with the meals that have it. */
     val extra: Int = 0,
     val favourite: Boolean = false,
@@ -125,7 +130,7 @@ data class Meal(
     val tags: List<String> = emptyList(),
 ) {
     /** The same plan with nothing done yet, for cooking it from the beginning. */
-    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0)
 
     /** The same meal when the kitchen's list changes. [now] gives an appliance's new place, or null when it has gone. */
     fun withAppliancesMoved(now: (Int) -> Int?) = copy(
