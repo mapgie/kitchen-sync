@@ -104,7 +104,7 @@ class MealListTest {
     private fun showMeals(vararg meals: Meal) {
         runBlocking { meals.forEach { planner.addMeal(it) } }
         screen.setContent {
-            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}) } } }
+            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}, {}) } } }
         }
         screen.waitUntil(5_000) { screen.onAllNodes(hasText("Upcoming")).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -136,7 +136,18 @@ class MealListTest {
     }
 
     @Test
+    fun `with no foods or meals, Upcoming offers to add a food`() {
+        showMeals()
+        screen.onNodeWithText("Your meals will show up here").assertIsDisplayed()
+        screen.onNodeWithText("Add a food").assertIsDisplayed()
+        openTab("Past")
+        screen.waitUntil(5_000) { screen.onAllNodesWithText("Add a food").fetchSemanticsNodes().isEmpty() }
+        screen.onNodeWithText("No past meals yet", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `an empty tab says why`() {
+        runBlocking { planner.saveFood(Food("peas", "Peas")) }
         showMeals()
         screen.onNodeWithText("Nothing planned yet. Plan a meal and choose its day.").assertIsDisplayed()
         openTab("Past")
@@ -168,7 +179,7 @@ class MealListTest {
     fun `the tabs' names fit on a small phone with double-size text`() {
         screen.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
-                KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}) } } }
+                KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}, {}) } } }
             }
         }
         screen.waitUntil(5_000) { screen.onAllNodes(isTab).fetchSemanticsNodes().isNotEmpty() }
@@ -203,7 +214,7 @@ class MealListTest {
         var swipes by mutableStateOf(SwipeList.MEALS.usual)
         runBlocking { planner.addMeal(meal("Pie", 1)) }
         screen.setContent {
-            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}, swipes) } } }
+            KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}, {}, swipes) } } }
         }
         screen.waitUntil(5_000) { screen.onAllNodesWithText("Pie").fetchSemanticsNodes().isNotEmpty() }
         listOf(SwipeList.MEALS.usual, SwipePair(SwipeAction.NONE, SwipeAction.NONE)).forEach {
@@ -282,7 +293,7 @@ class MealListTest {
             view = LocalView.current
             KitchenSyncTheme {
                 scheme = MaterialTheme.colorScheme
-                Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}) } }
+                Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}, {}) } }
             }
         }
         screen.waitUntil(5_000) { screen.onAllNodesWithText("Pie").fetchSemanticsNodes().isNotEmpty() }
@@ -417,7 +428,7 @@ class MealListTest {
             view = LocalView.current
             KitchenSyncTheme {
                 scheme = MaterialTheme.colorScheme
-                Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}) } }
+                Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}, {}) } }
             }
         }
         screen.waitUntil(5_000) { screen.onAllNodesWithText("Pie").fetchSemanticsNodes().isNotEmpty() }

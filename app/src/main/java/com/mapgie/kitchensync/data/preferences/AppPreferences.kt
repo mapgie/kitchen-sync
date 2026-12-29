@@ -50,6 +50,8 @@ data class AppPreferences(
     val timelinePatternsOff: Set<String> = emptySet(),
     /** What swiping a card does. */
     val swipes: Map<SwipeList, SwipePair> = SwipeList.entries.associateWith { it.usual },
+    /** Set once someone chooses to skip the welcome. */
+    val welcomed: Boolean = false,
     // Add more user-configurable preferences here
 ) {
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
@@ -93,6 +95,7 @@ class AppPreferencesStore(private val context: Context) {
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
         val TIMELINE_PATTERNS        = stringSetPreferencesKey("timeline_patterns")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
+        val WELCOMED                 = booleanPreferencesKey("welcomed")
         val TIMELINE_PATTERNS_OFF    = stringSetPreferencesKey("timeline_patterns_off")
     }
 
@@ -116,6 +119,7 @@ class AppPreferencesStore(private val context: Context) {
             timelinePatternsOn        = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
             timelinePatternsOff       = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
             swipes                    = SwipeList.entries.associateWith { it.saved(prefs[Keys.swipe(it, SwipeDirection.LEFT)], prefs[Keys.swipe(it, SwipeDirection.RIGHT)]) },
+            welcomed                  = prefs[Keys.WELCOMED] ?: false,
         )
     }
 
@@ -152,6 +156,10 @@ class AppPreferencesStore(private val context: Context) {
                 prefs[Keys.SESSION_URL] = url
             }
         }
+    }
+
+    suspend fun setWelcomed(welcomed: Boolean) {
+        context.prefsDataStore.edit { it[Keys.WELCOMED] = welcomed }
     }
 
     suspend fun setTheme(theme: String) {

@@ -1,0 +1,10 @@
+{
+  "bump": "minor",
+  "added": [
+    "Opening the app with nothing in it now welcomes you, and helps you set up your kitchen, join a shared one or open a saved copy. You can skip it",
+    "Cook shows three steps to your first meal, and ticks them off as you go"
+  ],
+  "changed": [
+    "Foods and Meals say how to get started while they're empty"
+  ]
+}

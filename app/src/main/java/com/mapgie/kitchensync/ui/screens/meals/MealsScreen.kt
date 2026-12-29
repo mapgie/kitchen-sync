@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +55,7 @@ import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.data.model.SwipePair
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.CardDeeds
+import com.mapgie.kitchensync.ui.components.EmptyTab
 import com.mapgie.kitchensync.ui.components.FavouriteMark
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.ScreenTitle
@@ -89,6 +91,7 @@ fun MealsScreen(
     onEdit: () -> Unit,
     onView: () -> Unit,
     onCook: () -> Unit,
+    onNewFood: () -> Unit,
     swipes: SwipePair = SwipeList.MEALS.usual,
 ) {
     val today = LocalDate.now()
@@ -117,12 +120,27 @@ fun MealsScreen(
                 // However old, as a favourite is often a past meal to make again
                 MealTab.FAVOURITES -> data.meals.filter { it.favourite } to swipes.noFavourites("a meal")
             }
+            // Upcoming then has a filled button of its own
+            val needsFood = page == MealTab.UPCOMING.ordinal && data.foods.isEmpty() && data.meals.isEmpty()
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.page)) {
-                item { ScreenTitle("Meals") { Button(onClick = { viewModel.newMeal(); onEdit() }) { Text("Plan a meal") } } }
+                item {
+                    ScreenTitle("Meals") {
+                        val plan = { viewModel.newMeal(); onEdit() }
+                        if (needsFood) OutlinedButton(plan) { Text("Plan a meal") } else Button(plan) { Text("Plan a meal") }
+                    }
+                }
                 viewModel.mealDraft?.let { draft ->
                     item { UnsavedCard("a meal", draft.name, onEdit, inList, MaterialTheme.colorScheme.listCard) }
                 }
-                if (meals.isEmpty()) item { SoftText(none, inList) }
+                if (needsFood) {
+                    item {
+                        EmptyTab("Your meals will show up here", "A meal is made from your foods, so add at least one of those first.", Modifier.fillParentMaxHeight(.7f)) {
+                            Button(onNewFood) { Text("Add a food") }
+                        }
+                    }
+                } else if (meals.isEmpty()) {
+                    item { SoftText(none, inList) }
+                }
                 items(meals, key = { it.id }) { Card(it) }
             }
         }
