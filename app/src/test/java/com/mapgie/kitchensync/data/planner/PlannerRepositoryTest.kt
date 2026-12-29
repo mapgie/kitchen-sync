@@ -1,6 +1,7 @@
 package com.mapgie.kitchensync.data.planner
 
 import com.mapgie.kitchensync.data.db.entities.PlannerDoc
+import com.mapgie.kitchensync.data.model.Appliance
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
@@ -8,13 +9,13 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
-import com.mapgie.kitchensync.data.model.Oven
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.decisions.Decision
 import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.planMeal
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -22,7 +23,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.time.LocalDateTime
 
 class PlannerRepositoryTest {
     @get:Rule
@@ -76,7 +76,7 @@ class PlannerRepositoryTest {
         repository.saveSettings(
             PlannerSettings(
                 methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN)),
-                kitchen = Kitchen(ovens = listOf(Oven("Oven 1"), Oven("Oven 2"))),
+                kitchen = Kitchen(appliances = listOf(Appliance("Oven 1"), Appliance("Oven 2"))),
             ),
         )
         repository.saveFood(Food("pie", "Pie", cook = listOf(CookStep("oven", 40.0, temp = "180"))))
@@ -118,15 +118,33 @@ class PlannerRepositoryTest {
 
     @Test
     fun `saving settings keeps what a newer version added, and still lets things be taken away`() = runBlocking {
-        val newer = """{"tagIn":{"roast":"type"},"dishwasher":"yes","kitchen":{"ovens":[{"name":"Main","trays":2}],"microwave":"0","smoker":"2"}}"""
+        val newer = """{"tagIn":{"roast":"type"},"dishwasher":"yes","kitchen":{"ovens":[{"name":"Main","trays":2}],"smoker":"2"}}"""
         dao.upsert(listOf(PlannerDoc("settings", "main", newer)))
         val settings = data().settings
-        repository.saveSettings(settings.copy(tagIn = emptyMap(), kitchen = settings.kitchen.copy(microwaveInOven = null)))
+        repository.saveSettings(settings.copy(tagIn = emptyMap(), kitchen = settings.kitchen.copy(appliances = settings.kitchen.appliances.take(1))))
 
         assertEquals(emptyMap<String, String>(), data().settings.tagIn)
-        assertEquals(null, data().settings.kitchen.microwaveInOven)
+        assertEquals(listOf("Main"), data().settings.kitchen.appliances.map { it.name })
         val shared = (pending("main") as PendingChange.Set).data.toString()
         assertTrue(shared, """"dishwasher":"yes"""" in shared && """"smoker":"2"""" in shared)
+    }
+
+    @Test
+    fun `meals keep the appliances they chose when one is taken out of the kitchen`() = runBlocking {
+        val ovens = listOf("Old", "Main", "Small").map { Appliance(it) }
+        repository.saveSettings(PlannerSettings(kitchen = Kitchen(ovens)))
+        repository.addMeal(
+            Meal("tea", "Tea", items = listOf(MealItem("pie", oven = 3), MealItem("tart", oven = 1)), ovens = mapOf("pie-c0" to 2, "tart-c0" to 0), leaveOut = setOf(0, 1)),
+        )
+        repository.addMeal(Meal("lunch", "Lunch"))
+        dao.upsert(dao.docs.value.map { it.copy(pending = null) })
+
+        repository.saveKitchen(PlannerSettings(kitchen = Kitchen(ovens.drop(1))), was = listOf(1, 2))
+        val tea = data().meals.single { it.id == "tea" }
+        assertEquals(listOf(2, null), tea.items.map { it.oven })
+        assertEquals(mapOf("pie-c0" to 1), tea.ovens)
+        assertEquals(setOf(0), tea.leaveOut)
+        assertEquals("a meal that chose nothing isn't touched", null, pending("lunch"))
     }
 
     @Test

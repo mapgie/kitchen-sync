@@ -1,9 +1,12 @@
 package com.mapgie.kitchensync.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,6 +20,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +34,30 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.PillShape
+
+/** Things that can each be on or off, side by side. The ones that are on are filled and ticked. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> ToggleChips(options: List<Pair<T, String>>, on: Set<T>, onChange: (Set<T>) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    FlowRow(modifier, Arrangement.spacedBy(Dimens.related)) {
+        options.forEach { (option, label) ->
+            val isOn = option in on
+            FilterChip(
+                isOn, { onChange(if (isOn) on - option else on + option) }, { Text(label) },
+                leadingIcon = if (isOn) ({ Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp)) }) else null,
+                shape = PillShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    labelColor = scheme.onSurface,
+                    selectedContainerColor = scheme.primaryContainer,
+                    selectedLabelColor = scheme.onPrimaryContainer,
+                    selectedLeadingIconColor = scheme.onPrimaryContainer,
+                ),
+                border = BorderStroke(if (isOn) 1.5.dp else 1.dp, if (isOn) scheme.primary else scheme.outline),
+            )
+        }
+    }
+}
 
 /** Two or three choices side by side in one pill. The chosen one is filled and ticked. */
 @Composable

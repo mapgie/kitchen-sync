@@ -54,6 +54,7 @@ import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.drawnSpans
 import com.mapgie.kitchensync.ui.components.BarSwatch
 import com.mapgie.kitchensync.ui.components.drawTimelineBar
+import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.theme.ChartColors
@@ -77,7 +78,7 @@ private val SHORTEST_PREP = 14.dp
  * @param now minutes before serving, for the line showing the time now, or null to leave it off.
  */
 @Composable
-fun PlanChart(plan: MealPlan, degrees: String, now: Int?, selected: PlanBar?, onSelect: (PlanBar?) -> Unit) {
+fun PlanChart(plan: MealPlan, now: Int?, selected: PlanBar?, onSelect: (PlanBar?) -> Unit) {
     val colours = LocalChartColors.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         plan.chartBoxes().forEach { (group, oven, rows) ->
@@ -91,7 +92,7 @@ fun PlanChart(plan: MealPlan, degrees: String, now: Int?, selected: PlanBar?, on
                     BarGroup.SIDE -> "Waiting and resting"
                     BarGroup.TOP -> "Hob, grill and microwave"
                     BarGroup.OVEN -> plan.ovens.getOrNull(oven ?: 0)
-                        ?.let { "${it.name}: ${numberText(it.temp)}$degrees" } ?: "Oven"
+                        ?.let { "${it.name}: ${numberText(it.temp)}${degrees(it.fan)}" } ?: "Oven"
                 }
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 rows.forEach { ChartRow(it.name, it.bars, plan, now, selected, onSelect) }

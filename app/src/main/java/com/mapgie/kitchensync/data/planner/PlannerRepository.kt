@@ -133,6 +133,16 @@ class PlannerRepository(private val dao: PlannerDocDao) {
             PendingChange.Set(if (saved == null) PlannerJson.toJson(settings) else PlannerJson.toJson(settings, saved))
         }
 
+    /** Saves the kitchen. [was] is the place each appliance had before, or null for a new one, so meals keep the ones they chose. */
+    suspend fun saveKitchen(settings: PlannerSettings, was: List<Int?>) {
+        val meals = data.first().meals
+        saveSettings(settings)
+        meals.forEach { meal ->
+            val after = meal.withAppliancesMoved { n -> was.indexOf(n).takeIf { it >= 0 } }
+            if (after != meal) change(MEALS, meal.id, PendingChange.Patch(PlannerJson.appliancePatch(meal, after)))
+        }
+    }
+
     /** Adds everything in [data]. Foods and meals with the same id are replaced; others stay. */
     suspend fun import(data: PlannerData) = dao.changeAll { docs ->
         val incoming = data.foods.map { imported(FOODS, it.id, PlannerJson.toJson(it)) } +

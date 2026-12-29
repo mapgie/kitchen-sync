@@ -1,7 +1,7 @@
 package com.mapgie.kitchensync.engine
 
+import com.mapgie.kitchensync.data.model.Appliance
 import com.mapgie.kitchensync.data.model.CookStep
-import com.mapgie.kitchensync.data.model.Oven
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -24,10 +24,10 @@ internal class Tray(val key: String) {
 internal data class Span(val from: Int, val to: Int)
 
 /**
- * Grilling or microwaving inside [oven], which can't bake while that's going on. [span] is a first guess,
- * and it could be up to [slack] minutes earlier.
+ * Grilling or microwaving that has to be inside one of [ovens], which can't bake while that's going on.
+ * [span] is a first guess, and it could be up to [slack] minutes earlier.
  */
-internal class InsideUse(val oven: Int, val span: Span, val slack: Int)
+internal class InsideUse(val ovens: List<Int>, val span: Span, val slack: Int)
 
 internal fun Span.overlaps(other: Span) = from > other.to && other.from > to
 
@@ -42,31 +42,40 @@ internal fun overfullMinutes(spans: List<Span>, room: Int): Int {
  * Picks an oven for every tray that doesn't have one, and a temperature for every oven.
  * Not baking in an oven while it's grilling or microwaving counts most, then the right temperature,
  * then room on the shelves. An oven to use last gets food only when one of those would suffer without it,
- * and never food that rests afterwards.
+ * and never food that rests afterwards. Only ovens in [allowed] are picked.
  *
  * Sets [Tray.oven], and returns each oven's temperature, or null for one that isn't used.
  */
-internal fun chooseOvens(trays: List<Tray>, ovens: List<Oven>, inside: List<InsideUse> = emptyList(), preheat: Int = 0): List<Double?> {
+internal fun chooseOvens(
+    everything: List<Tray>,
+    ovens: List<Appliance>,
+    allowed: List<Int> = ovens.indices.toList(),
+    inside: List<InsideUse> = emptyList(),
+    preheat: Int = 0,
+): List<Double?> {
+    // With nowhere to go, only what's in an oven already has one
+    val trays = if (allowed.isEmpty()) everything.filter { it.oven != null } else everything
     if (trays.isEmpty() || ovens.isEmpty()) return ovens.map { null }
+    fun score(pick: IntArray) = scoreOvens(trays, ovens, pick, allowed, inside, preheat)
 
-    val pick = IntArray(trays.size) { trays[it].oven ?: 0 }
+    val pick = IntArray(trays.size) { trays[it].oven ?: allowed.first() }
     val free = trays.indices.filter { trays[it].oven == null }
     var best: OvenChoice? = null
 
-    val combinations = ovens.size.toDouble().pow(free.size)
+    val combinations = allowed.size.toDouble().pow(free.size)
     if (combinations <= MAX_COMBINATIONS) {
         for (k in 0 until combinations.toInt()) {
             var rest = k
-            free.forEach { pick[it] = rest % ovens.size; rest /= ovens.size }
-            val choice = scoreOvens(trays, ovens, pick, inside, preheat)
+            free.forEach { pick[it] = allowed[rest % allowed.size]; rest /= allowed.size }
+            val choice = score(pick)
             if (best == null || choice.cost < best.cost - EPSILON) best = choice
         }
     } else {
         // Too many ways to try them all, so settle one tray at a time.
         free.forEach { i ->
-            pick[i] = ovens.indices.minBy { n -> pick[i] = n; scoreOvens(trays, ovens, pick, inside, preheat).cost }
+            pick[i] = allowed.minBy { n -> pick[i] = n; score(pick).cost }
         }
-        best = scoreOvens(trays, ovens, pick, inside, preheat)
+        best = score(pick)
     }
 
     val chosen = checkNotNull(best)
@@ -86,9 +95,12 @@ private const val INSIDE_COST = 6.0
 
 private class OvenChoice(val cost: Double, val temps: List<Double?>, val pick: IntArray)
 
-private fun scoreOvens(trays: List<Tray>, ovens: List<Oven>, pick: IntArray, inside: List<InsideUse>, preheat: Int): OvenChoice {
+private fun scoreOvens(
+    trays: List<Tray>, ovens: List<Appliance>, pick: IntArray, allowed: List<Int>, inside: List<InsideUse>, preheat: Int,
+): OvenChoice {
     var cost = 0.0
-    val someLast = ovens.any { it.last } && !ovens.all { it.last }
+    val someLast = allowed.any { ovens[it].last } && !allowed.all { ovens[it].last }
+    val hot = arrayOfNulls<Span>(ovens.size)
     val temps = ovens.mapIndexed { n, oven ->
         val mine = trays.filterIndexed { i, _ -> pick[i] == n }
         if (mine.isEmpty()) return@mapIndexed null
@@ -112,11 +124,11 @@ private fun scoreOvens(trays: List<Tray>, ovens: List<Oven>, pick: IntArray, ins
             if (over > 0) cost += LAST_COST
             if (oven.last) cost += mine.sumOf { if (it.joint) LAST_WITH_JOINT_COST else LAST_COST }
         }
-        val hot = Span(spans.maxOf { it.from } + preheat, spans.minOf { it.to })
-        cost += INSIDE_COST * inside.count { use ->
-            use.oven == n && (0..use.slack).all { hot.overlaps(Span(use.span.from + it, use.span.to + it)) }
-        }
+        hot[n] = Span(spans.maxOf { it.from } + preheat, spans.minOf { it.to })
         temp
+    }
+    cost += INSIDE_COST * inside.count { use ->
+        use.ovens.all { n -> (0..use.slack).all { hot[n]?.overlaps(Span(use.span.from + it, use.span.to + it)) == true } }
     }
     return OvenChoice(cost, temps, pick.copyOf())
 }

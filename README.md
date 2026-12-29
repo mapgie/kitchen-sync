@@ -36,10 +36,10 @@ install the release, and choose that file there.
 The app has no foods in it yet, so the first meal takes the longest. Foods are saved for
 next time.
 
-1. **Describe your kitchen.** In **Settings > Kitchen**, set your ovens, how many trays
-   each holds, and your hob rings. Choose whether your temperatures are for a fan oven.
-   For a combination microwave oven, add it as an oven, then set **Grill** and **Microwave**
-   to be inside it. Tick **Use this oven last** on any oven you'd rather keep for overflow.
+1. **Describe your kitchen.** In **Settings > Kitchen**, add your appliances and remove any
+   you don't have. Open each one to say what you use it for, how many trays or rings it has,
+   and whether an oven has a fan. A combination oven is one appliance that bakes, grills and
+   microwaves. Then choose whether the temperatures on your foods are for a fan oven.
 2. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
    temperature on the pack are enough to begin with. For each cooking step, choose the
    **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or

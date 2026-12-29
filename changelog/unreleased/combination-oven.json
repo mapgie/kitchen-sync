@@ -1,11 +1,17 @@
 {
   "bump": "minor",
   "added": [
-    "Settings, Kitchen: say if your microwave is inside one of your ovens, as in a combination oven. The plan then uses it for one thing at a time (oven, grill or microwave), and tells you when it can't.",
-    "Settings, Kitchen: mark an oven \"Use this oven last\" to keep it for when the others are full or at the wrong temperature. Food that rests, such as a roast, stays in the others."
+    "Settings, Kitchen is now a list of your appliances. Add or remove ovens, hobs, grills, microwaves and combination ovens, and choose what each one is used for. Your saved kitchen carries over.",
+    "Combination ovens: the plan uses one for one thing at a time (oven, grill or microwave), and tells you when it can't.",
+    "More than one grill or microwave: the plan uses a separate one first, then one inside an oven that's free.",
+    "Mark an oven \"Use last\" to keep it for when the others are full or at the wrong temperature. Food that rests, such as a roast, stays in the others.",
+    "Mark an appliance \"Out of use\" when it breaks. The plan works around it and its setup is kept. To leave one out of a single meal, use Appliances for this meal.",
+    "Say whether each oven has a fan. The plan changes a food's temperature by 20°C for an oven of the other kind.",
+    "The plan warns you when a food needs something your kitchen doesn't have, such as a microwave."
   ],
   "changed": [
-    "If your grill is inside an oven, the plan now tries to grill when that oven isn't in use, instead of only warning you."
+    "If your grill is inside an oven, the plan now tries to grill when that oven isn't in use, instead of only warning you.",
+    "Smaller boxes for short numbers in Settings, Kitchen."
   ],
   "fixed": [
     "Saving settings on a phone no longer wipes settings added by a newer version of the app on another phone."

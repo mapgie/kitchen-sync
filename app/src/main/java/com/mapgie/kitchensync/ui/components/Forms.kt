@@ -1,6 +1,7 @@
 package com.mapgie.kitchensync.ui.components
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
@@ -48,8 +51,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -57,6 +62,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.theme.Dimens
@@ -141,6 +147,35 @@ fun NumberInput(
         keyboardOptions = KeyboardOptions(keyboardType = if (whole) KeyboardType.Number else KeyboardType.Decimal),
         modifier = modifier,
     )
+}
+
+/** A short whole number in a small box after its name, so several can share a row. Out of range is kept in range; blank changes nothing. */
+@Composable
+fun SmallNumber(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    var text by rememberSaveable { mutableStateOf("$value") }
+    LaunchedEffect(value) { if (text.toIntOrNull()?.coerceIn(range) != value && text.isNotEmpty()) text = "$value" }
+    Row(modifier.heightIn(min = 48.dp), Arrangement.spacedBy(Dimens.related), Alignment.CenterVertically) {
+        // Its name is read out with the box instead
+        Text(label, Modifier.weight(1f, fill = false).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyLarge)
+        BasicTextField(
+            value = text,
+            onValueChange = { typed ->
+                text = typed.filter(Char::isDigit).take(3)
+                text.toIntOrNull()?.let { onChange(it.coerceIn(range)) }
+            },
+            modifier = Modifier.width(56.dp).semantics { contentDescription = label },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorationBox = { field ->
+                Box(
+                    Modifier.heightIn(min = 44.dp).border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall),
+                    Alignment.Center,
+                ) { field() }
+            },
+        )
+    }
 }
 
 /** Pick one of [options], each a value and its name. [onAddNew] adds an "Add new" row at the end. */
