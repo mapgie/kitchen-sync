@@ -1,6 +1,8 @@
 package com.mapgie.kitchensync.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,6 +18,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.ui.theme.Dimens
@@ -51,13 +54,18 @@ fun FavouritesChip(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier 
         Icon(Icons.Default.FavoriteBorder, contentDescription = null, Modifier.size(18.dp))
     }
 
-/** A filter with a fill of its own, for the main ways to narrow a list. [icon], if there is one, gives way to a tick when it's on. On a card, where the fill hardly shows, it needs [outlined]. */
+/** A chip with a fill of its own, for the main ways to narrow a list and for labels. [icon], if there is one, gives way to a tick when it's on, unless [keepIcon] has it stay beside the tick. On a card, where the fill hardly shows, it needs [outlined]. */
 @Composable
-fun FilledFilterChip(on: Boolean, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, outlined: Boolean = false, icon: (@Composable () -> Unit)? = null) {
+fun FilledFilterChip(on: Boolean, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, outlined: Boolean = false, keepIcon: Boolean = false, icon: (@Composable () -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     FilterChip(
         on, onClick, { Text(label) }, modifier,
-        leadingIcon = if (on) ({ Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp)) }) else icon,
+        leadingIcon = if (!on) icon else ({
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.line), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp))
+                if (keepIcon) icon?.invoke()
+            }
+        }),
         shape = PillShape,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = scheme.surfaceContainerHigh,

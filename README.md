@@ -57,6 +57,8 @@ with you, choose **Join a kitchen someone shares** instead
    add the foods. For a party or batch cooking, tap the line that says how many people it's
    for and change it for that meal. Change **Day** to plan ahead: it waits under **Upcoming**, and
    moves to **Past** once its day is over.
+   To label meals breakfast, lunch, dinner or snack, turn on **Show mealtime indicators** in
+   **Settings > Appearance**.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. To cook before or after the time you planned, choose
    **Start now** there, and every time moves so that the first step is now. If you run
@@ -80,6 +82,21 @@ has **View**, which shows its foods, Timeline and steps, and what was ticked. Ta
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an
 oven or a hob ring.
+
+### Meal tags and colours
+
+Meals can have tags of their own, separate from the ones on foods. In **Settings > Meal tags**,
+add a tag category, such as Cuisine or Season, and the tags in it. **Tags** then appears when you
+plan or edit a meal. If two phones share your meals, update Kitchen Sync on both before you make
+tags, because an older version can remove them.
+
+These are in **Settings > Appearance**. They're all off to start with, and each phone has its own:
+
+- **Colour meals by tag** gives the date on each meal the colour of its tag. Pick which tag
+  category to use. If a meal has more than one of its tags, the one highest in the list counts.
+- **Show the tag on each meal** appears once that is on, and adds the tag's name as a small badge.
+- **Show cooking time dots** adds a dot by each meal's length, from green for quick to dark red
+  for 2 hours or more.
 
 ### Timers
 
@@ -234,6 +251,7 @@ These checks run on every pull request:
 
 - **Colours:** `WcagContrastTest` reads the real palettes and the timeline on the Cook screen, and fails if text is too close to its background. With "WCAG accessible colours" on, text has to reach 7:1 in every built-in palette and in custom themes.
 - **Not colour alone:** with that setting on, every bar on the timeline also has its own pattern, and its name above it. `TimelineLookTest` and `BarLabelsTest` fail if two share one, and `TimelineBarsTest` checks the names are drawn.
+- **Meal tags:** with the same setting on, each tag colour has its own fine pattern. `MealColoursTest` checks it's drawn, and `WcagContrastTest` checks the text on it and the steps between the cooking time dots.
 - **Screen readers:** `a11y_check.py` will fail if any `.clickable {}` or `.combinedClickable {}` modifier lacks a `.semantics { role = Role.* }` declaration in the same modifier chain.
 
 `a11y_check.py` is shared by a few apps, so it lives in [android-Actions](https://github.com/mapgie/android-Actions). To run it yourself, clone that beside this repository:

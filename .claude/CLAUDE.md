@@ -98,6 +98,7 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 - `MaterialTheme.colorScheme.error` is reserved for genuine errors and destructive confirmations — do not repurpose for general UI states
 - All colour-coded states must also communicate via shape or label (not colour alone) — the Blue & Orange theme exists for red-green colour blindness (~9% of users)
 - With "WCAG accessible colours" on (`LocalBeyondColour`), nothing may rely on colour at all, even where it's only reinforcing. Each bar on the timeline is a `TimelineSlot` with its own colour and `BarPattern`, chosen in Settings > Timeline (`TimelineLook`, kept on the phone); only preheating, waiting and resting start with a pattern, and in this mode every bar does, and its name (`BarKind.title`) always shows above it there. A new `BarKind` needs a slot, a pattern and a name. An outline on a bar only ever means it's selected. With the setting off, palettes needn't all meet WCAG
+- Meal tag colours (`ui/theme/MealTagColors.kt`) each have a `TagPattern` for "WCAG accessible colours". A new category colour needs one, and a place in `GIVEN_OUT`. The cooking time dots are the same in every theme and get darker in even steps, so they work in black and white
 - Minimum tap target: 44x44dp
 - Never use `fallbackToDestructiveMigration` in the Room database config
 - **Never use en dashes (–) or em dashes (—) in user-facing text.** They read as robotic. Use a period, colon, or reword the sentence instead. Hyphens in genuine compound words ("in-app", "4-digit", "built-in") are fine.

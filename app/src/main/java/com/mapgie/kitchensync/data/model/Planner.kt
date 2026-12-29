@@ -101,6 +101,8 @@ data class Meal(
     val date: String = "",
     /** 24 hour "HH:MM". */
     val serve: String = "16:00",
+    /** A [MealLabel.id], or blank for none. Kept as saved, in case a newer version added it. */
+    val label: String = "",
     val prep: PrepWhen = PrepWhen.BEFORE,
     val restIn: RestIn? = null,
     /** Null to use the household size. */
@@ -119,6 +121,8 @@ data class Meal(
     /** How many more meals the leftovers made. No longer asked or shown, but kept with the meals that have it. */
     val extra: Int = 0,
     val favourite: Boolean = false,
+    /** Ids of [MealTag]s. One that isn't in the settings is kept, in case it only hasn't arrived yet. */
+    val tags: List<String> = emptyList(),
 ) {
     /** The same plan with nothing done yet, for cooking it from the beginning. */
     fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
@@ -200,6 +204,8 @@ data class PlannerSettings(
     val tagGroups: List<NamedItem> = emptyList(),
     /** Tag to the id of the tag group it is sorted into. */
     val tagIn: Map<String, String> = emptyMap(),
+    /** For whole meals. [tagGroups] and [tagIn] are for foods. */
+    val mealTags: List<MealTagGroup> = emptyList(),
     val kitchen: Kitchen = Kitchen(),
 )
 
