@@ -64,6 +64,13 @@ with you, choose **Join a kitchen someone shares** instead
    **Start now** there, and every time moves so that the first step is now. If you run
    late, tap a time and enter when you really did it, and the rest moves to fit.
 
+To fit in something the plan doesn't have, such as reheating leftovers, choose **Add a step** on
+**Cook**. Say how long it takes, when, and where. Each oven shows how hot it is and whether there's
+room, and one that's off gets a step to heat it. Nothing already in the plan moves, and no oven's
+temperature changes. **Change** beside the step edits or removes it. It's for this meal only, so
+Make again leaves it out. If two phones share your meals, update Kitchen Sync on both, because an
+older version doesn't show added steps, and choosing Start again there removes them.
+
 In **Meals**, tap a meal for today or later to cook it, or a past one to look back at it. The tabs at
 the bottom switch between Upcoming, Past and Favourites. You can also swipe along them, or anywhere
 there isn't a card.

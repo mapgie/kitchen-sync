@@ -5,10 +5,12 @@ import com.mapgie.kitchensync.data.db.entities.PlannerDoc
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealTagGroup
+import com.mapgie.kitchensync.data.model.OneOff
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.keys
 import com.mapgie.kitchensync.engine.ovenTempsOf
 import com.mapgie.kitchensync.engine.ovensOf
 import com.mapgie.kitchensync.engine.planMeal
@@ -112,8 +114,20 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         if (ovenTemps.isNotEmpty()) put("ovenTemps", PlannerJson.numbers(ovenTemps))
     }
 
-    /** Clears every tick, time and leftover from [meal]. */
-    suspend fun restart(meal: Meal) = addMeal(meal.uncooked())
+    /** Clears every tick, time and leftover from [meal]. It's still the same cook of it, so its one-off steps stay. */
+    suspend fun restart(meal: Meal) = addMeal(meal.uncooked().copy(oneOffs = meal.oneOffs))
+
+    /** Adds a step to this meal only, or changes one it has. */
+    suspend fun saveOneOff(mealId: String, step: OneOff) = patchMeal(mealId) { put("oneOffs", PlannerJson.oneOffsJson(listOf(step))) }
+
+    /** Takes a one-off step away, along with anything that was ticked for it. */
+    suspend fun removeOneOff(mealId: String, step: OneOff) = patchMeal(mealId) {
+        val gone = JsonObject(step.keys().associateWith { JsonNull })
+        put("oneOffs", JsonObject(mapOf(step.id to JsonNull)))
+        put("ticks", gone)
+        put("log", gone)
+        put("ovens", gone)
+    }
 
     /**
      * Starts a meal at [now] and returns the id of the one to cook: a new meal when this one

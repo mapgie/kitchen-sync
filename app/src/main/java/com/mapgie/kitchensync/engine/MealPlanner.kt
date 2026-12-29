@@ -46,17 +46,19 @@ fun planMeal(
     adjustToOven: Boolean = true,
 ): MealPlan {
     val serve = minuteOfDay(meal.serve)
+    // One-off steps go on top of the finished plan, so their times say nothing about the rest of it
+    val log = meal.log.filterKeys { !isOneOff(it) }
     val news = mutableMapOf<String, Int>()
     var settled = emptyMap<String, Int>()
     while (true) {
         val plan = MealPlanner(meal.copy(log = news), foods, settings, settled, oneJobAtATime, adjustToOven).plan()
         val planned = plan.jobs.flatMap { job -> job.keys.map { it to job.before } }.toMap()
-        val differing = meal.log.filter { (key, time) -> key !in news && planned[key] != nearest(serve - time) }
+        val differing = log.filter { (key, time) -> key !in news && planned[key] != nearest(serve - time) }
         val earliest = differing.values.maxOfOrNull { nearest(serve - it) }
-            ?: return plan.copy(jobs = plan.jobs.map { job -> job.copy(logged = job.keys.all { it in meal.log }) })
+            ?: return plan.copy(jobs = plan.jobs.map { job -> job.copy(logged = job.keys.all { it in log }) }).withOneOffs(meal, settings.kitchen)
         val latest = differing.filterValues { nearest(serve - it) == earliest }
         news += latest
-        if (settleTurns) settled = plan.turnsWhileCooking(meal.log.keys, moved = latest.keys)
+        if (settleTurns) settled = plan.turnsWhileCooking(log.keys, moved = latest.keys)
     }
 }
 
@@ -85,7 +87,7 @@ fun MealPlan.ovensOf(keys: List<String>): Map<String, Int> = jobs.filter { job -
         if (job.kind == JobKind.HEAT) {
             jobs.filter { it.oven == oven }.flatMap { it.keys }
                 .mapNotNull { OVEN_JOB.matchEntire(it)?.groupValues?.get(1) }
-                .map { food -> "$food-heat$oven" to oven }
+                .filterNot(::isOneOff).map { food -> "$food-heat$oven" to oven }
         } else {
             job.keys.filter { it in keys }.map { it to oven }
         }
@@ -213,11 +215,12 @@ private class MealPlanner(
     private val trays = groupTrays()
     private val bestTemps = chooseOvens(trays, appliances, bakers, insideUses(), kitchen.preheat)
     private val shared = appliances.indices.map { if (adjustToOven) sharedOven(it) else null }
-    private val temps = bestTemps.mapIndexed { n, best -> shared.getOrNull(n)?.using?.temp ?: best }
+    private val temps = bestTemps.mapIndexed { n, best -> shared.getOrNull(n)?.using?.temp ?: best?.let { heldTemp(n) ?: it } }
 
     fun plan(): MealPlan {
         if (dishes.isEmpty()) {
-            return MealPlan(emptyList(), emptyList(), emptyList(), emptyList(), 0, emptyList(), 0, 0, 0, warnings, serve)
+            val ovens = appliances.take(appliances.indexOfLast { it.bakes } + 1).map { PlannedOven(it.name, it.trays, temp = null, it.fan) }
+            return MealPlan(emptyList(), emptyList(), ovens, emptyList(), 0, emptyList(), 0, 0, 0, warnings, serve)
         }
         if (trays.any { it.oven == null }) {
             warnings += if (appliances.none { it.bakes }) {
@@ -333,7 +336,7 @@ private class MealPlanner(
         val ids = foods.map { it.first.id }
         val going = ids.filter { startedIn[it] == n || heatedIn[it] == n }
         // Once it's hot it stays as it was, even if food has joined or left since
-        val hot = if (going.isEmpty()) null else meal.ovenTemps[ovenKey(ids)] ?: meal.ovenTemps.entries
+        val hot = heldTemp(n) ?: if (going.isEmpty()) null else meal.ovenTemps[ovenKey(ids)] ?: meal.ovenTemps.entries
             .map { (key, temp) -> key.split("|") to temp }
             .filter { (saved, _) -> ids.containsAll(saved) && saved.any(going::contains) }
             .maxByOrNull { (saved, _) -> saved.size }?.second ?: best
@@ -357,6 +360,18 @@ private class MealPlanner(
             confirmed = answer != null,
             started = hot != null,
         )
+    }
+
+    /**
+     * What oven [n] has to stay at because a one-off step is in it, or it has been heated for one, as foods have it.
+     * The temperature saved as that step was ticked, or the step's own if it was alone in there.
+     */
+    private fun heldTemp(n: Int): Double? {
+        val step = meal.oneOffs.find { it.job == ApplianceJob.BAKE && it.appliance == n && meal.hasHeated(it) }?.takeIf { adjustToOven } ?: return null
+        val ids = bakingIn(n).map { it.first.id }
+        return meal.ovenTemps[ovenKey(ids)]
+            ?: meal.ovenTemps.filterKeys { ids.containsAll(it.split("|")) }.maxByOrNull { (key, _) -> key.split("|").size }?.value
+            ?: step.temp?.let { 2 * it - setting(it, n) }
     }
 
     /** What baking at [temp] in oven [n] does to [dish], or null when that's its own temperature. */
