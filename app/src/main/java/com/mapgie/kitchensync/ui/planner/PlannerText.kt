@@ -1,5 +1,7 @@
 package com.mapgie.kitchensync.ui.planner
 
+import com.mapgie.kitchensync.data.model.Appliance
+import com.mapgie.kitchensync.data.model.ApplianceJob
 import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.CategoryIcon
 import com.mapgie.kitchensync.data.model.CookStep
@@ -112,7 +114,32 @@ fun stepChoices(food: Food, settings: PlannerSettings): List<Pair<Int, String>> 
             i to "Step ${i + 1}: " + if (step.label.isNotEmpty()) "${step.label}, ${method.lowercase()}" else method
         }
 
-fun degrees(kitchen: Kitchen) = if (kitchen.fan) "°C fan" else "°C"
+fun degrees(kitchen: Kitchen) = degrees(kitchen.fan)
+
+fun degrees(fan: Boolean) = if (fan) "°C fan" else "°C"
+
+/** What an appliance does and how it's set up, on one line: "Bakes, grills and microwaves. 1 tray, fan. Used last." */
+fun applianceText(appliance: Appliance): String {
+    if (appliance.off) return "Out of use. Its setup is kept."
+    val jobs = ApplianceJob.entries.filter { it in appliance.does }.mapNotNull {
+        when (it) {
+            ApplianceJob.BAKE -> "bakes"
+            ApplianceJob.GRILL -> "grills"
+            ApplianceJob.MICROWAVE -> "microwaves"
+            ApplianceJob.HOB -> null // Its rings say it
+        }
+    }
+    val details = buildList {
+        if (appliance.bakes) add(if (appliance.trays == 1) "1 tray" else "${appliance.trays} trays")
+        if (appliance.bakes) add(if (appliance.fan) "fan" else "no fan")
+        if (ApplianceJob.HOB in appliance.does) add(if (appliance.rings == 1) "1 ring" else "${appliance.rings} rings")
+    }
+    return listOf(
+        if (appliance.does.isEmpty()) "Not used for anything yet" else jobs.joinToString(", ").replaceFirstChar { it.uppercaseChar() },
+        details.joinToString(", ").replaceFirstChar { it.uppercaseChar() },
+        if (appliance.last && appliance.bakes) "Used last" else "",
+    ).filter { it.isNotEmpty() }.joinToString(". ", postfix = ".")
+}
 
 fun CookStep.kind(settings: PlannerSettings) =
     settings.methods.find { it.id == method }?.kind ?: MethodKind.OTHER
