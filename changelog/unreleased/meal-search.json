@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "added": [
+    "Search your meals: tap the magnifying glass at the top of Meals and type part of a meal's name, or of a food in it. Upcoming and past meals are searched together, along with meal tags, and mealtimes if you show them"
+  ]
+}
