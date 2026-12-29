@@ -159,7 +159,7 @@ private fun SettingsMainList(
                 )
                 SettingsNavItem(
                     title    = "Timers",
-                    subtitle = "Choose your quick timers",
+                    subtitle = "Quick timers, and the ding before a step",
                     icon     = Icons.Filled.Timer,
                     onClick  = { onNavigate(SettingsSubScreen.TIMERS) },
                 )

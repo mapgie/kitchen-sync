@@ -29,8 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.alarm.DING_CHOICES
 import com.mapgie.kitchensync.alarm.MAX_MINUTES
+import com.mapgie.kitchensync.alarm.dingText
 import com.mapgie.kitchensync.alarm.withPreset
+import com.mapgie.kitchensync.ui.components.ChoiceChips
 import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.theme.Dimens
@@ -38,7 +41,8 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TimersSubScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
-    val presets = viewModel.preferences.collectAsState().value.timerPresets
+    val preferences = viewModel.preferences.collectAsState().value
+    val presets = preferences.timerPresets
     var typed by rememberSaveable { mutableStateOf<Double?>(null) }
     val minutes = typed?.toInt()?.takeIf { it in 1..MAX_MINUTES }
 
@@ -61,6 +65,18 @@ fun TimersSubScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                     Button({ minutes?.let { viewModel.setTimerPresets(withPreset(presets, it)) }; typed = null }, enabled = minutes != null) { Text("Add") }
                 }
             }
+            DingSection(preferences.dingSeconds, viewModel::setDingSeconds)
         }
+    }
+}
+
+@Composable
+internal fun DingSection(seconds: Int, onChoose: (Int) -> Unit) {
+    Section(
+        "Ding before a step",
+        Modifier.padding(top = Dimens.section),
+        help = "On Cook, tap the bell on a step to hear one ding just before it’s due, with a buzz. Choose how long before. This is only for this phone.",
+    ) {
+        ChoiceChips(DING_CHOICES.map { it to dingText(it) }, seconds, onChoose)
     }
 }

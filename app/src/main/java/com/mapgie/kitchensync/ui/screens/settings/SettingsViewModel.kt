@@ -80,6 +80,10 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesStore.setTimerPresets(minutes) }
     }
 
+    fun setDingSeconds(seconds: Int) {
+        viewModelScope.launch { preferencesStore.setDingSeconds(seconds) }
+    }
+
     fun setCustomHues(primaryHue: Float, secondaryHue: Float, tertiaryHue: Float) {
         viewModelScope.launch {
             preferencesStore.setCustomHues(primaryHue, secondaryHue, tertiaryHue)

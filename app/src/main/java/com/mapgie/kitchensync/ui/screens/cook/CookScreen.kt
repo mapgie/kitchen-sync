@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.alarm.CookTimer
 import com.mapgie.kitchensync.alarm.CookingTimers
 import com.mapgie.kitchensync.alarm.TimerOffer
+import com.mapgie.kitchensync.alarm.bellKeys
+import com.mapgie.kitchensync.alarm.isOn
 import com.mapgie.kitchensync.alarm.latestOffers
 import com.mapgie.kitchensync.alarm.timerOffers
 import com.mapgie.kitchensync.data.model.Meal
@@ -122,6 +124,7 @@ fun CookScreen(
     onAddStep: (Meal, OneOff?) -> Unit = { _, _ -> },
     /** Whether a shared kitchen is on its way, so there may be meals in a moment. */
     fetching: Boolean = false,
+    bells: StepBells? = null,
 ) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
@@ -146,7 +149,7 @@ fun CookScreen(
     }
     val zone = ZoneId.systemDefault()
     val offers = timerOffers(plan, meal, today, zone)
-    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers) { offer, modifier ->
+    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers, bells) { offer, modifier ->
         StepTimer(
             // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
             offer, timers, Instant.now(),
@@ -167,6 +170,7 @@ private fun CookPlan(
     onEditMeal: () -> Unit,
     onAddStep: (OneOff?) -> Unit,
     offers: List<TimerOffer>,
+    bells: StepBells?,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -225,6 +229,9 @@ private fun CookPlan(
             }
         }
         items(plan.jobs, key = { it.id }) { job ->
+            val zone = ZoneId.systemDefault()
+            val bellFor = if (bells == null) emptySet() else bellKeys(plan, meal, job, now.atZone(zone).toInstant(), today, zone)
+            val dings = bells?.on?.isOn(meal, bellFor, today) == true
             val oneOff = meal.changeableAt(job)
             StepRow(
                 title = job.title,
@@ -238,8 +245,12 @@ private fun CookPlan(
                 logged = job.logged,
                 onChange = oneOff?.let { step -> { onAddStep(step) } },
                 status = progress.statusOf(job),
+                bell = if (bells == null || bellFor.isEmpty()) null else {
+                    { StepBell(job.title, dings) { bells.change(meal, bellFor, today, it) } }
+                },
                 changed = job.keys.any { it in changed },
                 label = {
+                    if (bells != null && dings) SoftText("Dings ${bells.before} before")
                     OvenLabel(plan, job)
                     offers.filter { offer -> offer.from.any { it in job.keys } }.forEach { timer(it, Modifier) }
                 },
@@ -574,6 +585,7 @@ private fun StepRow(
     timeEditor: (@Composable () -> Unit)? = null,
     skipped: Boolean = false,
     onSkip: ((Boolean) -> Unit)? = null,
+    bell: (@Composable () -> Unit)? = null,
     onChange: (() -> Unit)? = null,
 ) {
     // Softer than the card at the top, which leads. "Next" is only outlined.
@@ -621,14 +633,20 @@ private fun StepRow(
                     if (detail.isNotEmpty()) SoftText(detail)
                     label()
                 }
-                if (onSkip != null && !done) {
-                    TextButton(
-                        { onSkip(!skipped) },
-                        Modifier.semantics { contentDescription = if (skipped) "Undo skipping $title" else "Skip $title" },
-                    ) { Text(if (skipped) "Undo" else "Skip") }
-                }
-                if (onChange != null && !done) {
-                    TextButton(onChange, Modifier.semantics { contentDescription = "Change $title" }) { Text("Change") }
+                // Stacked, so that a bell and a button leave room for the words
+                Column(horizontalAlignment = Alignment.End) {
+                    bell?.invoke()
+                    Row {
+                        if (onSkip != null && !done) {
+                            TextButton(
+                                { onSkip(!skipped) },
+                                Modifier.semantics { contentDescription = if (skipped) "Undo skipping $title" else "Skip $title" },
+                            ) { Text(if (skipped) "Undo" else "Skip") }
+                        }
+                        if (onChange != null && !done) {
+                            TextButton(onChange, Modifier.semantics { contentDescription = "Change $title" }) { Text("Change") }
+                        }
+                    }
                 }
             }
             timeEditor?.invoke()
