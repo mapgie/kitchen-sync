@@ -1,0 +1,9 @@
+{
+  "bump": "patch",
+  "changed": [
+    "Cook screen: the step you last gave a time to has a thick outline and says \"Last changed\", until you do something with another step"
+  ],
+  "fixed": [
+    "Cook screen: a step stays where it is on the screen when you change its time, so its Set timer button is still beside it. The list also stays still when the other phone changes a step"
+  ]
+}

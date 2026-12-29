@@ -8,6 +8,9 @@ Entries within each section are ordered by risk to a new project if forgotten: b
 
 ### Android / Compose
 
+**A `LazyColumn` that sorts itself again follows whichever row is at its top**
+With `key` set, the list keeps the first visible row in place, wherever sorting sends it, so the row someone just edited can jump off the screen. Before the new list is measured (a `SideEffect` will do), call `requestScrollToItem(newIndex, -oldOffset)` for the row that should stay still. Record its offset before the edit, as closing an editor under it can already move it, and find it by something that outlasts the edit: a joined key like `a|b` is gone once the two are apart. At the end of a list there may be nothing left to scroll, so a row can still shift there. See `StepHolder`.
+
 **`SwipeToDismissBox`: use `confirmValueChange` returning `false` to intercept — not `LaunchedEffect` + `reset()`**
 When a swipe should show a confirmation dialog before committing, the natural-looking approach is `confirmValueChange = { true }` (allow the state change) then call `state.reset()` in the dialog's Cancel handler. This causes two bugs: (1) if the composition survives navigation, the `LaunchedEffect` key hasn't changed on return so the dialog silently re-appears; (2) `reset()` takes one animation frame, leaving a brief window where swiping is disabled. The correct pattern is `confirmValueChange = { newValue -> if (newValue == EndToStart) { showConfirm = true; false } else true }`. Returning `false` rejects the transition entirely — the box springs back immediately, no `reset()` call is needed, and the dialog fully controls the outcome. Remove the `LaunchedEffect` and the coroutine scope from the composable.
 
@@ -94,6 +97,9 @@ The sharing state returns to `Loading` while someone signs in, and each time the
 
 **A palette that skips the `surfaceContainer` roles gets Material's lilac grey**
 `lightColorScheme()` fills any role you leave out with Material's own purple-tinted default. Cards, the tab bar and menus are drawn with `surfaceContainer*`, so a teal or green palette that only sets `surface` and `surfaceVariant` shows lilac-grey cards. Nothing fails, it just never looks quite right. Derive the roles from the palette's own surface (`withOwnGrounds()`), before any contrast lifting, since that step reads them. The same goes for a feature with fixed colours of its own: let the background follow the theme and keep only the colours that carry meaning.
+
+**From Android 17, sound from the background needs a foreground service, however short it is**
+Without a visible screen or a foreground service, playback is silenced with no error, whatever version the app targets. Even a one second ding played from an alarm's receiver has to go through a service (`StepDingService`). To be on time to the second, wake a few seconds early with `setAlarmClock`, the only kind of alarm Android never holds back, wait inside the receiver, and check the plan again at the last moment.
 
 **Denied "exact alarms" / notifications permissions need a Settings link, not a retry**
 `AlarmManager.canScheduleExactAlarms()` (API 31+) and the `POST_NOTIFICATIONS` runtime permission can't be re-prompted with the normal permission dialog once denied — calling the same request again is a no-op. If your app schedules reminders, a denied permission silently means "nothing fires", with no indication to the user why. Use `permission/PermissionHelper.kt` to deep-link into the right Settings screen (`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` with a `package:` URI, or `Settings.ACTION_APP_NOTIFICATION_SETTINGS`), and surface the current state in your settings screen. Re-check the permission state on `ON_RESUME` (via a `LifecycleEventObserver`) since the user returns from the Settings app without the Activity restarting.
@@ -219,6 +225,9 @@ When a branch is protected against force push and upstream has moved on, `git re
 
 **A colour scheme's defaults depend on how it was built, not on how dark it looks**
 To tell whether a theme had set its own card colours, `withOwnGrounds()` compared them with Material's light or dark defaults, chosen by the background's brightness. A custom theme can put a dark background in a light scheme, so its untouched light cards looked deliberate and stayed. Compare with both sets of defaults, and test custom themes with backgrounds that don't match their mode.
+
+**When two answers score the same, say which one wins**
+`minBy` keeps the first of equal scores, so carrots at 180°C and potatoes at 200°C sharing an oven got whichever temperature belonged to the food listed first, and adding foods in another order changed the plan. Where a tie is likely, choose the winner on purpose and test it with the list in both orders.
 
 **A parameter present in a function signature but never forwarded at the call site**
 A function may accept a flag (`wcag: Boolean = false`) and correctly wire it through internally, yet if the call site omits it the flag silently takes its default for every caller. Function signature looks correct, internal logic looks correct — only the gap between them is wrong. This is especially common in theming chains, feature flags, and composable parameter cascades where defaults mask the omission. When adding a parameter to a shared function, grep all call sites and verify each one explicitly passes the new argument.

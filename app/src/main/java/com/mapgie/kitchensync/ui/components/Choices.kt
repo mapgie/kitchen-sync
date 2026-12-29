@@ -31,20 +31,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.PillShape
 
 /** Things that can each be on or off, side by side. The ones that are on are filled and ticked. */
+@Composable
+fun <T> ToggleChips(options: List<Pair<T, String>>, on: Set<T>, onChange: (Set<T>) -> Unit, modifier: Modifier = Modifier) =
+    Chips(options, on, { onChange(if (it in on) on - it else on + it) }, modifier)
+
+/** One choice out of more than [Segmented] has room for. */
+@Composable
+fun <T> ChoiceChips(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit, modifier: Modifier = Modifier) =
+    Chips(options, setOf(chosen), onChoose, modifier.selectableGroup(), Modifier.semantics { role = Role.RadioButton })
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> ToggleChips(options: List<Pair<T, String>>, on: Set<T>, onChange: (Set<T>) -> Unit, modifier: Modifier = Modifier) {
+private fun <T> Chips(options: List<Pair<T, String>>, on: Set<T>, onTap: (T) -> Unit, modifier: Modifier, chip: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     FlowRow(modifier, Arrangement.spacedBy(Dimens.related)) {
         options.forEach { (option, label) ->
             val isOn = option in on
             FilterChip(
-                isOn, { onChange(if (isOn) on - option else on + option) }, { Text(label) },
+                isOn, { onTap(option) }, { Text(label) }, chip,
                 leadingIcon = if (isOn) ({ Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp)) }) else null,
                 shape = PillShape,
                 colors = FilterChipDefaults.filterChipColors(
