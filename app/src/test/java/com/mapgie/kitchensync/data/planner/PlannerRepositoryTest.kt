@@ -258,4 +258,45 @@ class PlannerRepositoryTest {
         assertEquals(emptyMap<String, Int>(), meal.log)
         assertTrue(!meal.isDone("oneoff-f-in"))
     }
+
+    /** Potatoes at 200 and carrots at 180 share the only oven, which hasn't been ticked as heated. */
+    private suspend fun shareAnOven() {
+        repository.saveSettings(PlannerSettings(methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN)), kitchen = Kitchen(listOf(Appliance("Oven", trays = 3)))))
+        repository.saveFood(Food("potatoes", "Potatoes", cook = listOf(CookStep("oven", 60.0, temp = "200"))))
+        repository.saveFood(Food("carrots", "Carrots", cook = listOf(CookStep("oven", 30.0, temp = "180"))))
+        repository.addMeal(Meal("tea", "Tea", serve = "18:00", items = listOf(MealItem("potatoes"), MealItem("carrots"))))
+    }
+
+    private fun oven() = data().let { now -> planMeal(now.meals.single(), now.foods.associateBy { it.id }, now.settings).ovens.single() }
+
+    @Test
+    fun `an added step that's in a shared oven settles its temperature`() = runBlocking {
+        shareAnOven()
+        repository.setOvenTemp("tea", oven().shared!!.key, 180.0)
+        repository.saveOneOff("tea", OneOff("f", "Fillet", 20, ApplianceJob.BAKE, 0, 180.0))
+        assertEquals(false, oven().shared!!.started)
+
+        repository.tick("tea", listOf("oneoff-f-in"), true)
+        assertEquals(true, oven().shared!!.started)
+        assertEquals(180.0, oven().temp)
+
+        // Even when what's sharing it changes
+        repository.updateMealPlan(data().meals.single().copy(items = listOf(MealItem("potatoes"))))
+        assertEquals(180.0, oven().temp)
+    }
+
+    @Test
+    fun `food that joins an oven heated for an added step doesn't change its temperature`() = runBlocking {
+        shareAnOven()
+        val meal = data().meals.single()
+        repository.addMeal(meal.copy(items = emptyList()))
+        repository.saveOneOff("tea", OneOff("f", "Fillet", 20, ApplianceJob.BAKE, 0, 160.0))
+        repository.tick("tea", listOf("oneoff-f-heat"), true)
+        listOf(listOf("potatoes"), listOf("carrots"), listOf("potatoes", "carrots")).forEach { foods ->
+            repository.updateMealPlan(meal.copy(items = foods.map(::MealItem)))
+            assertEquals(160.0, oven().temp)
+        }
+        repository.removeOneOff("tea", data().meals.single().oneOffs.single())
+        assertEquals(200.0, oven().temp)
+    }
 }

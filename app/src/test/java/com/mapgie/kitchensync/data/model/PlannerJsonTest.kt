@@ -190,6 +190,13 @@ class PlannerJsonTest {
     }
 
     @Test
+    fun `the temperature chosen for a shared oven is saved, and editing the meal's plan leaves it alone`() {
+        val meal = Meal("tea", "Tea", ovenTemps = mapOf("pie|tart" to 180.0))
+        assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
+        assertEquals(meal.copy(name = "Supper"), PlannerJson.meal(PlannerJson.merge(PlannerJson.toJson(meal), PlannerJson.planPatch(Meal("tea", "Supper")))))
+    }
+
+    @Test
     fun `ticks from two phones are both kept`() {
         val meal = PlannerJson.toJson(Meal("tea", "Tea", ticks = mapOf("a" to true)))
         val patch = Json.parseToJsonElement("""{"ticks": {"b": true}}""").jsonObject

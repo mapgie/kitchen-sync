@@ -148,6 +148,14 @@ class OneOffStepsTest {
     }
 
     @Test
+    fun `a step whose oven can't bake any more is still planned, with a warning`() {
+        val without = settings.copy(kitchen = kitchen.copy(appliances = kitchen.appliances.map { it.copy(does = setOf(ApplianceJob.HOB)) }))
+        val plan = planMeal(Meal("m", "Dinner", serve = "18:00", oneOffs = listOf(fillet)), foods, without)
+        assertEquals(listOf(null, null), plan.jobs.map { it.oven })
+        assertTrue(plan.warnings.any { "can’t use now" in it })
+    }
+
+    @Test
     fun `it can be changed at its next job, until it's out`() {
         fun offered(meal: Meal) = plan(meal).jobs.filter { meal.changeableAt(it) != null }.map { it.title }
         val meal = dinner.copy(oneOffs = listOf(fillet))

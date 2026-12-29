@@ -29,6 +29,9 @@ fun Meal.oneOffOf(job: PlanJob): OneOff? = oneOffs.find { it.keys().any(job.keys
 /** It has gone in, or been begun. */
 fun Meal.hasStarted(step: OneOff) = isDone(step.inKey) || step.inKey in log
 
+/** The oven it's for is hot, because it's in there or that oven has been heated for it. */
+internal fun Meal.hasHeated(step: OneOff) = hasStarted(step) || isDone(step.heatKey)
+
 /** The step that [job] offers to change: the one-off's next thing to do, so it's offered once. */
 fun Meal.changeableAt(job: PlanJob): OneOff? = oneOffOf(job)?.takeIf { step ->
     !isDone(step.outKey) && (if (hasStarted(step)) step.outKey else step.inKey) in job.keys
@@ -69,7 +72,7 @@ internal fun MealPlan.withOneOffs(meal: Meal, kitchen: Kitchen): MealPlan =
 private fun MealPlan.with(step: OneOff, meal: Meal, kitchen: Kitchen): MealPlan {
     val (from, to) = timesOf(step, meal, kitchen)
     val appliance = step.appliance?.let(kitchen.appliances::getOrNull)
-    val oven = step.appliance.takeIf { step.job == ApplianceJob.BAKE && appliance != null }
+    val oven = step.appliance.takeIf { step.job == ApplianceJob.BAKE && appliance?.bakes == true }
     val where = appliance?.name?.lowerFirst()
     val planned = oven?.let(ovens::getOrNull)
     // Nothing else is baked in it, so it has to be heated for this
