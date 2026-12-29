@@ -33,6 +33,9 @@ install the release, and choose that file there.
 
 ## Cook your first meal
 
+The app explains itself as well. You see **How it works** once after the welcome, and **Settings > Help**
+has that and a page on each part of the app.
+
 The app has no foods in it yet, so the first meal takes the longest. Foods are saved for
 next time. **Cook** lists the three steps to get there, and ticks each one off.
 
@@ -187,9 +190,9 @@ app/src/main/java/com/mapgie/kitchensync/
 │   ├── db/                   # Room: planner documents and saved custom colour themes
 │   └── preferences/          # DataStore settings
 └── ui/
-    ├── planner/              # What the planner's screens share: view model and wording
+    ├── planner/              # What the planner's screens share: view model and wording. Help.kt is all of Help's words
     ├── components/           # Form fields and cards
-    └── screens/              # cook, meals, foods, settings, licenses
+    └── screens/              # cook, meals, foods, settings, help, licenses
 ```
 
 The app grew out of an earlier web meal planner. It uses the same file format, and

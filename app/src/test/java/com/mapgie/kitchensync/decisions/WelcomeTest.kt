@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.MainActivity
 import com.mapgie.kitchensync.data.model.Food
+import com.mapgie.kitchensync.data.model.HelpIntro
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.People
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ class WelcomeTest {
         val database = application.database
         withContext(Dispatchers.IO) { database.clearAllTables() }
         application.preferencesStore.setWelcomed(false)
+        application.preferencesStore.setHelpIntro(HelpIntro.CARD)
     }
 
     private fun waitFor(text: String) = app.waitUntil(10_000) { app.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
@@ -66,6 +68,7 @@ class WelcomeTest {
         app.onAllNodesWithText("Microwave").assertCountEquals(0)
         app.onNodeWithText("Save kitchen").performClick()
 
+        tap("Got it")
         waitFor("Three steps to your first meal")
         app.onNodeWithText("Oven, Hob. Cooking for 2.").assertIsDisplayed()
         app.onNodeWithText("Add a food").assertIsDisplayed()
@@ -78,6 +81,7 @@ class WelcomeTest {
     @Decision(PROMPTED)
     fun `skipping it is remembered, and the kitchen is still there to set up on Cook`() {
         tap("Skip for now")
+        tap("Got it")
         waitFor("Three steps to your first meal")
         assertTrue(runBlocking { application.preferencesStore.preferences.first().welcomed })
         assertTrue("Skipping saves no kitchen", saved.nothingSaved)
@@ -90,6 +94,9 @@ class WelcomeTest {
 
     @Test
     fun `a phone with foods and a meal is never welcomed`() {
+        // It opened with nothing, and what a real welcome leads to isn't wanted here
+        app.waitUntil(10_000) { runBlocking { application.preferencesStore.preferences.first().helpIntro } == HelpIntro.PAGE }
+        runBlocking { application.preferencesStore.setHelpIntro(HelpIntro.DONE) }
         runBlocking {
             planner.saveFood(Food("peas", "Peas"))
             planner.addMeal(Meal("tea", "Tea"))
@@ -102,6 +109,7 @@ class WelcomeTest {
     @Test
     fun `Foods and Meals say how to start while they're empty`() {
         tap("Skip for now")
+        tap("Got it")
         tap("Meals")
         waitFor("Your meals will show up here")
         tap("Foods")
