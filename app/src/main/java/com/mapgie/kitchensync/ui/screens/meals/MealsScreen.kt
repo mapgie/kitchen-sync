@@ -230,23 +230,22 @@ private fun MealCard(
     val tag = group?.tagOf(meal)
     val colour = tag?.let { group.colourOf(it) }
     val makeAgain = rememberMakeAgain(meal)
+    val scheme = MaterialTheme.colorScheme
+    val strip = colour?.let { scheme.tagStrip(it, LocalBeyondColour.current) }
+        ?: TagStrip(scheme.surfaceVariant, scheme.outline, scheme.onSurface, pattern = null)
+    // Grows with the words in it, up to a point
+    val width = STRIP * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     SwipeCard(
         meal.id, swipes, CardDeeds(meal.favourite, onFavourite, onEdit, makeAgain::open, onView), cards,
         if (past) "View" else "Cook", if (past) onView else onCook,
-        inList, MaterialTheme.colorScheme.listCard,
+        inList, scheme.listCard,
         swipeable = !makeAgain.choosing,
-        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.card)) },
+        // Drawn rather than laid out, as the date doesn't know how tall what's beside it is
+        backing = Modifier.fillMaxWidth().tagStrip(strip, width),
+        // In the same column as the words, so that the strip goes on down beside it
+        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(start = width + Dimens.card, top = Dimens.related, end = Dimens.card, bottom = Dimens.cardGap)) },
     ) {
-        val scheme = MaterialTheme.colorScheme
-        val strip = colour?.let { scheme.tagStrip(it, LocalBeyondColour.current) }
-            ?: TagStrip(scheme.surfaceVariant, scheme.outline, scheme.onSurface, pattern = null)
-        // Grows with the words in it, up to a point
-        val width = STRIP * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
-        Row(
-            // Drawn rather than laid out, as the date doesn't know how tall the words beside it are
-            Modifier.fillMaxWidth().tagStrip(strip, width),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             DateStrip(
                 meal.day(), today, times.length, strip, Modifier.width(width),
                 time = CookingTime.of(minutes).takeIf { look.timeDots },

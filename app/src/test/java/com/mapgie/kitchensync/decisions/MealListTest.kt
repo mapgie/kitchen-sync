@@ -23,7 +23,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -446,4 +448,33 @@ class MealListTest {
         assertEquals(scheme.listCard.toArgb(), colour(card.left + 70, card.center.y))
     }
 
+    @Test
+    fun `Make again is in line with the card's words, with the day and time together, and the date's strip goes on beside it`() {
+        lateinit var view: View
+        lateinit var scheme: ColorScheme
+        runBlocking { planner.addMeal(meal("Pie", 1)) }
+        screen.setContent {
+            view = LocalView.current
+            KitchenSyncTheme {
+                scheme = MaterialTheme.colorScheme
+                Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}, {}) } }
+            }
+        }
+        screen.waitUntil(5_000) { screen.onAllNodesWithText("Pie").fetchSemanticsNodes().isNotEmpty() }
+        val name = screen.onNodeWithText("Pie", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        screen.onNodeWithText("Pie").performTouchInput { longClick() }
+        screen.onNodeWithText("Make again").performClick()
+        val heading = screen.onNodeWithText("Make again").getUnclippedBoundsInRoot()
+        val labels = listOf("Day", "Serve at").map { screen.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        assertEquals(listOf(name.left, name.left), listOf(heading.left, labels[0].left))
+        assertEquals(labels[0].top, labels[1].top)
+        val boxes = listOf(screen.onNodeWithText("Today"), screen.onNodeWithContentDescription("Hour, 00"), screen.onNodeWithContentDescription("Minutes, 00"))
+        boxes.forEach { it.assertHeightIsAtLeast(44.dp).assertWidthIsAtLeast(44.dp) }
+
+        val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(picture))
+        listOf(heading, screen.onNodeWithText("Cancel").getUnclippedBoundsInRoot()).forEach {
+            assertEquals(scheme.surfaceVariant.toArgb(), picture.getPixel(40, ((it.top + it.bottom) / 2).value.toInt()))
+        }
+    }
 }

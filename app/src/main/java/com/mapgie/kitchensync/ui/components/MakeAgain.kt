@@ -81,7 +81,7 @@ private fun WhenToMake(meal: Meal, today: LocalDate, onAdd: (LocalDate, String) 
     val day = LocalDate.parse(date)
     val intoView = remember { BringIntoViewRequester() }
     LaunchedEffect(Unit) { intoView.bringIntoView() }
-    Column(modifier.fillMaxWidth().bringIntoViewRequester(intoView), Arrangement.spacedBy(Dimens.related)) {
+    Column(modifier.fillMaxWidth().bringIntoViewRequester(intoView), Arrangement.spacedBy(Dimens.cardGap)) {
         Text("Make again", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         DayAndTime(day, serve, { date = (it ?: day).toString() }, { serve = it }, from = today)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
