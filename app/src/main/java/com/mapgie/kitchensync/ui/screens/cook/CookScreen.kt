@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,6 +39,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -161,11 +166,21 @@ private fun CookPlan(
     val today = now.toLocalDate()
     val progress = progress(plan, meal, now)
     var selected by remember(meal.id) { mutableStateOf<String?>(null) }
-    // The job whose real time is being entered, by its keys, because a new time makes new jobs
+    // The job whose real time is being entered, by its first key, because a new time makes new jobs
     var timing by rememberSaveable(meal.id) { mutableStateOf<String?>(null) }
+    // The keys of the job last given a time, marked until another one is acted on
+    var changed by rememberSaveable(meal.id) { mutableStateOf(emptyList<String>()) }
     val leftovers = leftoversText(meal, today)
+    val list = rememberLazyListState()
+    val place = remember(meal.id) { StepPlace(list) }
+    LaunchedEffect(place, list.isScrollInProgress) { if (list.isScrollInProgress) place.letGo() }
+    SideEffect { place.settle(meal, plan, timing) }
+    fun acting(job: PlanJob) {
+        place.hold(plan, job)
+        if (job.keys.none { it in changed }) changed = emptyList()
+    }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.section)) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = Dimens.section)) {
         item {
             Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latestOffers(offers), timer) { selected = it?.what }
         }
@@ -191,7 +206,7 @@ private fun CookPlan(
             Heading("What to do when") {
                 Row {
                     TextButton(onClick = { viewModel.editMeal(meal); onEditMeal() }) { Text("Change meal") }
-                    ConfirmButton("Start again", "Clear every tick and time for this meal?", { viewModel.restart(meal) })
+                    ConfirmButton("Start again", "Clear every tick and time for this meal?", { changed = emptyList(); viewModel.restart(meal) })
                 }
             }
             SoftText(
@@ -204,23 +219,24 @@ private fun CookPlan(
                 title = job.title,
                 detail = job.detail,
                 done = job.keys.all { meal.ticks[it] == true },
-                onTick = { viewModel.tick(meal.id, job.keys, it) },
+                onTick = { acting(job); viewModel.tick(meal.id, job.keys, it) },
                 skipped = meal.hasSkipped(job),
-                onSkip = { it: Boolean -> viewModel.skip(meal.id, job.keys, it) }.takeIf { job.canSkip },
+                onSkip = { it: Boolean -> acting(job); viewModel.skip(meal.id, job.keys, it) }.takeIf { job.canSkip },
                 time = clockTime(plan.serve, job.before),
-                onTime = { timing = job.id.takeIf { it != timing } },
+                onTime = { timing = if (timing in job.keys) null else job.keys.first() },
                 logged = job.logged,
                 status = progress.statusOf(job),
+                changed = job.keys.any { it in changed },
                 label = {
                     OvenLabel(plan, job)
                     offers.filter { offer -> offer.from.any { it in job.keys } }.forEach { timer(it, Modifier) }
                 },
-                timeEditor = if (timing != job.id) null else {
+                timeEditor = if (timing !in job.keys) null else {
                     {
                         RealTime(
                             minuteOfDay = (plan.serve - job.before).mod(24 * 60),
                             logged = job.logged,
-                            onLog = { viewModel.logTime(meal.id, job.keys, it); timing = null },
+                            onLog = { acting(job); changed = job.keys; timing = null; viewModel.logTime(meal.id, job.keys, it) },
                             onCancel = { timing = null },
                         )
                     }
@@ -237,8 +253,6 @@ private fun CookPlan(
         }
     }
 }
-
-private val PlanJob.id get() = keys.joinToString("|")
 
 private enum class StepStatus(val text: String) { NOW("Now"), NEXT("Next") }
 
@@ -530,6 +544,8 @@ private fun StepRow(
     onTime: (() -> Unit)? = null,
     logged: Boolean = false,
     status: StepStatus? = null,
+    /** It was the last to be given a time, so it can be found again among steps that have moved. */
+    changed: Boolean = false,
     label: @Composable () -> Unit = {},
     timeEditor: (@Composable () -> Unit)? = null,
     skipped: Boolean = false,
@@ -541,8 +557,10 @@ private fun StepRow(
         StepStatus.NEXT -> Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
         null -> Modifier
     }
+    // Thicker than "Next", and it has words too
+    val ring = if (changed) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium) else Modifier
     Column {
-        Column(marked) {
+        Column(marked.then(ring)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
                 Checkbox(done, onTick, Modifier.semantics { contentDescription = title })
                 when {
@@ -560,6 +578,12 @@ private fun StepRow(
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, bottom = 8.dp, end = 12.dp), Arrangement.spacedBy(2.dp)) {
+                    if (changed) {
+                        Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(Dimens.line), Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Edit, contentDescription = null, Modifier.size(16.dp))
+                            Text("Last changed", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     if (skipped) Text("Skipped", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     status?.let { Text(it.text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
                     Text(
