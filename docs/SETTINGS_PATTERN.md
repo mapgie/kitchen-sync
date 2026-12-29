@@ -299,6 +299,13 @@ old one to `OLD_CHANNELS`.
 4. `CookingTimers.ringing` is what's ringing now. `AlarmRingService` (sound) and `AlarmActivity`
    (screen) both follow it and stop when it's empty, so `dismiss()` can't miss one of them.
 
+### How a ding happens
+
+The bells on Cook are separate from timers. `StepDings.kt` works out which steps have a bell and when
+each is due, without Android, and `StepBellTest` and `StepDingerTest` are its spec. `StepDinger` has its
+own single alarm, wakes 5 seconds early, checks the plan again, and `StepDingService` plays the sound.
+Its channel, `step_dings_v1`, is silent and its notification is gone before Android shows it.
+
 `BootReceiver` sets the next one again after a restart or an update.
 
 `AlarmPermissions` asks for whatever is still missing, one thing at a time, using

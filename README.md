@@ -113,6 +113,14 @@ Not going to do a step, such as a turn? Choose **Skip**. It stays in the list, m
 timer stops and nothing else moves. **Undo** brings it back. Putting food in, taking it out and
 heating the oven can't be skipped.
 
+A step with nothing before it, such as heating the oven or putting the first food on, can't have a
+timer yet, so it has a small **bell** instead. Tap it for one ding and a buzz just before the step is due.
+There's nothing to dismiss. It's 5 seconds before, or up to 5 minutes if you change it in **Settings > Timers**.
+
+- It works with the phone locked or another app open, and uses the alarm volume, so it's heard on silent.
+- It follows the plan: a step that's ticked, skipped or moved never dings at its old time.
+- It's only on the phone where you tapped the bell, and stays quiet while a timer is ringing.
+
 The **Timers** tab has quick timers for anything else, which you can name, and lists what's running. Under **Recent** are the last 20 that ended on
 this phone, and whether each rang, was cancelled or stopped. **Start again** sets a new one with the same name and length. Choose your own
 quick timers in **Settings > Timers**.
