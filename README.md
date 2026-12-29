@@ -40,6 +40,7 @@ next time.
    you don't have. Open each one to say what you use it for, how many trays or rings it has,
    and whether an oven has a fan. A combination oven is one appliance that bakes, grills and
    microwaves. Then choose whether the temperatures on your foods are for a fan oven.
+   Set your **Household size**, in adults and children, and meals will use it.
 2. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
    temperature on the pack are enough to begin with. For each cooking step, choose the
    **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or
@@ -47,7 +48,8 @@ next time.
    For something to do part-way, such as adding butter, use **Special instructions**. If
    the food has more than one cooking step, choose which one it's for.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
-   add the foods. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
+   add the foods. For a party or batch cooking, tap the line that says how many people it's
+   for and change it for that meal. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
    moves to **Past meals** once its day is over.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. To cook before or after the time you planned, choose **Start now** there or in

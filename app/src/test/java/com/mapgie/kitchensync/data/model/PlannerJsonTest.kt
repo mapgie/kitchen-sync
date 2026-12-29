@@ -156,6 +156,39 @@ class PlannerJsonTest {
     }
 
     @Test
+    fun `a meal or kitchen saved before children were counted has only adults`() {
+        val saved = Json.parseToJsonElement("""{"people": 6, "kitchen": {"people": 5}}""").jsonObject
+        assertEquals(People(adults = 6), PlannerJson.meal(saved).people)
+        assertEquals(People(adults = 5), PlannerJson.settings(saved).kitchen.people)
+    }
+
+    @Test
+    fun `adults and children are saved, along with everyone together for older versions of the app`() {
+        listOf(People(4, 3), People(children = 3), People(adults = 6), null).forEach { people ->
+            val meal = Meal("tea", "Tea", people = people)
+            assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
+            val settings = PlannerSettings(kitchen = Kitchen(people = people))
+            assertEquals(settings, PlannerJson.settings(PlannerJson.toJson(settings)))
+        }
+        assertEquals("7", PlannerJson.toJson(Meal("tea", "Tea", people = People(4, 3))).getValue("people").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `an older phone changing the number of people keeps the children`() {
+        val meal = PlannerJson.toJson(Meal("tea", "Tea", people = People(4, 3)))
+        fun after(people: Int) = PlannerJson.meal(PlannerJson.merge(meal, Json.parseToJsonElement("""{"people": $people}""").jsonObject)).people
+        assertEquals(People(6, 3), after(9))
+        assertEquals(People(0, 2), after(2))
+    }
+
+    @Test
+    fun `taking the children off a meal reaches the other phone`() {
+        val meal = PlannerJson.toJson(Meal("tea", "Tea", people = People(4, 3)))
+        val patch = PlannerJson.planPatch(Meal("tea", "Tea", people = People(adults = 4)))
+        assertEquals(People(adults = 4), PlannerJson.meal(PlannerJson.merge(meal, patch)).people)
+    }
+
+    @Test
     fun `ticks from two phones are both kept`() {
         val meal = PlannerJson.toJson(Meal("tea", "Tea", ticks = mapOf("a" to true)))
         val patch = Json.parseToJsonElement("""{"ticks": {"b": true}}""").jsonObject

@@ -12,6 +12,7 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
@@ -30,6 +31,8 @@ import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.minutesText
 import com.mapgie.kitchensync.ui.planner.moved
 import com.mapgie.kitchensync.ui.planner.nextMeal
+import com.mapgie.kitchensync.ui.planner.peopleText
+import com.mapgie.kitchensync.ui.planner.servingText
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.planner.stageLines
 import com.mapgie.kitchensync.ui.planner.tagFrom
@@ -56,8 +59,24 @@ class PlannerTextTest {
     fun `minutes and sizes read naturally`() {
         assertEquals("7 min 30", minutesText(7.5))
         assertEquals("20 min", minutesText(20.0))
-        assertEquals("For 4 people over 2 days, to Sun 4 Jan", sizeText(dinner.copy(people = 4, days = 2), Kitchen(), today))
+        assertEquals("For 4 adults, 3 children over 2 days, to Sun 4 Jan", sizeText(dinner.copy(people = People(4, 3), days = 2), Kitchen(), today))
         assertEquals("Oven 180°C fan 30 min", stageLines(pie, settings).single().text)
+    }
+
+    @Test
+    fun `who a meal is for leaves out whichever there are none of`() {
+        assertEquals("4 adults, 3 children", peopleText(People(4, 3)))
+        assertEquals("1 adult, 1 child", peopleText(People(1, 1)))
+        assertEquals("3 children", peopleText(People(children = 3)))
+        assertEquals("4 adults", peopleText(People(adults = 4)))
+    }
+
+    @Test
+    fun `the meal form's line shows the household until the meal has its own number`() {
+        val kitchen = Kitchen(people = People(4, 3))
+        assertEquals("4 adults, 3 children", servingText(dinner, kitchen))
+        assertEquals("12 adults, 3 days", servingText(dinner.copy(people = People(adults = 12), days = 3), kitchen))
+        assertEquals("How many people and days", servingText(dinner, Kitchen()))
     }
 
     @Test
