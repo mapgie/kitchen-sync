@@ -8,6 +8,7 @@ import com.mapgie.kitchensync.data.db.entities.CustomColorTheme
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.data.preferences.AppPreferencesStore
 import com.mapgie.kitchensync.ui.theme.TimelineColour
+import com.mapgie.kitchensync.ui.theme.BarPattern
 import com.mapgie.kitchensync.ui.theme.TimelineSlot
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,8 +48,12 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesStore.setTimelineColour(slot.name, colour.takeIf { it != slot.usualColour }?.name) }
     }
 
-    fun clearTimelineColours() {
-        viewModelScope.launch { preferencesStore.clearTimelineColours() }
+    fun setTimelinePattern(slot: TimelineSlot, pattern: BarPattern) {
+        viewModelScope.launch { preferencesStore.setTimelinePattern(slot.name, pattern.takeIf { it != slot.usualPattern }?.name) }
+    }
+
+    fun clearTimelineLook() {
+        viewModelScope.launch { preferencesStore.clearTimelineLook() }
     }
 
     fun setTimelinePatterns(slots: Collection<TimelineSlot>, on: Boolean) {
