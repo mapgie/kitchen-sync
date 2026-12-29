@@ -38,6 +38,8 @@ next time.
 
 1. **Describe your kitchen.** In **Settings > Kitchen**, set your ovens, how many trays
    each holds, and your hob rings. Choose whether your temperatures are for a fan oven.
+   For a combination microwave oven, add it as an oven, then set **Grill** and **Microwave**
+   to be inside it. Tick **Use this oven last** on any oven you'd rather keep for overflow.
 2. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
    temperature on the pack are enough to begin with. For each cooking step, choose the
    **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or

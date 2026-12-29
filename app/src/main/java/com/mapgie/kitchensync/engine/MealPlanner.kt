@@ -27,13 +27,22 @@ import kotlin.math.min
  *
  * Once food is cooking, its turns stay where they are when another food's step is done.
  * The web planner moves them, so MealPlannerParityTest sets [settleTurns] to false.
+ *
+ * An oven with the grill or microwave inside does one job at a time. The web planner only warns
+ * about the grill, so MealPlannerParityTest sets [oneJobAtATime] to false.
  */
-fun planMeal(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings, settleTurns: Boolean = true): MealPlan {
+fun planMeal(
+    meal: Meal,
+    foods: Map<String, Food>,
+    settings: PlannerSettings,
+    settleTurns: Boolean = true,
+    oneJobAtATime: Boolean = true,
+): MealPlan {
     val serve = minuteOfDay(meal.serve)
     val news = mutableMapOf<String, Int>()
     var settled = emptyMap<String, Int>()
     while (true) {
-        val plan = MealPlanner(meal.copy(log = news), foods, settings, settled).plan()
+        val plan = MealPlanner(meal.copy(log = news), foods, settings, settled, oneJobAtATime).plan()
         val planned = plan.jobs.flatMap { job -> job.keys.map { it to job.before } }.toMap()
         val differing = meal.log.filter { (key, time) -> key !in news && planned[key] != nearest(serve - time) }
         val earliest = differing.values.maxOfOrNull { nearest(serve - it) }
@@ -141,6 +150,9 @@ private class Job(
     var logged = false
 }
 
+/** A stage using something only one food, or one kind of cooking, can have at a time. [oven] is the one it happens in. */
+private class Use(val kind: MethodKind, val oven: Int?, val span: Span)
+
 private class Draft(val layouts: Map<String, Layout>, val placed: List<Job>)
 
 private class MealPlanner(
@@ -149,6 +161,7 @@ private class MealPlanner(
     private val settings: PlannerSettings,
     /** Turns that have their time already, whatever else moves. */
     private val settled: Map<String, Int>,
+    private val oneJobAtATime: Boolean,
 ) {
     private val kitchen = settings.kitchen
     private val ovens = kitchen.ovens
@@ -162,7 +175,7 @@ private class MealPlanner(
     private val byId = dishes.associateBy { it.id }
     private val trayOf = mutableMapOf<String, Tray>()
     private val trays = groupTrays()
-    private val temps = chooseOvens(trays, ovens)
+    private val temps = chooseOvens(trays, ovens, insideUses(), kitchen.preheat)
 
     fun plan(): MealPlan {
         if (dishes.isEmpty()) {
@@ -259,6 +272,59 @@ private class MealPlanner(
         return trays
     }
 
+    // An oven that's also the grill or microwave
+
+    /** The oven that [kind] happens inside, or null when it has a place of its own. */
+    private fun insideOven(kind: MethodKind): Int? = when (kind) {
+        MethodKind.GRILL -> kitchen.grillInOven
+        MethodKind.MICROWAVE -> kitchen.microwaveInOven
+        else -> null
+    }?.takeIf { it in ovens.indices }
+
+    /** Roughly when the grill and microwave will be used, if they're inside ovens, before anything is placed. */
+    private fun insideUses(): List<InsideUse> = if (!oneJobAtATime) emptyList() else dishes.flatMap { dish ->
+        val canMove = dish.rest == 0 && dish.cook.none { kindOf(it) == MethodKind.OVEN }
+        val slack = if (canMove) max(0, dish.hold - plate) else 0
+        var end = plate + dish.rest
+        dish.cook.asReversed().mapNotNull { step ->
+            val span = Span(end + stageMinutes(step, dish.weight), end)
+            end = span.from + 1
+            insideOven(kindOf(step))?.let { InsideUse(it, span, slack) }
+        }
+    }
+
+    private fun usesOf(layout: Layout) = layout.stages.map {
+        Use(it.kind, ovenOf(layout.dish, it) ?: insideOven(it.kind), Span(it.start, it.end))
+    }
+
+    /** From the start of preheating until the last food is out. */
+    private fun hotSpan(uses: List<Use>, oven: Int): Span? {
+        val baking = uses.filter { it.kind == MethodKind.OVEN && it.oven == oven }.ifEmpty { return null }
+        return Span(baking.maxOf { it.span.from } + if (oneJobAtATime) kitchen.preheat else 0, baking.minOf { it.span.to })
+    }
+
+    /** How many times [kind] is needed inside oven [n] while it's baking or heating up. */
+    private fun bakesDuring(kind: MethodKind, uses: List<Use>, n: Int): Int {
+        val hot = hotSpan(uses, n) ?: return 0
+        return uses.count { it.kind == kind && it.oven == n && hot.overlaps(it.span) }
+    }
+
+    private fun grillsWhileMicrowaving(uses: List<Use>, n: Int): Int {
+        val inside = uses.filter { it.oven == n }
+        return inside.filter { it.kind == MethodKind.GRILL }
+            .sumOf { grill -> inside.count { it.kind == MethodKind.MICROWAVE && it.span.overlaps(grill.span) } }
+    }
+
+    /** How many times two foods need the same thing at once. */
+    private fun clashes(uses: List<Use>): Int {
+        val microwave = uses.filter { it.kind == MethodKind.MICROWAVE }
+        val together = microwave.indices.sumOf { i -> microwave.drop(i + 1).count { it.span.overlaps(microwave[i].span) } }
+        if (!oneJobAtATime) return together
+        return together + setOfNotNull(insideOven(MethodKind.GRILL), insideOven(MethodKind.MICROWAVE)).sumOf { n ->
+            bakesDuring(MethodKind.GRILL, uses, n) + bakesDuring(MethodKind.MICROWAVE, uses, n) + grillsWhileMicrowaving(uses, n)
+        }
+    }
+
     // Placing the dishes
 
     private fun ovenOf(dish: Dish, stage: Stage?): Int? =
@@ -328,7 +394,7 @@ private class MealPlanner(
     private fun arrange(base: Int): Draft {
         val placed = mutableListOf(Job("serve", base, "", kind = JobKind.SERVE))
         val layouts = mutableMapOf<String, Layout>()
-        val microwave = mutableListOf<Span>()
+        val uses = mutableListOf<Use>()
         fun target(dish: Dish) = base + min(plate, dish.hold)
 
         // What has already happened comes first, then the least flexible dishes
@@ -353,10 +419,7 @@ private class MealPlanner(
                     val tried = group.map { lay(it, from + offset, if (canStretch(it)) extra else 0) }
                     if (group.size > 1 && logged) alignTray(tried)
                     val jobs = tried.flatMap(::jobsOf)
-                    var cost = clashCost(jobs, placed) + offset * .25 + extra * .7
-                    tried.flatMap { it.stages }.filter { it.kind == MethodKind.MICROWAVE }.forEach { s ->
-                        cost += 25 * microwave.count { s.start > it.to && it.from > s.end }
-                    }
+                    val cost = clashCost(jobs, placed) + offset * .25 + extra * .7 + 25 * clashes(uses + tried.flatMap(::usesOf))
                     if (best == null || cost < bestCost - EPSILON) {
                         bestCost = cost
                         best = tried to jobs
@@ -367,7 +430,7 @@ private class MealPlanner(
             val (chosen, jobs) = checkNotNull(best)
             chosen.forEach { layout ->
                 layouts[layout.dish.id] = layout
-                layout.stages.filter { it.kind == MethodKind.MICROWAVE }.forEach { microwave += Span(it.start, it.end) }
+                uses += usesOf(layout)
             }
             placed += jobs
         }
@@ -593,7 +656,10 @@ private class MealPlanner(
                 job.before = actual
                 job.logged = true
             } else {
-                job.before += (0..6).minBy { d -> jobs.sumOf { clash(job, it, job.before + d) } + d * .3 }
+                val inside = layouts.values.flatMap(::usesOf).filter { it.kind != MethodKind.OVEN && it.oven == n && oneJobAtATime }
+                job.before += (0..6).minBy { d ->
+                    jobs.sumOf { clash(job, it, job.before + d) } + d * .3 + 25 * inside.count { it.span.overlaps(Span(job.before + d, first)) }
+                }
             }
             jobs += job
             bars += PlanBar(
@@ -804,13 +870,17 @@ private class MealPlanner(
             warnings += "You’d need $rings hob rings at once, and you’ve said you have ${kitchen.rings}."
         }
         if (mostAtOnce(spans(MethodKind.MICROWAVE)) > 1) warnings += "Two foods want the microwave at the same time."
-        kitchen.grillInOven?.let { n ->
-            val baking = trays.filter { it.oven == n }.flatMap { it.foodIds }
-                .flatMap { layouts.getValue(it).stages }.filter { it.kind == MethodKind.OVEN }
-            if (spans(MethodKind.GRILL).any { g -> baking.any { g.from > it.end && it.start > g.to } }) {
-                val oven = ovens.getOrNull(n)?.name ?: "an oven"
-                warnings += "The grill is inside ${oven.lowerFirst()}, which is busy when you need to grill."
-            }
+        val uses = layouts.values.flatMap(::usesOf)
+        val grill = insideOven(MethodKind.GRILL)
+        val microwave = insideOven(MethodKind.MICROWAVE)
+        if (grill != null && bakesDuring(MethodKind.GRILL, uses, grill) > 0) {
+            warnings += "The grill is inside ${ovens[grill].name.lowerFirst()}, which is busy when you need to grill."
+        }
+        if (microwave != null && bakesDuring(MethodKind.MICROWAVE, uses, microwave) > 0) {
+            warnings += "The microwave is inside ${ovens[microwave].name.lowerFirst()}, which is busy when you need to microwave."
+        }
+        if (microwave != null && grillsWhileMicrowaving(uses, microwave) > 0) {
+            warnings += "The grill and the microwave are both inside ${ovens[microwave].name.lowerFirst()}, and you need them at the same time."
         }
         dishes.forEach { dish ->
             val wait = layouts.getValue(dish.id).done - end

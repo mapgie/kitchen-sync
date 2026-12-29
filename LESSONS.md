@@ -149,6 +149,9 @@ A Room DAO query like `AND (:id IS NULL OR col = :id)` evaluates to `AND TRUE` w
 **Non-reactive suspend calls inside a `combine` lambda silently break reactivity**
 Calling a `suspend` DAO function inside a `combine { }` transform reads data once at emission time and never again. If the queried table changes, the outer flow won't re-emit. Fix: promote the query to a `Flow` and include it as an additional `combine` argument so the pipeline re-fires on every table change.
 
+**Saving a whole shared document wipes what a newer version put in it**
+Both phones share one settings document. An older app reads the parts it knows and writes the whole thing back, so any setting it had never heard of vanished for everyone. `PlannerJson.toJson(settings, saved)` keeps every key this version can't read. It works those out by writing back what it did understand, so there's no list of known keys to forget to update. It can't help phones that don't have it yet: update them all together. Fields added inside a list, such as on an oven, still aren't covered.
+
 **A default worked out from an item's place in a list changes when the list does**
 Categories without a saved colour took one from their position, which held up until they could be reordered: moving one would have recoloured most of the others. Before the first change to a list's order or length, save what each item is showing (`withCategories()`).
 

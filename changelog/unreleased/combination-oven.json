@@ -1,0 +1,13 @@
+{
+  "bump": "minor",
+  "added": [
+    "Settings, Kitchen: say if your microwave is inside one of your ovens, as in a combination oven. The plan then uses it for one thing at a time (oven, grill or microwave), and tells you when it can't.",
+    "Settings, Kitchen: mark an oven \"Use this oven last\" to keep it for when the others are full or at the wrong temperature. Food that rests, such as a roast, stays in the others."
+  ],
+  "changed": [
+    "If your grill is inside an oven, the plan now tries to grill when that oven isn't in use, instead of only warning you."
+  ],
+  "fixed": [
+    "Saving settings on a phone no longer wipes settings added by a newer version of the app on another phone."
+  ]
+}

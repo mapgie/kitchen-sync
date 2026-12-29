@@ -129,7 +129,9 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     }
 
     suspend fun saveSettings(settings: PlannerSettings) =
-        change(SETTINGS, SETTINGS_ID, PendingChange.Set(PlannerJson.toJson(settings)))
+        change(SETTINGS, SETTINGS_ID) { saved ->
+            PendingChange.Set(if (saved == null) PlannerJson.toJson(settings) else PlannerJson.toJson(settings, saved))
+        }
 
     /** Adds everything in [data]. Foods and meals with the same id are replaced; others stay. */
     suspend fun import(data: PlannerData) = dao.changeAll { docs ->
@@ -145,10 +147,15 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     private suspend fun patchMeal(id: String, patch: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) =
         change(MEALS, id, PendingChange.Patch(buildJsonObject(patch)))
 
-    private suspend fun change(collection: String, id: String, change: PendingChange) =
+    private suspend fun change(collection: String, id: String, change: PendingChange) = change(collection, id) { change }
+
+    /** [how] is given what's saved now, or null when there's nothing. */
+    private suspend fun change(collection: String, id: String, how: (JsonObject?) -> PendingChange) =
         dao.change(collection, id) { doc ->
             val current = doc?.takeIf { it.pending != DELETED }
-            val data = change.applyTo(current?.let { Json.parseToJsonElement(it.data).jsonObject })
+            val saved = current?.let { Json.parseToJsonElement(it.data).jsonObject }
+            val change = how(saved)
+            val data = change.applyTo(saved)
             when {
                 data != null -> PlannerDoc(
                     collection, id, data.toString(),

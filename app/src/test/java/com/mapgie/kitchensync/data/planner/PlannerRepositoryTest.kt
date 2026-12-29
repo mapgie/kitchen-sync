@@ -117,6 +117,19 @@ class PlannerRepositoryTest {
     }
 
     @Test
+    fun `saving settings keeps what a newer version added, and still lets things be taken away`() = runBlocking {
+        val newer = """{"tagIn":{"roast":"type"},"dishwasher":"yes","kitchen":{"ovens":[{"name":"Main","trays":2}],"microwave":"0","smoker":"2"}}"""
+        dao.upsert(listOf(PlannerDoc("settings", "main", newer)))
+        val settings = data().settings
+        repository.saveSettings(settings.copy(tagIn = emptyMap(), kitchen = settings.kitchen.copy(microwaveInOven = null)))
+
+        assertEquals(emptyMap<String, String>(), data().settings.tagIn)
+        assertEquals(null, data().settings.kitchen.microwaveInOven)
+        val shared = (pending("main") as PendingChange.Set).data.toString()
+        assertTrue(shared, """"dishwasher":"yes"""" in shared && """"smoker":"2"""" in shared)
+    }
+
+    @Test
     fun `a deleted food disappears but is remembered until it's shared`() = runBlocking {
         repository.saveFood(Food("peas", "Peas"))
         repository.deleteFood("peas")

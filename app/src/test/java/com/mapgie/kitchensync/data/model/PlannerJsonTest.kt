@@ -106,6 +106,16 @@ class PlannerJsonTest {
     }
 
     @Test
+    fun `an oven to use last and a microwave inside an oven are saved, and older settings have neither`() {
+        val old = PlannerJson.parseExport(export).settings
+        assertEquals(listOf(false), old.kitchen.ovens.map { it.last })
+        assertNull(old.kitchen.microwaveInOven)
+
+        val kitchen = Kitchen(ovens = listOf(Oven("Main"), Oven("Combination", 1, last = true)), microwaveInOven = 1)
+        assertEquals(kitchen, PlannerJson.settings(PlannerJson.toJson(PlannerSettings(kitchen = kitchen))).kitchen)
+    }
+
+    @Test
     fun `ticks from two phones are both kept`() {
         val meal = PlannerJson.toJson(Meal("tea", "Tea", ticks = mapOf("a" to true)))
         val patch = Json.parseToJsonElement("""{"ticks": {"b": true}}""").jsonObject

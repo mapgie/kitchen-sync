@@ -27,11 +27,14 @@ import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
 
-/** Without the oven at [index], keeping the grill in the oven it was in. */
+/** Without the oven at [index], keeping the grill and microwave in the ovens they were in. */
 internal fun Kitchen.withoutOven(index: Int) = copy(
     ovens = ovens.filterIndexed { i, _ -> i != index },
-    grillInOven = grillInOven?.let { if (it == index) null else if (it > index) it - 1 else it },
+    grillInOven = grillInOven.without(index),
+    microwaveInOven = microwaveInOven.without(index),
 )
+
+private fun Int?.without(index: Int) = this?.let { if (it == index) null else if (it > index) it - 1 else it }
 
 @Composable
 fun KitchenSubScreen(settings: PlannerSettings, onSave: (PlannerSettings) -> Unit, onBack: () -> Unit) {
@@ -65,6 +68,12 @@ private fun Ovens(kitchen: Kitchen, change: (Kitchen) -> Unit) {
             RemovableCard("Oven ${i + 1}", if (kitchen.ovens.size > 1) ({ change(kitchen.withoutOven(i)) }) else null) {
                 TextInput("Name", oven.name, { edit(oven.copy(name = it)) }, maxLength = 30)
                 NumberInput("Trays it holds", oven.trays.toDouble(), { n -> n?.let { edit(oven.copy(trays = it.toInt().coerceIn(1, 8))) } }, Modifier.fillMaxWidth(), whole = true)
+                if (kitchen.ovens.size > 1) {
+                    CheckRow("Use this oven last", oven.last, { edit(oven.copy(last = it)) })
+                    if (oven.last) {
+                        SoftText("For when the other ovens are full or at the wrong temperature. Food that rests, such as a roast, stays in the others.")
+                    }
+                }
             }
         }
         OutlinedButton(onClick = { change(kitchen.copy(ovens = kitchen.ovens + Oven("Oven ${kitchen.ovens.size + 1}"))) }) { Text("Add an oven") }
@@ -81,11 +90,12 @@ private fun Everything(kitchen: Kitchen, change: (Kitchen) -> Unit) {
         }
         NumberInput("People you usually cook for", kitchen.people?.toDouble(), { n -> change(kitchen.copy(people = n?.toInt()?.takeIf { it > 0 }?.coerceAtMost(50))) }, Modifier.fillMaxWidth(), whole = true)
         NumberInput("Slicing and plating (min)", kitchen.plate.toDouble(), { n -> n?.let { change(kitchen.copy(plate = it.toInt().coerceIn(1, 30))) } }, Modifier.fillMaxWidth(), whole = true)
-        Picker(
-            "Grill", kitchen.grillInOven,
-            listOf<Pair<Int?, String>>(null to "Separate") + kitchen.ovens.mapIndexed { i, oven -> i to "Inside ${oven.name}" },
-            { change(kitchen.copy(grillInOven = it)) }, Modifier.fillMaxWidth(),
-        )
+        val places = listOf<Pair<Int?, String>>(null to "Separate") + kitchen.ovens.mapIndexed { i, oven -> i to "Inside ${oven.name}" }
+        Picker("Grill", kitchen.grillInOven, places, { change(kitchen.copy(grillInOven = it)) }, Modifier.fillMaxWidth())
+        Picker("Microwave", kitchen.microwaveInOven, places, { change(kitchen.copy(microwaveInOven = it)) }, Modifier.fillMaxWidth())
+        if (kitchen.grillInOven != null || kitchen.microwaveInOven != null) {
+            SoftText("The plan uses a combination oven for one thing at a time: oven, grill or microwave.")
+        }
         Picker(
             "Show waiting and resting", kitchen.restIn,
             listOf(RestIn.OVEN to "Next to the oven time", RestIn.OWN to "In a box of its own"),

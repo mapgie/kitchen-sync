@@ -96,10 +96,10 @@ class PlannerTextTest {
     }
 
     @Test
-    fun `removing an oven keeps the grill in the right one`() {
-        val kitchen = Kitchen(ovens = listOf(Oven("Top"), Oven("Main")), grillInOven = 1)
-        assertEquals(0, kitchen.withoutOven(0).grillInOven)
-        assertNull(kitchen.withoutOven(1).grillInOven)
+    fun `removing an oven keeps the grill and microwave in the right one`() {
+        val kitchen = Kitchen(ovens = listOf(Oven("Top"), Oven("Main")), grillInOven = 1, microwaveInOven = 1)
+        assertEquals(listOf(0, 0), kitchen.withoutOven(0).let { listOf(it.grillInOven, it.microwaveInOven) })
+        assertEquals(listOf(null, null), kitchen.withoutOven(1).let { listOf(it.grillInOven, it.microwaveInOven) })
     }
 
     @Test

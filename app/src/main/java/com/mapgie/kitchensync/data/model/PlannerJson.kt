@@ -118,9 +118,10 @@ object PlannerJson {
             tagGroups = named(o, "tagGroups"),
             tagIn = o.obj("tagIn").mapValues { it.value.text().orEmpty() },
             kitchen = Kitchen(
-                ovens = kitchen.objects("ovens").map { Oven(it.str("name"), it.positive("trays")?.toInt() ?: 2) },
+                ovens = kitchen.objects("ovens").map { Oven(it.str("name"), it.positive("trays")?.toInt() ?: 2, it.flag("last")) },
                 rings = kitchen.positive("rings")?.toInt() ?: 4,
                 grillInOven = kitchen.str("grill").toIntOrNull(),
+                microwaveInOven = kitchen.str("microwave").toIntOrNull(),
                 plate = kitchen.positive("plate")?.roundToInt() ?: 5,
                 preheat = kitchen.positive("preheat")?.roundToInt() ?: 20,
                 fan = kitchen.flag("fan"),
@@ -224,15 +225,30 @@ object PlannerJson {
         put("tagIn", JsonObject(settings.tagIn.mapValues { JsonPrimitive(it.value) }))
         put("kitchen", buildJsonObject {
             val k = settings.kitchen
-            put("ovens", JsonArray(k.ovens.map { buildJsonObject { put("name", it.name); put("trays", it.trays) } }))
+            put("ovens", JsonArray(k.ovens.map { buildJsonObject { put("name", it.name); put("trays", it.trays); if (it.last) put("last", true) } }))
             put("rings", k.rings)
             put("grill", k.grillInOven?.toString() ?: "own")
+            put("microwave", k.microwaveInOven?.toString() ?: "own")
             put("plate", k.plate)
             put("preheat", k.preheat)
             put("fan", k.fan)
             put("people", numberOrBlank(k.people))
             put("restIn", k.restIn.name.lowercase())
         })
+    }
+
+    /**
+     * [settings] as JSON, with whatever a newer version of the app put in [saved] that this one can't read.
+     * Without it, saving here would wipe that setting on every phone.
+     */
+    fun toJson(settings: PlannerSettings, saved: JsonObject): JsonObject {
+        val understood = toJson(settings(saved))
+        val new = toJson(settings)
+        fun withUnknown(saved: JsonObject, understood: JsonObject, new: JsonObject) = (saved - understood.keys) + new
+        return JsonObject(
+            withUnknown(saved, understood, new) +
+                ("kitchen" to JsonObject(withUnknown(saved.obj("kitchen"), understood.obj("kitchen"), new.obj("kitchen")))),
+        )
     }
 
     /** Lays [patch] over [base]. Objects merge key by key, so two people's ticks both survive; anything else is replaced. */

@@ -135,13 +135,20 @@ data class CookMethod(val id: String, val name: String, val kind: MethodKind = M
 
 data class NamedItem(val id: String, val name: String, val wait: Boolean = false)
 
-data class Oven(val name: String, val trays: Int = 2)
+data class Oven(
+    val name: String,
+    val trays: Int = 2,
+    /** Only for when the other ovens are full or at the wrong temperature. */
+    val last: Boolean = false,
+)
 
 data class Kitchen(
     val ovens: List<Oven> = listOf(Oven("Oven")),
     val rings: Int = 4,
     /** Index of the oven the grill is inside, or null when it is separate. */
     val grillInOven: Int? = null,
+    /** Index of the oven that is also the microwave, or null when it is separate. */
+    val microwaveInOven: Int? = null,
     /** Minutes for slicing and plating. */
     val plate: Int = 5,
     /** Minutes to preheat an oven. */
