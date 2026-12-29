@@ -13,17 +13,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,15 +43,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -49,6 +66,8 @@ import com.mapgie.kitchensync.R
 import com.mapgie.kitchensync.ui.theme.BrandFontFamily
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import com.mapgie.kitchensync.ui.theme.PillShape
+import com.mapgie.kitchensync.ui.theme.listCard
 
 /** The app's name, across the top of every tab. */
 @Composable
@@ -80,6 +99,35 @@ fun ScreenTitle(title: String, underName: Boolean = true, intro: String? = null,
             Text(title, Modifier.heightIn(min = 48.dp).wrapContentHeight().semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             action()
             intro?.let { Text(it, Modifier.fillMaxWidth()) }
+        }
+    }
+}
+
+/** Takes the place of [ScreenTitle] while someone searches. The keyboard opens with it, unless there's a search in it already. */
+@Composable
+fun SearchTitle(query: String, onQuery: (String) -> Unit, hint: String, onClose: () -> Unit) {
+    val colours = LocalChartColors.current
+    val scheme = MaterialTheme.colorScheme
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
+    Surface(color = colours.deck, contentColor = colours.onDeck) {
+        Row(Modifier.fillMaxWidth().padding(start = Dimens.line, end = Dimens.page, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClose, Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Stop searching") }
+            OutlinedTextField(
+                query, { onQuery(it.take(80)) },
+                Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Search" },
+                singleLine = true,
+                shape = PillShape,
+                placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = if (query.isEmpty()) null else ({
+                    IconButton({ onQuery(""); focus.requestFocus() }, Modifier.size(48.dp)) { Icon(Icons.Default.Close, contentDescription = "Clear the search") }
+                }),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = scheme.listCard, unfocusedContainerColor = scheme.listCard),
+            )
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.mapgie.kitchensync.ui.screens.meals
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
@@ -14,10 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
@@ -26,8 +30,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,17 +44,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -67,6 +87,7 @@ import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.MealtimeIcon
 import com.mapgie.kitchensync.ui.components.ScreenTitle
+import com.mapgie.kitchensync.ui.components.SearchTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.SwipeCard
 import com.mapgie.kitchensync.ui.components.SwipedCards
@@ -76,15 +97,20 @@ import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.components.tagStrip
 import com.mapgie.kitchensync.ui.planner.CookingTime
+import com.mapgie.kitchensync.ui.planner.MealSearch
+import com.mapgie.kitchensync.ui.planner.MealSections
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.TimesText
 import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.daysText
+import com.mapgie.kitchensync.ui.planner.foodNames
 import com.mapgie.kitchensync.ui.planner.groupIn
 import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.mealSections
+import com.mapgie.kitchensync.ui.planner.mealTagNames
+import com.mapgie.kitchensync.ui.planner.searchHint
 import com.mapgie.kitchensync.ui.planner.shortList
 import com.mapgie.kitchensync.ui.planner.tagOf
 import com.mapgie.kitchensync.ui.planner.timesText
@@ -120,10 +146,12 @@ fun MealsScreen(
     val scope = rememberCoroutineScope()
     val cards = remember { SwipedCards() }
     val mealtimes = LocalShowMealtimes.current
+    // Null when not searching. Kept while a meal that was found is open, so that going back returns to the others.
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
 
     @Composable
-    fun Card(meal: Meal) = MealCard(
-        data, meal, today, swipes, cards, look,
+    fun Card(meal: Meal, search: MealSearch? = null) = MealCard(
+        data, meal, today, swipes, cards, look, search,
         onFavourite = { viewModel.setFavouriteMeal(meal.id, it) },
         onCook = { viewModel.cookingId = meal.id; onCook() },
         onEdit = { viewModel.editMeal(meal); onEdit() },
@@ -131,7 +159,16 @@ fun MealsScreen(
         onAgain = { day, serve -> viewModel.makeAgain(meal, day, serve); if (day == today) onCook() },
     )
 
-    LaunchedEffect(tabs.currentPage) { cards.close() }
+    LaunchedEffect(tabs.currentPage, query) { cards.close() }
+    query?.let { words ->
+        val search = remember(words, mealtimes) { MealSearch(words, mealtimes) }
+        BackHandler { query = null }
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.listPage).imePadding()) {
+            SearchTitle(words, { query = it }, searchHint(data, mealtimes), onClose = { query = null })
+            FoundMeals(data, sections, search) { Card(it, search) }
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.listPage)) {
         // A swipe that starts on a card is the card's, and anywhere else it changes tab
         HorizontalPager(tabs, Modifier.weight(1f)) { page ->
@@ -147,7 +184,12 @@ fun MealsScreen(
                 item {
                     ScreenTitle("Meals") {
                         val plan = { viewModel.newMeal(mealtimes); onEdit() }
-                        if (needsFood) OutlinedButton(plan) { Text("Plan a meal") } else Button(plan) { Text("Plan a meal") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (data.meals.isNotEmpty()) {
+                                IconButton({ query = "" }, Modifier.padding(end = Dimens.line).size(48.dp)) { Icon(Icons.Default.Search, contentDescription = "Search meals") }
+                            }
+                            if (needsFood) OutlinedButton(plan) { Text("Plan a meal") } else Button(plan) { Text("Plan a meal") }
+                        }
                     }
                 }
                 viewModel.mealDraft?.let { draft ->
@@ -166,6 +208,37 @@ fun MealsScreen(
             }
         }
         MealTabs(tabs) { scope.launch { tabs.animateScrollToPage(it.ordinal) } }
+    }
+}
+
+/** The meals from every tab that [search] finds. With nothing typed yet, that's all of them. */
+@Composable
+private fun FoundMeals(data: PlannerData, sections: MealSections, search: MealSearch, card: @Composable (Meal) -> Unit) {
+    val found = remember(data, sections, search) {
+        listOf(MealTab.UPCOMING to sections.today + sections.upcoming, MealTab.PAST to sections.past)
+            .map { (tab, meals) -> tab to meals.filter { search.finds(it, data) } }.filter { (_, meals) -> meals.isNotEmpty() }
+    }
+    val list = rememberLazyListState()
+    // The best place to look for what was just typed is the top, wherever the last search had been scrolled to
+    var shown by rememberSaveable { mutableStateOf(search.words.joinToString(" ")) }
+    LaunchedEffect(search) {
+        val words = search.words.joinToString(" ")
+        if (words != shown) list.scrollToItem(0)
+        shown = words
+    }
+    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = Dimens.page)) {
+        if (found.isEmpty()) {
+            item { SoftText("No meals found. Try fewer letters, or another word.", inList.semantics { liveRegion = LiveRegionMode.Polite }) }
+        }
+        found.forEach { (tab, meals) ->
+            item(tab) {
+                Text(
+                    tab.title, inList.padding(top = Dimens.line).semantics { heading() },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            items(meals, key = { it.id }) { card(it) }
+        }
     }
 }
 
@@ -215,6 +288,7 @@ private fun MealCard(
     swipes: SwipePair,
     cards: SwipedCards,
     look: MealLook,
+    search: MealSearch?,
     onFavourite: (Boolean) -> Unit,
     onCook: () -> Unit,
     onEdit: () -> Unit,
@@ -254,7 +328,7 @@ private fun MealCard(
             )
             Column(Modifier.weight(1f).padding(horizontal = Dimens.card, vertical = Dimens.cardGap), Arrangement.spacedBy(Dimens.line)) {
                 Row {
-                    Text(meal.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Text(marked(meal.name, search), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     FavouriteMark(meal.favourite)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -262,7 +336,12 @@ private fun MealCard(
                     if (tag != null && colour != null && look.badges) TagBadge(tag.name, colour)
                 }
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
+                FoodList(foodNames(meal, data), search)
+                // Otherwise there'd be nothing to say why this meal was found
+                val tags = mealTagNames(meal, data.settings).filter { search?.isIn(it) == true && !(look.badges && it == tag?.name) }
+                if (tags.isNotEmpty()) {
+                    Text(marked("Tagged ${tags.joinToString(", ")}", search, from = "Tagged ".length), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }
@@ -282,18 +361,27 @@ private fun TimesLine(times: TimesText, mealtime: MealLabel?) {
     }
 }
 
+/** [text] with what was searched for in bold and underlined, so that it doesn't rely on weight alone. Nothing before [from] is marked. */
+private fun marked(text: String, search: MealSearch?, from: Int = 0): AnnotatedString = buildAnnotatedString {
+    append(text)
+    search?.foundIn(text)?.filter { it.first >= from }?.forEach {
+        addStyle(SpanStyle(fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline), it.first, it.last + 1)
+    }
+}
+
 /** Up to two lines of a meal's foods. A screen reader gets them all, and so does View. */
 @Composable
-private fun FoodList(names: List<String>) {
-    if (names.isEmpty()) return
+private fun FoodList(foods: List<String>, search: MealSearch?) {
+    if (foods.isEmpty()) return
+    val names = search?.foundFirst(foods) ?: foods
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodyMedium
     BoxWithConstraints(Modifier.clearAndSetSemantics { contentDescription = "Foods: ${names.joinToString(", ")}" }) {
         val width = constraints.maxWidth
-        val text = remember(names, width, style, measurer) {
-            shortList(names) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
+        val text = remember(names, search, width, style, measurer) {
+            shortList(names) { !measurer.measure(marked(it, search), style, maxLines = 2, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
         }
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(marked(text, search), color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
