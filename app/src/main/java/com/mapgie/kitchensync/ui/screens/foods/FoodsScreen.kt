@@ -45,6 +45,7 @@ import com.mapgie.kitchensync.ui.components.FavouriteMark
 import com.mapgie.kitchensync.ui.components.SwipeCard
 import com.mapgie.kitchensync.ui.components.SwipedCards
 import com.mapgie.kitchensync.ui.components.CategoryBadge
+import com.mapgie.kitchensync.ui.components.EmptyTab
 import com.mapgie.kitchensync.ui.components.FavouritesChip
 import com.mapgie.kitchensync.ui.components.FilledFilterChip
 import com.mapgie.kitchensync.ui.components.FoodSummary
@@ -74,6 +75,16 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         item { ScreenTitle("Foods") { Button(onClick = { viewModel.newFood(); onEdit() }) { Text("Add a food") } } }
         viewModel.foodDraft?.let { draft ->
             item { UnsavedCard("a food", draft.name, onEdit, page) }
+        }
+        if (data.foods.isEmpty()) {
+            item {
+                EmptyTab(
+                    "Start with one thing you cook often",
+                    "The time and temperature on the pack are enough to begin with. You can add prep, turning and resting later.",
+                    Modifier.fillParentMaxHeight(.7f),
+                )
+            }
+            return@LazyColumn
         }
         item { TextInput("Search by name or tag", query, { query = it }, page) }
         item {

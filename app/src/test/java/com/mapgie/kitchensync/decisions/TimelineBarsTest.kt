@@ -76,7 +76,7 @@ class TimelineBarsTest {
         KitchenSyncTheme(wcag = accessible, timeline = look) {
             view = LocalView.current
             colours = LocalChartColors.current
-            PlanChart(plan, "°C", now = null, selected = selected, onSelect = {})
+            PlanChart(plan, now = null, selected = selected, onSelect = {})
         }
     }
 

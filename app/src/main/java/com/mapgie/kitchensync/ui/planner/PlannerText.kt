@@ -1,5 +1,7 @@
 package com.mapgie.kitchensync.ui.planner
 
+import com.mapgie.kitchensync.data.model.Appliance
+import com.mapgie.kitchensync.data.model.ApplianceJob
 import com.mapgie.kitchensync.data.model.Category
 import com.mapgie.kitchensync.data.model.CategoryIcon
 import com.mapgie.kitchensync.data.model.CookStep
@@ -8,10 +10,16 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.StartNow
+import com.mapgie.kitchensync.engine.peopleFor
 import com.mapgie.kitchensync.ui.theme.PlannerColors
+import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.begins
+import com.mapgie.kitchensync.engine.clockTime
+import java.time.format.TextStyle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -60,11 +68,50 @@ fun daysText(meal: Meal, today: LocalDate): String {
     return "Over ${meal.days} days$until"
 }
 
-/** "For 4 people over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
+/** What a meal's card says about when it is, how long that takes, and both [spoken] for a screen reader. */
+data class TimesText(val text: String, val spoken: String, val length: String? = null)
+
+/**
+ * "17:00 → 19:19" and "2h19": the first step, as Cook has it at the top, to serving. One that starts on an earlier
+ * day than it's served names that day, and one with nothing to time only says when it's served.
+ */
+fun timesText(meal: Meal, plan: MealPlan, today: LocalDate): TimesText {
+    val isToday = meal.day() == today
+    val length = plan.begins(meal)?.takeIf { it > 0 }
+        ?: return "${if (isToday) "Today, serve" else "Serve"} at ${meal.serve}".let { TimesText(it, it) }
+    val start = clockTime(plan.serve, length)
+    val (hours, minutes) = length / 60 to length % 60
+    val short = if (hours == 0) "$minutes min" else "${hours}h" + if (minutes == 0) "" else "%02d".format(Locale.ROOT, minutes)
+    val long = listOfNotNull(plural(hours, "hour", "hours").takeIf { hours > 0 }, plural(minutes, "minute", "minutes").takeIf { minutes > 0 }).joinToString(" ")
+
+    val daysBefore = -Math.floorDiv(plan.serve - length, 24 * 60)
+    if (daysBefore > 0) {
+        val day = meal.day()?.minusDays(daysBefore.toLong())?.dayOfWeek
+        val brief = day?.getDisplayName(TextStyle.SHORT, Locale.UK) ?: "Day before,"
+        val full = day?.getDisplayName(TextStyle.FULL, Locale.UK) ?: "the day before"
+        return TimesText("$brief $start → ${meal.serve}", "Start $full $start, serve ${meal.serve}, $long", short)
+    }
+    val lead = if (isToday) "Today, " else ""
+    return TimesText("$lead$start → ${meal.serve}", "${if (isToday) "Today, start" else "Start"} $start, serve ${meal.serve}, $long", short)
+}
+
+/** "3 adults, 2 children", leaving out whichever there are none of. */
+fun peopleText(people: People): String = listOfNotNull(
+    plural(people.adults, "adult", "adults").takeIf { people.adults > 0 },
+    plural(people.children, "child", "children").takeIf { people.children > 0 },
+).joinToString(", ")
+
+/** The line on the meal form that opens to change who it's for and how many days it lasts. */
+fun servingText(meal: Meal, kitchen: Kitchen): String = listOfNotNull(
+    peopleFor(meal, kitchen)?.let(::peopleText),
+    plural(meal.days, "day", "days").takeIf { meal.days > 1 },
+).joinToString(", ").ifEmpty { "How many people and days" }
+
+/** "For 3 adults, 2 children over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
 fun sizeText(meal: Meal, kitchen: Kitchen, today: LocalDate): String {
-    val people = meal.people ?: kitchen.people
+    val people = peopleFor(meal, kitchen)
     val days = daysText(meal, today)
-    return if (people == null) days else "For ${plural(people, "person", "people")} ${days.replaceFirst("Over", "over")}".trim()
+    return if (people == null) days else "For ${peopleText(people)} ${days.replaceFirst("Over", "over")}".trim()
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
@@ -90,20 +137,13 @@ fun shortList(names: List<String>, fits: (String) -> Boolean): String {
     return (names.size - 1 downTo 1).map { "${names.take(it).joinToString(", ")} and ${names.size - it} more" }.let { it.find(fits) ?: it.last() }
 }
 
-/** What's left over, for the meals list. */
-fun extraText(meal: Meal, today: LocalDate): String {
-    if (meal.extra == 0) return ""
-    val until = meal.day()?.plusDays(2)?.let { ", eat by ${it.inSentence(today)}" }.orEmpty()
-    return "Leftovers for ${plural(meal.extra, "more meal", "more meals")}$until"
-}
-
 /**
- * How to keep leftovers safely, or null when none are planned. UK Food Standards Agency
+ * How to keep leftovers safely, or null when it isn't cooked to last more than a day. UK Food Standards Agency
  * advice: chill within 1 to 2 hours, eat within 48 hours, reheat once.
  */
 fun leftoversText(meal: Meal, today: LocalDate): String? {
-    if (meal.days < 2 && meal.extra == 0) return null
-    val keep = if (meal.days < 2) 2 else min(meal.days - 1, 2)
+    if (meal.days < 2) return null
+    val keep = min(meal.days - 1, 2)
     val last = meal.day()?.plusDays(keep.toLong())?.inSentence(today) ?: "two days later"
     val freeze = if (meal.days > 3) ", and freeze what you’re keeping for later than that" else ""
     return "Cool, cover and get them into the fridge within 1 to 2 hours. Eat by $last$freeze. " +
@@ -135,7 +175,32 @@ fun stepChoices(food: Food, settings: PlannerSettings): List<Pair<Int, String>> 
             i to "Step ${i + 1}: " + if (step.label.isNotEmpty()) "${step.label}, ${method.lowercase()}" else method
         }
 
-fun degrees(kitchen: Kitchen) = if (kitchen.fan) "°C fan" else "°C"
+fun degrees(kitchen: Kitchen) = degrees(kitchen.fan)
+
+fun degrees(fan: Boolean) = if (fan) "°C fan" else "°C"
+
+/** What an appliance does and how it's set up, on one line: "Bakes, grills and microwaves. 1 tray, fan. Used last." */
+fun applianceText(appliance: Appliance): String {
+    if (appliance.off) return "Out of use. Its setup is kept."
+    val jobs = ApplianceJob.entries.filter { it in appliance.does }.mapNotNull {
+        when (it) {
+            ApplianceJob.BAKE -> "bakes"
+            ApplianceJob.GRILL -> "grills"
+            ApplianceJob.MICROWAVE -> "microwaves"
+            ApplianceJob.HOB -> null // Its rings say it
+        }
+    }
+    val details = buildList {
+        if (appliance.bakes) add(if (appliance.trays == 1) "1 tray" else "${appliance.trays} trays")
+        if (appliance.bakes) add(if (appliance.fan) "fan" else "no fan")
+        if (ApplianceJob.HOB in appliance.does) add(if (appliance.rings == 1) "1 ring" else "${appliance.rings} rings")
+    }
+    return listOf(
+        if (appliance.does.isEmpty()) "Not used for anything yet" else jobs.joinToString(", ").replaceFirstChar { it.uppercaseChar() },
+        details.joinToString(", ").replaceFirstChar { it.uppercaseChar() },
+        if (appliance.last && appliance.bakes) "Used last" else "",
+    ).filter { it.isNotEmpty() }.joinToString(". ", postfix = ".")
+}
 
 fun CookStep.kind(settings: PlannerSettings) =
     settings.methods.find { it.id == method }?.kind ?: MethodKind.OTHER

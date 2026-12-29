@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "added": [
+    "Settings, Timeline: pick the pattern of each bar as well as its colour, from 13. Bars that look the same say so on their own rows"
+  ]
+}

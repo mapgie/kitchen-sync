@@ -69,33 +69,34 @@ class MealLabelScreenTest {
         assertEquals("", viewModel.mealDraft?.label)
     }
 
-    private fun card(serve: String) = hasText("Serve at $serve")
-    private fun icon(label: String) = hasContentDescription(label)
+    /** The line with the times, which is read out as one. */
+    private fun times(serve: String) = hasContentDescription("serve at $serve", substring = true, ignoreCase = true)
+    private fun icon(label: String) = hasContentDescription(", $label", substring = true)
 
     @Test
     @Decision("\"Show mealtime indicators\" is a setting that shows an icon for breakfast, lunch, dinner or snack on a meal's card.")
     fun `with mealtime indicators on, a meal's card shows its icon after the serving time, and nothing when it has no label`() {
         planPieAndSoup()
-        show("Soup") { MealsScreen(it, viewModel, {}, {}, {}) }
-        screen.onNode(card("18:00") and icon("Dinner")).assertIsDisplayed()
-        screen.onNode(card("12:30")).assertIsDisplayed()
-        MealLabel.entries.filter { it != MealLabel.DINNER }.forEach { screen.onAllNodes(icon(it.title)).assertCountEquals(0) }
+        show("Soup") { MealsScreen(it, viewModel, {}, {}, {}, {}) }
+        screen.onNode(times("18:00") and icon("dinner")).assertIsDisplayed()
+        screen.onNode(times("12:30")).assertIsDisplayed()
+        MealLabel.entries.filter { it != MealLabel.DINNER }.forEach { screen.onAllNodes(icon(it.title.lowercase())).assertCountEquals(0) }
     }
 
     @Test
     @Decision("\"Show mealtime indicators\" is a setting that shows an icon for breakfast, lunch, dinner or snack on a meal's card.")
     fun `with mealtime indicators off, a meal's card has no icon but keeps its label`() {
         planPieAndSoup()
-        show("Soup", mealtimes = false) { MealsScreen(it, viewModel, {}, {}, {}) }
-        screen.onNode(card("18:00")).assertIsDisplayed()
-        screen.onAllNodes(icon("Dinner")).assertCountEquals(0)
+        show("Soup", mealtimes = false) { MealsScreen(it, viewModel, {}, {}, {}, {}) }
+        screen.onNode(times("18:00")).assertIsDisplayed()
+        screen.onAllNodes(icon("dinner")).assertCountEquals(0)
         assertEquals("dinner", viewModel.data.value!!.meals.single { it.id == "pie" }.label)
     }
 
     @Test
     fun `with mealtime indicators off, the meal form doesn't ask for a label, and a new meal has none`() {
         show("Plan a meal", mealtimes = false) { data ->
-            if (viewModel.mealDraft == null) MealsScreen(data, viewModel, {}, {}, {}) else MealEditScreen(data, viewModel, {}, {}, {})
+            if (viewModel.mealDraft == null) MealsScreen(data, viewModel, {}, {}, {}, {}) else MealEditScreen(data, viewModel, {}, {}, {})
         }
         screen.onNodeWithText("Plan a meal").performClick()
         screen.onNodeWithText("Name").assertIsDisplayed()
@@ -119,9 +120,9 @@ class MealLabelScreenTest {
         val pie = Meal("pie", "Pie", "2020-01-01", "18:00", label = "dinner")
         viewModel.makeAgain(pie, today, "19:00")
         viewModel.makeAgain(pie, today, "12:30")
-        show("Serve at 12:30") { MealsScreen(it, viewModel, {}, {}, {}) }
-        screen.onNode(card("19:00") and icon("Dinner")).assertIsDisplayed()
-        screen.onNode(card("12:30") and icon("Lunch")).assertIsDisplayed()
+        show("Pie") { MealsScreen(it, viewModel, {}, {}, {}, {}) }
+        screen.onNode(times("19:00") and icon("dinner")).assertIsDisplayed()
+        screen.onNode(times("12:30") and icon("lunch")).assertIsDisplayed()
     }
 
     private fun planPieAndSoup() = runBlocking {

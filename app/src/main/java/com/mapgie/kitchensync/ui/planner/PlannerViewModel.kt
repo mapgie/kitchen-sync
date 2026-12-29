@@ -55,8 +55,6 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     fun skip(mealId: String, keys: List<String>, skipped: Boolean) = save { skip(mealId, keys, skipped) }
     fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) = save { logTime(mealId, keys, minuteOfDay) }
     fun setServe(mealId: String, serve: String) = save { setServe(mealId, serve) }
-    fun setExtraMeals(mealId: String, extra: Int) = save { setExtraMeals(mealId, extra) }
-    fun setPackLasts(foodId: String, meals: Int?) = save { setPackLasts(foodId, meals) }
     fun restart(meal: Meal) = save { restart(meal) }
 
     /** Begins [meal] this minute and opens it on the Cook screen. */
@@ -156,6 +154,8 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     // Kitchen and lists
 
     fun saveSettings(settings: PlannerSettings) = save { saveSettings(settings) }
+
+    fun saveKitchen(settings: PlannerSettings, was: List<Int?>) = save { saveKitchen(settings, was) }
 
     /** Renames a prep or finishing job in the list and in every food that uses it. */
     fun renamePrep(settings: PlannerSettings, from: String, to: String) = renameInFoods(settings) { food ->

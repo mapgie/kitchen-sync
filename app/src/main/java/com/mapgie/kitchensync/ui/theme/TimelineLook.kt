@@ -21,7 +21,10 @@ enum class TimelineColour(val title: String, internal val light: Color, internal
     GREY("Grey", Color(0xFF8A828C), Color(0xFFF1E9F0)),
 }
 
-/** What a bar is filled with when its pattern is on. None is an outline, because that means the bar is selected. */
+/**
+ * What a bar is filled with when its pattern is on. None is an outline, because that means the bar is selected.
+ * The names are saved, so don't change them.
+ */
 enum class BarPattern(val title: String) {
     DASHES("Dashes"),
     DOUBLE_DASHES("Two rows of dashes"),
@@ -45,7 +48,7 @@ enum class BarPattern(val title: String) {
 enum class TimelineSlot(
     /** Null for preheating, which is a paler version of its oven. */
     val usualColour: TimelineColour?,
-    val pattern: BarPattern,
+    val usualPattern: BarPattern,
 ) {
     OVEN_1(TimelineColour.ORANGE, BarPattern.DASHES),
     OVEN_2(TimelineColour.VIOLET, BarPattern.DOUBLE_DASHES),
@@ -85,21 +88,31 @@ enum class TimelineSlot(
 data class TimelineLook(
     /** Only the colours that aren't the usual ones. */
     val chosen: Map<TimelineSlot, TimelineColour> = emptyMap(),
+    /** The bars whose pattern is on. */
     val patterns: Set<TimelineSlot> = emptySet(),
+    /** Only the patterns that aren't the usual ones, whether they're on or not. */
+    val chosenPatterns: Map<TimelineSlot, BarPattern> = emptyMap(),
     /** Draws preheating as strong as its oven, because the paler shade is under 3:1. */
     val fullStrength: Boolean = false,
 ) {
     /** What a bar is filled with, or null for a plain one. */
-    fun pattern(kind: BarKind, oven: Int?): BarPattern? = TimelineSlot.of(kind, oven).let { slot -> slot.pattern.takeIf { slot in patterns } }
+    fun pattern(kind: BarKind, oven: Int?): BarPattern? = TimelineSlot.of(kind, oven).let { slot -> patternOf(slot).takeIf { slot in patterns } }
+
+    /** The pattern this bar has whenever it's on. */
+    fun patternOf(slot: TimelineSlot): BarPattern = chosenPatterns[slot] ?: slot.usualPattern
 
     fun colour(slot: TimelineSlot): TimelineColour? = slot.usualColour?.let { chosen[slot] ?: it }
 
     /**
-     * Groups of [slots] that nothing but their names tells apart: the same colour, and no pattern on.
-     * Preheating is left out, since it's meant to match its oven.
+     * Groups of [slots] that nothing but their names tells apart: the same colour, with the same pattern or none.
+     * Preheating is left out, since it's always paler than its oven.
      */
     fun lookAlikes(slots: List<TimelineSlot>): List<List<TimelineSlot>> =
-        slots.filter { it !in patterns && colour(it) != null }.groupBy { colour(it) }.values.filter { it.size > 1 }
+        slots.filter { colour(it) != null }.groupBy { slot -> colour(slot) to patternOf(slot).takeIf { slot in patterns } }.values.filter { it.size > 1 }
+
+    /** Groups of [slots] that share a pattern but not a colour, which matters when colour can't be relied on. */
+    fun samePatterns(slots: List<TimelineSlot>): List<List<TimelineSlot>> =
+        slots.filter { it in patterns && colour(it) != null }.groupBy(::patternOf).values.filter { group -> group.distinctBy(::colour).size > 1 }
 }
 
 /**
@@ -115,6 +128,11 @@ fun AppPreferences.timelineLook(): TimelineLook {
             if (known != null && picked != null) known to picked else null
         }.toMap(),
         patterns = if (wcagMode) TimelineSlot.entries.toSet() - timelinePatternsOff.slots() else timelinePatternsOn.slots(),
+        chosenPatterns = timelinePatterns.mapNotNull { (slot, pattern) ->
+            val known = TimelineSlot.entries.find { it.name == slot }
+            val picked = BarPattern.entries.find { it.name == pattern }
+            if (known != null && picked != null) known to picked else null
+        }.toMap(),
         fullStrength = wcagMode,
     )
 }

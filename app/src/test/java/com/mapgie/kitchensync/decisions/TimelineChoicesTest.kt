@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.decisions
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.MainActivity
 import com.mapgie.kitchensync.ui.theme.AppTheme
 import com.mapgie.kitchensync.ui.theme.TimelineColour
@@ -19,6 +21,8 @@ import com.mapgie.kitchensync.ui.theme.chartColorsFor
 import com.mapgie.kitchensync.ui.theme.colorSchemeFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +40,11 @@ class TimelineChoicesTest {
     @get:Rule(order = 1) val app = createAndroidComposeRule<MainActivity>()
 
     private val colours = chartColorsFor(AppTheme.PEACH_LILAC, colorSchemeFor(AppTheme.PEACH_LILAC))
+
+    @Before
+    fun skipTheWelcome() = runBlocking {
+        (app.activity.application as KitchenSyncApplication).preferencesStore.setWelcomed(true)
+    }
 
     private fun tap(what: SemanticsMatcher) {
         app.waitUntil(10_000) { app.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
@@ -75,6 +84,15 @@ class TimelineChoicesTest {
         tap(hasContentDescription("Hob: dots"))
         app.waitUntil(10_000) { amountOf(TimelineColour.GOLD) < plain }
         assertTrue(amountOf(TimelineColour.GOLD) > 0)
+
+        // A pattern picked for a bar that has none switches it on
+        assertTrue("Microwave" !in patterned())
+        tap(hasText("Microwave") and hasClickAction())
+        tap(hasContentDescription("Microwave: Rings"))
+        app.waitUntil(10_000) { "Microwave" in patterned() }
+        app.onNode(hasContentDescription("Microwave: rings") and isToggleable()).assertIsOn()
+        tap(hasContentDescription("Microwave: rings") and isToggleable())
+        app.waitUntil(10_000) { "Microwave" !in patterned() }
 
         tap(hasContentDescription("Waiting: arrows"))
         app.waitUntil(10_000) { patterned() == listOf("Preheating", "Hob", "Resting") }

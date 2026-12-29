@@ -36,7 +36,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -59,7 +58,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -81,15 +79,12 @@ import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
-import com.mapgie.kitchensync.ui.components.NumberInput
-import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.StartNow
 import com.mapgie.kitchensync.ui.components.TimeEntry
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
-import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.leftoversText
 import com.mapgie.kitchensync.ui.planner.nextMeal
 import com.mapgie.kitchensync.ui.planner.plural
@@ -113,6 +108,10 @@ fun CookScreen(
     timers: List<CookTimer>,
     changeTimers: (suspend CookingTimers.() -> Unit) -> Unit,
     onEditMeal: () -> Unit,
+    onNewFood: () -> Unit,
+    onKitchen: () -> Unit,
+    /** Whether a shared kitchen is on its way, so there may be meals in a moment. */
+    fetching: Boolean = false,
 ) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
@@ -123,8 +122,12 @@ fun CookScreen(
     val today = now.toLocalDate()
     val meal = data.meals.find { it.id == viewModel.cookingId } ?: nextMeal(data.meals, today)
     if (meal == null) {
-        val mealtimes = LocalShowMealtimes.current
-        NothingToCook(onPlan = { viewModel.newMeal(mealtimes); onEditMeal() })
+        if (fetching) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) { SoftText("Getting the shared kitchen…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        } else {
+            val mealtimes = LocalShowMealtimes.current
+            FirstSteps(data, onKitchen, onNewFood, onPlan = { viewModel.newMeal(mealtimes); onEditMeal() })
+        }
         return
     }
     // Ticks don't change the plan, so ticking a job doesn't work it all out again
@@ -141,19 +144,6 @@ fun CookScreen(
             onCancel = { changeTimers { cancel(it) } },
             modifier,
         )
-    }
-}
-
-@Composable
-private fun NothingToCook(onPlan: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(Dimens.section), Arrangement.spacedBy(Dimens.cardGap, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Text("Nothing to cook yet", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Put a meal together from your foods, and the timings show up here.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onPlan) { Text("Plan a meal") }
     }
 }
 
@@ -245,7 +235,6 @@ private fun CookPlan(
                 StepRow("Chill the leftovers", leftovers, meal.ticks[CHILL_KEY] == true, { viewModel.tick(meal.id, listOf(CHILL_KEY), it) }, "After")
             }
         }
-        item { Afterwards(data, meal, viewModel) }
     }
 }
 
@@ -320,7 +309,7 @@ private fun Deck(
                 onSkip = { jobs -> viewModel.skip(meal.id, jobs.flatMap { it.keys }, true) },
                 onDone = { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) },
             )
-            PlanChart(plan, degrees(data.settings.kitchen), progress.left, selected, onSelect)
+            PlanChart(plan, progress.left, selected, onSelect)
         }
     }
 }
@@ -593,44 +582,5 @@ private fun StepRow(
             timeEditor?.invoke()
         }
         HorizontalDivider()
-    }
-}
-
-@Composable
-private fun Afterwards(data: PlannerData, meal: Meal, viewModel: PlannerViewModel) {
-    Heading("Afterwards")
-    AppCard(Modifier.padding(horizontal = Dimens.page)) {
-        Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(Dimens.cardGap)) {
-            SoftText("Fill this in once you know. None of it changes the timings above.")
-            Picker(
-                label = "What’s left over",
-                value = meal.extra,
-                options = listOf(0 to "Nothing, or I don’t know yet") + (1..5).map { it to "Enough for ${plural(it, "more meal", "more meals")}" },
-                onChange = { viewModel.setExtraMeals(meal.id, it) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            val foods = meal.items.mapNotNull { item -> data.foods.find { it.id == item.food } }
-            if (foods.isNotEmpty()) {
-                Text("How many meals did each pack last?", style = MaterialTheme.typography.titleMedium)
-                SoftText("This is saved to the food, ready for next time.")
-                foods.forEach { food -> PackLasts(food.id, food.name, food.lasts) { viewModel.setPackLasts(food.id, it) } }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PackLasts(id: String, name: String, lasts: Double?, onChange: (Int?) -> Unit) {
-    var typed by remember(id) { mutableStateOf(lasts) }
-    // Wait for a pause in typing, so "12" isn't saved as 1 and then 12
-    LaunchedEffect(typed) {
-        if (typed != lasts) {
-            delay(800)
-            onChange(typed?.toInt()?.takeIf { it > 0 })
-        }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(name, Modifier.weight(1f))
-        NumberInput("Meals", lasts, { typed = it }, Modifier.width(110.dp), whole = true)
     }
 }

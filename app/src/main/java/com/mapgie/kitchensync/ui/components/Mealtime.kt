@@ -26,7 +26,7 @@ val LocalShowMealtimes = staticCompositionLocalOf { false }
 /** The picture for [label], which grows with the phone's text. [says] is read out, or null where a word beside it already says it. */
 @Composable
 fun MealtimeIcon(label: MealLabel, says: String? = label.title, modifier: Modifier = Modifier) {
-    val size = with(LocalDensity.current) { 18.sp.toDp() }
+    val size = with(LocalDensity.current) { 16.sp.toDp() }
     Icon(iconOf(label), says, modifier.size(size), tint = MaterialTheme.colorScheme.mealtimeColour(label))
 }
 

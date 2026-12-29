@@ -4,6 +4,7 @@ import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.People
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -52,6 +53,10 @@ private val PACK_FRACTIONS = listOf(
     1.0 / 6 to "a sixth of the pack",
 )
 
+/** Who [meal] is for: its own number of people, or else the household. Null when neither is set. */
+fun peopleFor(meal: Meal, kitchen: Kitchen): People? =
+    meal.people?.takeIf { it.total > 0 } ?: kitchen.people?.takeIf { it.total > 0 }
+
 /**
  * How much of a pack [meal] needs, or null when the food doesn't say how far a pack goes.
  * With no number of people on the meal, it uses the usual number for the kitchen, then the pack's own.
@@ -60,9 +65,10 @@ fun portion(food: Food, meal: Meal, kitchen: Kitchen): Portion? {
     val lasts = food.lasts ?: 0.0
     val given = food.feeds ?: 0.0
     if (lasts == 0.0 && given == 0.0) return null
-    val usual = kitchen.people?.toDouble()
-    val feeds = food.feeds ?: usual ?: meal.people?.toDouble() ?: 1.0
-    val people = meal.people?.toDouble() ?: usual ?: feeds
+    val eating = peopleFor(meal, kitchen)?.total?.toDouble()
+    val household = kitchen.people?.total?.takeIf { it > 0 }?.toDouble()
+    val feeds = food.feeds ?: household ?: eating ?: 1.0
+    val people = eating ?: feeds
     val share = people * meal.days / ((food.lasts ?: 1.0) * feeds)
     val named = PACK_FRACTIONS.find { abs(it.first - share) < .02 }
     val text = when {

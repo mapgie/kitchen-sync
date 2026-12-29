@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.data.model
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -43,7 +44,6 @@ class PlannerJsonTest {
         assertEquals(1, tea.items.single().oven)
         assertEquals(mapOf("serve" to true, "leeks-c0" to false), tea.ticks)
 
-        assertEquals(0, data.settings.kitchen.grillInOven)
         assertEquals(mapOf("roast" to "type"), data.settings.tagIn)
     }
 
@@ -103,6 +103,89 @@ class PlannerJsonTest {
     fun `an icon this version doesn't know is kept for the phone that does`() {
         val settings = PlannerSettings(listOf(Category("veg", "Vegetables", icon = "from-a-newer-version")))
         assertEquals("from-a-newer-version", PlannerJson.settings(PlannerJson.toJson(settings)).categories.single().icon)
+    }
+
+    @Test
+    fun `a meal or kitchen saved before children were counted has only adults`() {
+        val saved = Json.parseToJsonElement("""{"people": 6, "kitchen": {"people": 5}}""").jsonObject
+        assertEquals(People(adults = 6), PlannerJson.meal(saved).people)
+        assertEquals(People(adults = 5), PlannerJson.settings(saved).kitchen.people)
+    }
+
+    @Test
+    fun `adults and children are saved, along with everyone together for older versions of the app`() {
+        listOf(People(4, 3), People(children = 3), People(adults = 6), null).forEach { people ->
+            val meal = Meal("tea", "Tea", people = people)
+            assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
+            val settings = PlannerSettings(kitchen = Kitchen(people = people))
+            assertEquals(settings, PlannerJson.settings(PlannerJson.toJson(settings)))
+        }
+        assertEquals("7", PlannerJson.toJson(Meal("tea", "Tea", people = People(4, 3))).getValue("people").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `an older phone changing the number of people keeps the children`() {
+        val meal = PlannerJson.toJson(Meal("tea", "Tea", people = People(4, 3)))
+        fun after(people: Int) = PlannerJson.meal(PlannerJson.merge(meal, Json.parseToJsonElement("""{"people": $people}""").jsonObject)).people
+        assertEquals(People(6, 3), after(9))
+        assertEquals(People(0, 2), after(2))
+    }
+
+    @Test
+    fun `taking the children off a meal reaches the other phone`() {
+        val meal = PlannerJson.toJson(Meal("tea", "Tea", people = People(4, 3)))
+        val patch = PlannerJson.planPatch(Meal("tea", "Tea", people = People(adults = 4)))
+        assertEquals(People(adults = 4), PlannerJson.meal(PlannerJson.merge(meal, patch)).people)
+    }
+
+    @Test
+    fun `a kitchen saved before it was a list of appliances becomes one that plans the same`() {
+        assertEquals(
+            listOf(
+                Appliance("Top oven", setOf(ApplianceJob.BAKE, ApplianceJob.GRILL), trays = 1),
+                Appliance("Hob", setOf(ApplianceJob.HOB), rings = 5),
+                Appliance("Microwave", setOf(ApplianceJob.MICROWAVE)),
+            ),
+            PlannerJson.parseExport(export).settings.kitchen.appliances,
+        )
+    }
+
+    @Test
+    fun `a saved kitchen with its microwave inside an oven carries over`() {
+        val saved = """{"kitchen":{"fan":true,"rings":"4","grill":"own","microwave":"2","ovens":[{"name":"A","trays":"2"},{"name":"B","trays":"2"},{"name":"C","trays":"1"}]}}"""
+        assertEquals(
+            listOf(
+                Appliance("A"), Appliance("B"),
+                Appliance("C", setOf(ApplianceJob.BAKE, ApplianceJob.MICROWAVE), trays = 1),
+                Appliance("Hob", setOf(ApplianceJob.HOB)), Appliance("Grill", setOf(ApplianceJob.GRILL)),
+            ),
+            PlannerJson.settings(Json.parseToJsonElement(saved).jsonObject).kitchen.appliances,
+        )
+    }
+
+    @Test
+    fun `everything about an appliance is saved, and older versions still get ovens, rings, a grill and a microwave`() {
+        val kitchen = Kitchen(
+            listOf(
+                Appliance("Main", fan = false),
+                Appliance("Box", setOf(ApplianceJob.BAKE, ApplianceJob.GRILL, ApplianceJob.MICROWAVE), trays = 1, last = true, off = true),
+                Appliance("Hob", setOf(ApplianceJob.HOB), rings = 2),
+                Appliance("Grill", setOf(ApplianceJob.GRILL)),
+            ),
+        )
+        val json = PlannerJson.toJson(PlannerSettings(kitchen = kitchen))
+        assertEquals(kitchen, PlannerJson.settings(json).kitchen)
+
+        val saved = json.getValue("kitchen").jsonObject
+        assertEquals(listOf("Main", "Box"), saved.getValue("ovens").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content })
+        assertEquals(listOf("2", "own", "1"), listOf("rings", "grill", "microwave").map { saved.getValue(it).jsonPrimitive.content })
+    }
+
+    @Test
+    fun `taking the last appliance back into a meal is shared`() {
+        val without = PlannerJson.toJson(Meal("tea", "Tea", leaveOut = setOf(2)))
+        assertEquals(setOf(2), PlannerJson.meal(without).leaveOut)
+        assertEquals(emptySet<Int>(), PlannerJson.meal(PlannerJson.merge(without, PlannerJson.planPatch(Meal("tea", "Tea")))).leaveOut)
     }
 
     @Test
