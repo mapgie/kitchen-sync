@@ -21,11 +21,6 @@ class AlarmRinger(private val context: Context) {
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
 
-    private val audioAttributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .build()
-
     fun start() {
         if (player != null) return
         startSound()
@@ -62,7 +57,7 @@ class AlarmRinger(private val context: Context) {
     private fun tryPlay(uri: Uri): MediaPlayer? {
         val mp = MediaPlayer()
         return runCatching {
-            mp.setAudioAttributes(audioAttributes)
+            mp.setAudioAttributes(ALARM_SOUND)
             mp.setDataSource(context, uri)
             mp.isLooping = true
             mp.prepare()
@@ -75,22 +70,32 @@ class AlarmRinger(private val context: Context) {
     }
 
     private fun startVibration() {
-        val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        vibrator = context.vibrateAsAlarm(VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0))
+    }
+}
+
+/** Android treats this as an alarm, so it uses the alarm volume and gets through Do Not Disturb. */
+internal val ALARM_SOUND: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_ALARM)
+    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+    .build()
+
+/** Returns what's vibrating, or null when the phone can't. */
+internal fun Context.vibrateAsAlarm(effect: VibrationEffect): Vibrator? {
+    val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    } ?: return null
+    if (!v.hasVibrator()) return null
+    runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
         } else {
             @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        } ?: return
-        if (!v.hasVibrator()) return
-        val effect = VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0)
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-            } else {
-                @Suppress("DEPRECATION")
-                v.vibrate(effect, audioAttributes)
-            }
+            v.vibrate(effect, ALARM_SOUND)
         }
-        vibrator = v
     }
+    return v
 }

@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.alarm.CookTimer
 import com.mapgie.kitchensync.alarm.CookingTimers
 import com.mapgie.kitchensync.alarm.TimerOffer
+import com.mapgie.kitchensync.alarm.bellKeys
+import com.mapgie.kitchensync.alarm.isOn
 import com.mapgie.kitchensync.alarm.latestOffers
 import com.mapgie.kitchensync.alarm.timerOffers
 import com.mapgie.kitchensync.data.model.Meal
@@ -122,6 +124,7 @@ fun CookScreen(
     onAddStep: (Meal, OneOff?) -> Unit = { _, _ -> },
     /** Whether a shared kitchen is on its way, so there may be meals in a moment. */
     fetching: Boolean = false,
+    bells: StepBells? = null,
 ) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
@@ -146,7 +149,7 @@ fun CookScreen(
     }
     val zone = ZoneId.systemDefault()
     val offers = timerOffers(plan, meal, today, zone)
-    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers) { offer, modifier ->
+    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers, bells) { offer, modifier ->
         StepTimer(
             // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
             offer, timers, Instant.now(),
@@ -167,6 +170,7 @@ private fun CookPlan(
     onEditMeal: () -> Unit,
     onAddStep: (OneOff?) -> Unit,
     offers: List<TimerOffer>,
+    bells: StepBells?,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -226,6 +230,9 @@ private fun CookPlan(
         }
         items(plan.jobs, key = { it.id }) { job ->
             val oneOff = meal.changeableAt(job)
+            val zone = ZoneId.systemDefault()
+            val bellFor = if (bells == null) emptySet() else bellKeys(plan, meal, job, now.atZone(zone).toInstant(), today, zone)
+            val dings = bells?.on?.isOn(meal, bellFor, today) == true
             StepRow(
                 title = job.title,
                 detail = job.detail,
@@ -239,7 +246,11 @@ private fun CookPlan(
                 onChange = oneOff?.let { step -> { onAddStep(step) } },
                 status = progress.statusOf(job),
                 changed = job.keys.any { it in changed },
+                bell = if (bells == null || bellFor.isEmpty()) null else {
+                    { StepBell(job.title, dings) { bells.change(meal, bellFor, today, it) } }
+                },
                 label = {
+                    if (bells != null && dings) SoftText("Dings ${bells.before} before")
                     OvenLabel(plan, job)
                     offers.filter { offer -> offer.from.any { it in job.keys } }.forEach { timer(it, Modifier) }
                 },
@@ -575,6 +586,7 @@ private fun StepRow(
     skipped: Boolean = false,
     onSkip: ((Boolean) -> Unit)? = null,
     onChange: (() -> Unit)? = null,
+    bell: (@Composable () -> Unit)? = null,
 ) {
     // Softer than the card at the top, which leads. "Next" is only outlined.
     val marked = when (status) {
@@ -621,6 +633,7 @@ private fun StepRow(
                     if (detail.isNotEmpty()) SoftText(detail)
                     label()
                 }
+                bell?.invoke()
                 if (onSkip != null && !done) {
                     TextButton(
                         { onSkip(!skipped) },

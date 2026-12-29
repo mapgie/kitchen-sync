@@ -44,6 +44,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.mapgie.kitchensync.alarm.AlarmActivity
 import com.mapgie.kitchensync.alarm.CookingTimers
+import com.mapgie.kitchensync.alarm.dingText
 import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.ui.AppState
@@ -57,6 +58,7 @@ import com.mapgie.kitchensync.ui.planner.isFetching
 import com.mapgie.kitchensync.ui.planner.shouldWelcome
 import com.mapgie.kitchensync.ui.screens.cook.AddStepScreen
 import com.mapgie.kitchensync.ui.screens.cook.CookScreen
+import com.mapgie.kitchensync.ui.screens.cook.StepBells
 import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
 import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
 import com.mapgie.kitchensync.ui.screens.licenses.LicensesScreen
@@ -196,7 +198,9 @@ private fun MainNavHost(app: KitchenSyncApplication) {
             composable(Screen.Cook.route) {
                 Column {
                     // Asked for once there's a timer that needs it
-                    if (timers.isNotEmpty()) AlarmPermissions(Modifier.padding(Dimens.page))
+                    val dingSeconds = app.preferencesStore.preferences.collectAsState(initial = AppPreferences()).value.dingSeconds
+                    val dings by app.stepDinger.on.collectAsState(initial = emptySet())
+                    if (timers.isNotEmpty() || dings.isNotEmpty()) AlarmPermissions(Modifier.padding(Dimens.page), dingsOnly = timers.isEmpty())
                     CookScreen(
                         data, planner, timers, changeTimers,
                         onEditMeal = editMeal,
@@ -204,6 +208,9 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                         onKitchen = { navController.navigate(Screen.SetUpKitchen.route) },
                         onAddStep = { meal, step -> planner.openStep(meal.id, step); navController.navigate(Screen.AddStep.route) },
                         fetching = isFetching(data, sharing),
+                        bells = StepBells(dings, dingText(dingSeconds)) { meal, keys, today, on ->
+                            app.appScope.launch { app.stepDinger.turn(on, meal, keys, today) }
+                        },
                     )
                 }
             }

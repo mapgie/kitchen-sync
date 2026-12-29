@@ -30,7 +30,7 @@ class AlarmScheduler(private val context: Context) {
         )
         when {
             at == null -> alarmManager.cancel(pending)
-            canBeExact() -> alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), openApp()), pending)
+            canBeExact() -> alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), openApp(context)), pending)
             // Late is better than never
             else -> alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
         }
@@ -38,9 +38,10 @@ class AlarmScheduler(private val context: Context) {
 
     private fun canBeExact() = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
-    private fun openApp(): PendingIntent = PendingIntent.getActivity(
-        context, 0,
-        Intent(context, MainActivity::class.java).setPackage(context.packageName),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
 }
+
+internal fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+    context, 0,
+    Intent(context, MainActivity::class.java).setPackage(context.packageName),
+    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+)
