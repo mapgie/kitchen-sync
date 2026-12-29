@@ -162,7 +162,7 @@ class SwipeActionsTest {
         assertEquals(emptyList<String>(), favourites())
         screen.onAllNodesWithText("Edit").assertCountEquals(0)
         assertEquals(16.dp, left("Pie"))
-        assertEquals(null, viewModel.viewingId)
+        assertEquals(null, viewModel.cookingId)
     }
 
     @Test
@@ -202,7 +202,7 @@ class SwipeActionsTest {
         screen.onNodeWithText("Pie").performTouchInput { click(Offset(200f, 10f)) }
         screen.waitForIdle()
         screen.onAllNodesWithText("Edit").assertCountEquals(0)
-        assertEquals(null, viewModel.viewingId)
+        assertEquals(null, viewModel.cookingId)
 
         pull("Pie", -150f)
         pull("Pie", 250f, from = 200f)
@@ -213,13 +213,6 @@ class SwipeActionsTest {
         pull("Stew", -150f)
         screen.onAllNodesWithText("Edit").assertCountEquals(1)
         assertEquals(16.dp, left("Pie"))
-    }
-
-    @Test
-    fun `tapping a meal opens View, where it can be made a favourite, edited or made again`() {
-        meals()
-        screen.onNodeWithText("Pie").performTouchInput { click(Offset(150f, 10f)) }
-        assertEquals("pie", viewModel.viewingId)
     }
 
     @Test
@@ -259,10 +252,10 @@ class SwipeActionsTest {
     fun `a screen reader offers everything on the card itself, whatever the swipes do`() {
         meals(SwipePair(SwipeAction.NONE, SwipeAction.NONE))
         fun actions() = screen.onNodeWithText("Pie").fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Add to favourites", "Edit", "Make again"), actions().map { it.label })
-        screen.runOnUiThread { actions().first().action() }
+        assertEquals(listOf("View", "Add to favourites", "Edit", "Make again"), actions().map { it.label })
+        screen.runOnUiThread { actions()[1].action() }
         waitForFavourites("pie")
-        assertEquals("Remove from favourites", actions().first().label)
+        assertEquals("Remove from favourites", actions()[1].label)
     }
 
     @Test

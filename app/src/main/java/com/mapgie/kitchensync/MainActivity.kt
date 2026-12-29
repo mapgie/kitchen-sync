@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.SoupKitchen
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -27,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -140,7 +140,8 @@ private fun MainNavHost(app: KitchenSyncApplication) {
         },
         bottomBar = {
             if (TABS.any { it.screen.route == currentRoute }) {
-                NavigationBar {
+                // The same as the tabs on Meals, which sit on top of it
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     TABS.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.screen.route,

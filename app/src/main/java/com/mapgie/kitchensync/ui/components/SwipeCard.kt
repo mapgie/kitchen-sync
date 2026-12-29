@@ -1,8 +1,10 @@
 package com.mapgie.kitchensync.ui.components
 
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -25,7 +27,10 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,14 +68,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.mapgie.kitchensync.data.model.SwipeAction
 import com.mapgie.kitchensync.data.model.SwipeDirection
 import com.mapgie.kitchensync.data.model.SwipePair
 import com.mapgie.kitchensync.ui.theme.Dimens
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** How far a card has to be pulled before letting go does anything. */
 private val FAR_ENOUGH = 72.dp
@@ -82,12 +88,31 @@ private val BUTTON = 92.dp
 /** Which card in a list has its buttons uncovered, and by which swipe. Only one at a time. */
 class SwipedCards {
     internal var open by mutableStateOf<Pair<String, SwipeDirection>?>(null)
+
+    fun close() {
+        open = null
+    }
 }
 
 /** The things that can be done to what's on a card, however someone gets to them. */
-class CardDeeds(val favourite: Boolean, val onFavourite: (Boolean) -> Unit, val onEdit: () -> Unit, val onMakeAgain: (() -> Unit)? = null)
+class CardDeeds(
+    val favourite: Boolean,
+    val onFavourite: (Boolean) -> Unit,
+    val onEdit: () -> Unit,
+    val onMakeAgain: (() -> Unit)? = null,
+    val onView: (() -> Unit)? = null,
+) {
+    /** All of them, for the menu and for screen readers. */
+    internal val all = listOfNotNull(
+        onView?.let { Deed("View", Icons.Outlined.Visibility, it) },
+        if (favourite) Deed("Remove from favourites", Icons.Default.FavoriteBorder) { onFavourite(false) }
+        else Deed("Add to favourites", Icons.Default.Favorite) { onFavourite(true) },
+        Deed("Edit", Icons.Outlined.Edit, onEdit),
+        onMakeAgain?.let { Deed("Make again", Icons.Default.Replay, it) },
+    )
+}
 
-private class Deed(val label: String, val icon: ImageVector, val act: () -> Unit)
+internal class Deed(val label: String, val icon: ImageVector, val act: () -> Unit)
 
 private fun CardDeeds.of(action: SwipeAction): List<Deed> {
     val edit = Deed("Edit", Icons.Outlined.Edit, onEdit)
@@ -109,7 +134,7 @@ private fun CardDeeds.of(action: SwipeAction): List<Deed> {
  * to do uncovers a button for each, and any other acts once the card is let go. A short pull does nothing.
  *
  * Not everyone can swipe, or would think to, so a screen reader offers every one of [deeds] on the card itself, and
- * whatever [onClick] opens needs to have them too. [below] is under what can be tapped. [swipeable] is false while
+ * a long press shows them in a menu. [below] is under what can be tapped. [swipeable] is false while
  * something on the card needs the space.
  */
 @Composable
@@ -121,6 +146,7 @@ fun SwipeCard(
     clickLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    colour: Color = Color.Unspecified,
     swipeable: Boolean = true,
     below: @Composable ColumnScope.() -> Unit = {},
     content: @Composable () -> Unit,
@@ -152,17 +178,26 @@ fun SwipeCard(
     val layoutDirection = LocalLayoutDirection.current
     val left = remember { mutableFloatStateOf(0f) }
 
+    // Where the menu opens: under the finger
+    var menu by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(IntOffset.Zero) }
+
     Box(
         modifier.fillMaxWidth()
             .onGloballyPositioned { left.floatValue = it.positionInWindow().x }
             .pointerInput(swipeable) {
-                if (!swipeable) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    pressed = down.position.round()
                     val x = left.floatValue + down.position.x
-                    if (x < gestures.getLeft(density, layoutDirection) || x >= view.rootView.width - gestures.getRight(density, layoutDirection)) return@awaitEachGesture
+                    val atEdge = x < gestures.getLeft(density, layoutDirection) || x >= view.rootView.width - gestures.getRight(density, layoutDirection)
                     var past = 0f
                     val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over -> change.consume(); past = over } ?: return@awaitEachGesture
+                    if (atEdge || !swipeable) {
+                        // Still the card's, so that it doesn't change the tab the card is on
+                        horizontalDrag(start.id) { it.consume() }
+                        return@awaitEachGesture
+                    }
                     settling[0]?.cancel()
                     val openBefore = cards.open?.takeIf { it.first == id }?.second
                     if (openBefore == null) cards.open = null
@@ -199,19 +234,32 @@ fun SwipeCard(
             val shown = deeds.of(swipes[direction])
             if (shown.size == 1) Pulled(shown.single(), direction, ready) else Tray(shown, direction) { cards.open = null; it.act() }
         }
-        AppCard(Modifier.absoluteOffset { IntOffset(offset.roundToInt(), 0) }) {
+        AppCard(Modifier.absoluteOffset { IntOffset(offset.roundToInt(), 0) }, colour) {
             Box(
                 Modifier.fillMaxWidth()
                     .semantics {
                         role = Role.Button
-                        customActions = listOfNotNull(
-                            CustomAccessibilityAction(if (deeds.favourite) "Remove from favourites" else "Add to favourites") { deeds.onFavourite(!deeds.favourite); true },
-                            CustomAccessibilityAction("Edit") { deeds.onEdit(); true },
-                            deeds.onMakeAgain?.let { again -> CustomAccessibilityAction("Make again") { again(); true } },
-                        )
+                        customActions = deeds.all.map { deed -> CustomAccessibilityAction(deed.label) { deed.act(); true } }
                     }
-                    .clickable(onClickLabel = if (open == null) clickLabel else "Close") { if (cards.open != null) cards.open = null else onClick() },
-            ) { content() }
+                    .combinedClickable(
+                        onClickLabel = if (open == null) clickLabel else "Close",
+                        onLongClickLabel = "Show the menu",
+                        onLongClick = { menu = true },
+                    ) { if (cards.open != null) cards.open = null else onClick() },
+            ) {
+                content()
+                Box(Modifier.absoluteOffset { pressed }) {
+                    DropdownMenu(
+                        menu, { menu = false },
+                        // Set apart from the cards it opens over, which are its usual colour
+                        containerColor = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    ) {
+                        deeds.all.forEach { deed ->
+                            DropdownMenuItem({ Text(deed.label) }, { menu = false; deed.act() }, leadingIcon = { Icon(deed.icon, contentDescription = null, Modifier.size(20.dp)) })
+                        }
+                    }
+                }
+            }
             below()
         }
     }

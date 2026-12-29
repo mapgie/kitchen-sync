@@ -45,12 +45,16 @@ next time.
    For something to do part-way, such as adding butter, use **Special instructions**. If
    the food has more than one cooking step, choose which one it's for.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
-   add the foods. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
-   moves to **Past meals** once its day is over.
+   add the foods. Change **Day** to plan ahead: it waits under **Upcoming**, and
+   moves to **Past** once its day is over.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. To cook before or after the time you planned, choose
    **Start now** there, and every time moves so that the first step is now. If you run
    late, tap a time and enter when you really did it, and the rest moves to fit.
+
+In **Meals**, tap a meal for today or later to cook it, or a past one to look back at it. The tabs at
+the bottom switch between Upcoming, Past and Favourites. You can also swipe along them, or anywhere
+there isn't a card.
 
 Swipe a food or meal to the right to make it a favourite, and again to take it off. Favourite
 foods come first when you plan a meal.
@@ -60,9 +64,8 @@ a day and time, and the first meal stays as it was. Start a swipe a little way i
 the screen, as Android uses the very edge to go back. Choose what each swipe does on your phone in
 **Settings > Swipe actions**.
 
-If you'd rather not swipe, tap the card. A meal opens in **View**, which shows its foods, Timeline
-and steps, and what was ticked, with a heart, a pen to edit it and **Make again…**. A food opens
-to be edited, with its heart at the top.
+If you'd rather not swipe, press and hold a card for a menu of the same things. A meal's menu also
+has **View**, which shows its foods, Timeline and steps, and what was ticked. Tap a food to edit it.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an

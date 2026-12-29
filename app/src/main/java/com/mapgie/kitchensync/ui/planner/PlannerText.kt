@@ -11,6 +11,10 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.StartNow
 import com.mapgie.kitchensync.ui.theme.PlannerColors
+import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.begins
+import com.mapgie.kitchensync.engine.clockTime
+import java.time.format.TextStyle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -54,6 +58,33 @@ fun daysText(meal: Meal, today: LocalDate): String {
     if (meal.days <= 1) return ""
     val until = meal.day()?.plusDays(meal.days - 1L)?.let { ", to ${it.inSentence(today)}" }.orEmpty()
     return "Over ${meal.days} days$until"
+}
+
+/** What a meal's card says about when it is, how long that takes, and both [spoken] for a screen reader. */
+data class TimesText(val text: String, val spoken: String, val length: String? = null)
+
+/**
+ * "17:00 → 19:19" and "2h19": the first step, as Cook has it at the top, to serving. One that starts on an earlier
+ * day than it's served names that day, and one with nothing to time only says when it's served.
+ */
+fun timesText(meal: Meal, plan: MealPlan, today: LocalDate): TimesText {
+    val isToday = meal.day() == today
+    val length = plan.begins(meal)?.takeIf { it > 0 }
+        ?: return "${if (isToday) "Today, serve" else "Serve"} at ${meal.serve}".let { TimesText(it, it) }
+    val start = clockTime(plan.serve, length)
+    val (hours, minutes) = length / 60 to length % 60
+    val short = if (hours == 0) "$minutes min" else "${hours}h" + if (minutes == 0) "" else "%02d".format(Locale.ROOT, minutes)
+    val long = listOfNotNull(plural(hours, "hour", "hours").takeIf { hours > 0 }, plural(minutes, "minute", "minutes").takeIf { minutes > 0 }).joinToString(" ")
+
+    val daysBefore = -Math.floorDiv(plan.serve - length, 24 * 60)
+    if (daysBefore > 0) {
+        val day = meal.day()?.minusDays(daysBefore.toLong())?.dayOfWeek
+        val brief = day?.getDisplayName(TextStyle.SHORT, Locale.UK) ?: "Day before,"
+        val full = day?.getDisplayName(TextStyle.FULL, Locale.UK) ?: "the day before"
+        return TimesText("$brief $start → ${meal.serve}", "Start $full $start, serve ${meal.serve}, $long", short)
+    }
+    val lead = if (isToday) "Today, " else ""
+    return TimesText("$lead$start → ${meal.serve}", "${if (isToday) "Today, start" else "Start"} $start, serve ${meal.serve}, $long", short)
 }
 
 /** "For 4 people over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */

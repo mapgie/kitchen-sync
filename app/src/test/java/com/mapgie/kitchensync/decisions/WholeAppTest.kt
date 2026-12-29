@@ -116,7 +116,7 @@ class WholeAppTest {
             planner.addMeal(meal)
         }
         openTab("Meals")
-        app.waitUntil(10_000) { app.onAllNodesWithText(if (daysAway < 0) "Past meals" else "Curry").fetchSemanticsNodes().size == 1 }
+        app.waitUntil(10_000) { app.onAllNodesWithText(if (daysAway < 0) "Past" else "Curry").fetchSemanticsNodes().size == 1 }
         return meal
     }
 
@@ -124,7 +124,7 @@ class WholeAppTest {
     private fun cookFromMeals(daysAway: Long) {
         planRice(daysAway)
         app.onAllNodesWithText("Start now").assertCountEquals(0)
-        app.onNode(hasText("Cook") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        app.onNodeWithText("Curry").performClick()
         waitForStartNow()
     }
 
@@ -167,8 +167,8 @@ class WholeAppTest {
     @Decision("Start now is part of cooking a meal: it's on the Cook screen, not on the cards in Meals.")
     fun `a past meal can be made again today and started, from its View`() {
         val old = planRice(-7)
-        app.onNodeWithText("Past meals").performClick()
-        app.onNodeWithText("View").performClick()
+        app.onNodeWithText("Past").performClick()
+        app.onNodeWithText("Curry").performClick()
         app.onNodeWithText("Make again…").performClick()
         app.onNodeWithText("Cook today").performClick()
         waitForStartNow()

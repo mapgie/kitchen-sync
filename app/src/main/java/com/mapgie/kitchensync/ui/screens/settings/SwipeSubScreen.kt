@@ -47,7 +47,7 @@ fun SwipeSubScreen(swipes: Map<SwipeList, SwipePair>, onChoose: (SwipeList, Swip
                     }
                 }
             }
-            SoftText("Tapping a card opens it, and everything here can be done from there too.", Modifier.padding(horizontal = Dimens.page))
+            SoftText("Press and hold a card for a menu of everything that can be done to it.", Modifier.padding(horizontal = Dimens.page))
         }
     }
 }

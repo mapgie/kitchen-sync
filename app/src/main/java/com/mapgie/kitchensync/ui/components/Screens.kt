@@ -21,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -64,20 +67,21 @@ fun ScreenTitle(title: String, underName: Boolean = true, action: @Composable ()
     }
 }
 
-/** A card like every other card in the app. */
+/** A card like every other card in the app. [colour] is for a list on a tinted page, where it has a slight shadow too. */
 @Composable
-fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun AppCard(modifier: Modifier = Modifier, colour: Color = Color.Unspecified, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface),
+        colors = CardDefaults.cardColors(colour.takeOrElse { MaterialTheme.colorScheme.surfaceContainer }, MaterialTheme.colorScheme.onSurface),
+        elevation = CardDefaults.cardElevation(if (colour.isSpecified) 1.dp else 0.dp),
         content = content,
     )
 }
 
 /** Offers to go back to a form that was left without saving. */
 @Composable
-fun UnsavedCard(what: String, name: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    AppCard(modifier) {
+fun UnsavedCard(what: String, name: String, onOpen: () -> Unit, modifier: Modifier = Modifier, colour: Color = Color.Unspecified) {
+    AppCard(modifier, colour) {
         Column(Modifier.padding(Dimens.card), Arrangement.spacedBy(Dimens.related)) {
             Text("You have $what you haven’t saved: ${name.ifBlank { "not named yet" }}.")
             OutlinedButton(onClick = onOpen) { Text("Carry on") }

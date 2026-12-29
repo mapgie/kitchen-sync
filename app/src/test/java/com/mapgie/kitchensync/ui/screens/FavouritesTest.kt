@@ -106,11 +106,9 @@ class FavouritesTest {
     @Decision("Foods and meals can be made favourites.")
     fun `swiping a meal right makes it a favourite, and Favourites shows only those, however old`() {
         show(foods = false)
-        screen.onNodeWithText("Past meals").performClick()
+        screen.onNodeWithText("Past").performClick()
         screen.onNodeWithText("Tea").performTouchInput { swipeRight() }
         waitFor { saved.meals.single { it.id == "tea" }.favourite }
-        screen.onNodeWithText("Past meals").performClick()
-        waitFor { count("Tea") == 0 }
         screen.onNodeWithText("Favourites").performClick()
         waitFor { count("Roast") == 0 }
         screen.onNodeWithText("Tea").assertIsDisplayed()
