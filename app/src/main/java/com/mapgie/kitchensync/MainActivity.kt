@@ -56,6 +56,7 @@ import com.mapgie.kitchensync.ui.navigation.Screen
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.isFetching
 import com.mapgie.kitchensync.ui.planner.shouldWelcome
+import com.mapgie.kitchensync.ui.screens.cook.AddStepScreen
 import com.mapgie.kitchensync.ui.screens.cook.CookScreen
 import com.mapgie.kitchensync.ui.screens.cook.StepBells
 import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
@@ -205,6 +206,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                         onEditMeal = editMeal,
                         onNewFood = newFood,
                         onKitchen = { navController.navigate(Screen.SetUpKitchen.route) },
+                        onAddStep = { meal, step -> planner.openStep(meal.id, step); navController.navigate(Screen.AddStep.route) },
                         fetching = isFetching(data, sharing),
                         bells = StepBells(dings, dingText(dingSeconds)) { meal, keys, today, on ->
                             app.appScope.launch { app.stepDinger.turn(on, meal, keys, today) }
@@ -243,6 +245,15 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                     onSaved = { back(); openTab(Screen.Cook) },
                     onNewFood = { planner.newFood(forMeal = true); editFood() },
                 )
+            }
+            composable(Screen.AddStep.route) {
+                val meal = data.meals.find { it.id == planner.addingStepTo }
+                if (meal == null) {
+                    // Deleted on the other phone, say
+                    LaunchedEffect(Unit) { back() }
+                } else {
+                    AddStepScreen(data, meal, planner.changingStep, { planner.saveOneOff(meal.id, it) }, { planner.removeOneOff(meal.id, it) }, back)
+                }
             }
             composable(Screen.SetUpKitchen.route) {
                 KitchenSetUpScreen(data, { settings, was -> planner.saveKitchen(settings, was); back() }, "Cancel", back)

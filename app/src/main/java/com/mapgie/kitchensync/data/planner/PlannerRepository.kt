@@ -5,10 +5,13 @@ import com.mapgie.kitchensync.data.db.entities.PlannerDoc
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealTagGroup
+import com.mapgie.kitchensync.data.model.OneOff
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.keys
+import com.mapgie.kitchensync.engine.ovenTempsOf
 import com.mapgie.kitchensync.engine.ovensOf
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.startNow
@@ -62,6 +65,9 @@ class PlannerRepository(private val dao: PlannerDocDao) {
 
     suspend fun setServe(mealId: String, serve: String) = patchMeal(mealId) { put("serve", serve) }
 
+    /** Sets an oven whose foods want different temperatures. [key] is the shared oven's. */
+    suspend fun setOvenTemp(mealId: String, key: String, temp: Double) = patchMeal(mealId) { put("ovenTemps", PlannerJson.numbers(mapOf(key to temp))) }
+
     /**
      * Ticks jobs off, or takes the ticks away. A ticked job is done, so the time and oven the
      * plan shows for it are saved too, and nothing entered later can move it.
@@ -87,7 +93,7 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         val now = data.first()
         val meal = now.meals.find { it.id == mealId } ?: return
         val plan = planMeal(meal, now.foods.associateBy { it.id }, now.settings)
-        patchDone(mealId, keys, true, times(plan).mapValues { JsonPrimitive(it.value) }, plan.ovensOf(keys).mapValues { JsonPrimitive(it.value) }, keys.filter { it in meal.skips })
+        patchDone(mealId, keys, true, times(plan).mapValues { JsonPrimitive(it.value) }, plan.ovensOf(keys).mapValues { JsonPrimitive(it.value) }, keys.filter { it in meal.skips }, plan.ovenTempsOf(keys))
     }
 
     private suspend fun markNotDone(mealId: String, keys: List<String>) {
@@ -98,17 +104,30 @@ class PlannerRepository(private val dao: PlannerDocDao) {
 
     private suspend fun patchDone(
         mealId: String, keys: List<String>, done: Boolean, times: Map<String, JsonElement>, ovens: Map<String, JsonElement>,
-        skips: List<String>,
+        skips: List<String>, ovenTemps: Map<String, Double> = emptyMap(),
     ) = patchMeal(mealId) {
         put("ticks", JsonObject(keys.associateWith { JsonPrimitive(done) }))
         // Doing a skipped step after all, or unticking one, leaves it neither done nor skipped
         if (skips.isNotEmpty()) put("skips", JsonObject(skips.associateWith { JsonPrimitive(false) }))
         if (times.isNotEmpty()) put("log", JsonObject(times))
         if (ovens.isNotEmpty()) put("ovens", JsonObject(ovens))
+        if (ovenTemps.isNotEmpty()) put("ovenTemps", PlannerJson.numbers(ovenTemps))
     }
 
-    /** Clears every tick, time and leftover from [meal]. */
-    suspend fun restart(meal: Meal) = addMeal(meal.uncooked())
+    /** Clears every tick, time and leftover from [meal]. It's still the same cook of it, so its one-off steps stay. */
+    suspend fun restart(meal: Meal) = addMeal(meal.uncooked().copy(oneOffs = meal.oneOffs))
+
+    /** Adds a step to this meal only, or changes one it has. */
+    suspend fun saveOneOff(mealId: String, step: OneOff) = patchMeal(mealId) { put("oneOffs", PlannerJson.oneOffsJson(listOf(step))) }
+
+    /** Takes a one-off step away, along with anything that was ticked for it. */
+    suspend fun removeOneOff(mealId: String, step: OneOff) = patchMeal(mealId) {
+        val gone = JsonObject(step.keys().associateWith { JsonNull })
+        put("oneOffs", JsonObject(mapOf(step.id to JsonNull)))
+        put("ticks", gone)
+        put("log", gone)
+        put("ovens", gone)
+    }
 
     /**
      * Starts a meal at [now] and returns the id of the one to cook: a new meal when this one

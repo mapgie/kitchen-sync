@@ -22,18 +22,21 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.alarm.bellKeys
+import com.mapgie.kitchensync.data.model.ApplianceJob
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.OneOff
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.screens.cook.StepBell
 import com.mapgie.kitchensync.ui.screens.settings.DingSection
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,6 +78,15 @@ class StepBellTest {
     fun `heating the oven and each food's first step have bells, and what follows them doesn't`() {
         // Heating the oven offers a timer for the potatoes, which go in as it gets hot
         assertEquals(setOf("heat0", "carrots-c0", "peas-c0"), bells(dinner, "12:00"))
+    }
+
+    @Test
+    fun `an added step has a bell, unless its oven has to be heated for it first`() {
+        val fillet = OneOff("f", "Fillet", 10, ApplianceJob.BAKE, 0, 200.0)
+        assertTrue("oneoff-f-in" in bells(dinner.copy(oneOffs = listOf(fillet)), "12:00"))
+        // Nothing else is in the oven, so heating it is the first step, and offers a timer for the fillet
+        val peas = dinner.copy(items = listOf(MealItem("peas")), oneOffs = listOf(fillet))
+        assertEquals(setOf("peas-c0", "oneoff-f-heat"), bells(peas, "12:00"))
     }
 
     @Test

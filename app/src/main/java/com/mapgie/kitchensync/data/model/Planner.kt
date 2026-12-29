@@ -89,6 +89,24 @@ data class MealItem(
     val oven: Int? = null,
 )
 
+/**
+ * A step added to one meal only, such as reheating leftovers. The plan is laid out without it, so it never moves anything.
+ * Without a [start] or a [ready], both minutes of the day, it's ready to serve with the rest.
+ */
+data class OneOff(
+    val id: String,
+    val name: String,
+    val minutes: Int,
+    /** What it's done with, or null when it needs no appliance. */
+    val job: ApplianceJob? = null,
+    /** Which one, counting from 0. */
+    val appliance: Int? = null,
+    /** What its oven was going to be at when it was added. Adding it never changes that. */
+    val temp: Double? = null,
+    val start: Int? = null,
+    val ready: Int? = null,
+)
+
 /** Who a meal is for. Children eat as much as anyone when working out how much to make. */
 data class People(val adults: Int = 0, val children: Int = 0) {
     val total get() = adults + children
@@ -118,20 +136,29 @@ data class Meal(
     val ovens: Map<String, Int> = emptyMap(),
     /** Appliances, counting from 0, that this meal does without. */
     val leaveOut: Set<Int> = emptySet(),
+    /**
+     * What to set an oven to when its foods want different temperatures, as the foods have it. The key is their ids,
+     * sorted and joined with "|". An oven that has been heated or filled is here too, so that it stays as it was.
+     */
+    val ovenTemps: Map<String, Double> = emptyMap(),
     /** How many more meals the leftovers made. No longer asked or shown, but kept with the meals that have it. */
     val extra: Int = 0,
     val favourite: Boolean = false,
     /** Ids of [MealTag]s. One that isn't in the settings is kept, in case it only hasn't arrived yet. */
     val tags: List<String> = emptyList(),
+    /** Steps added for this one cook of it. */
+    val oneOffs: List<OneOff> = emptyList(),
 ) {
-    /** The same plan with nothing done yet, for cooking it from the beginning. */
-    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0)
+    /** The same plan with nothing done yet, for cooking it another day. One-off steps were only for that day. */
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0, oneOffs = emptyList())
 
     /** The same meal when the kitchen's list changes. [now] gives an appliance's new place, or null when it has gone. */
     fun withAppliancesMoved(now: (Int) -> Int?) = copy(
         items = items.map { item -> item.copy(oven = item.oven?.let { now(it - 1) }?.plus(1)) },
         leaveOut = leaveOut.mapNotNull(now).toSet(),
         ovens = ovens.mapNotNull { (key, n) -> now(n)?.let { key to it } }.toMap(),
+        // One whose appliance has gone still says what it needs
+        oneOffs = oneOffs.map { it.copy(appliance = it.appliance?.let(now)) },
     )
 
     fun isDone(key: String) = ticks[key] == true
