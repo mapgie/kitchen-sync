@@ -129,8 +129,8 @@ private fun CardDeeds.of(action: SwipeAction): List<Deed> {
  * swipe never does anything by itself: the card stays open until a button is tapped, or it's closed.
  *
  * Not everyone can swipe, or would think to, so a screen reader offers every one of [deeds] on the card itself, and
- * a long press shows them in a menu. [below] is under what can be tapped. [swipeable] is false while
- * something on the card needs the space.
+ * a long press shows them in a menu. [below] is under what can be tapped, and [backing] draws behind
+ * both. [swipeable] is false while something on the card needs the space.
  */
 @Composable
 fun SwipeCard(
@@ -143,6 +143,7 @@ fun SwipeCard(
     modifier: Modifier = Modifier,
     colour: Color = Color.Unspecified,
     swipeable: Boolean = true,
+    backing: Modifier = Modifier,
     below: @Composable ColumnScope.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -243,32 +244,34 @@ fun SwipeCard(
             }
         }
         AppCard(Modifier.absoluteOffset { IntOffset(offset.roundToInt(), 0) }, colour) {
-            Box(
-                Modifier.fillMaxWidth()
-                    .semantics {
-                        role = Role.Button
-                        customActions = deeds.all.map { deed -> CustomAccessibilityAction(deed.label) { deed.act(); true } }
-                    }
-                    .combinedClickable(
-                        onClickLabel = if (open == null) clickLabel else "Close",
-                        onLongClickLabel = "Show the menu",
-                        onLongClick = { menu = true },
-                    ) { if (cards.open != null) cards.open = null else onClick() },
-            ) {
-                content()
-                Box(Modifier.absoluteOffset { pressed }) {
-                    DropdownMenu(
-                        menu, { menu = false },
-                        // Set apart from the cards it opens over, which are its usual colour
-                        containerColor = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    ) {
-                        deeds.all.forEach { deed ->
-                            DropdownMenuItem({ Text(deed.label) }, { menu = false; deed.act() }, leadingIcon = { Icon(deed.icon, contentDescription = null, Modifier.size(20.dp)) })
+            Column(backing) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .semantics {
+                            role = Role.Button
+                            customActions = deeds.all.map { deed -> CustomAccessibilityAction(deed.label) { deed.act(); true } }
+                        }
+                        .combinedClickable(
+                            onClickLabel = if (open == null) clickLabel else "Close",
+                            onLongClickLabel = "Show the menu",
+                            onLongClick = { menu = true },
+                        ) { if (cards.open != null) cards.open = null else onClick() },
+                ) {
+                    content()
+                    Box(Modifier.absoluteOffset { pressed }) {
+                        DropdownMenu(
+                            menu, { menu = false },
+                            // Set apart from the cards it opens over, which are its usual colour
+                            containerColor = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        ) {
+                            deeds.all.forEach { deed ->
+                                DropdownMenuItem({ Text(deed.label) }, { menu = false; deed.act() }, leadingIcon = { Icon(deed.icon, contentDescription = null, Modifier.size(20.dp)) })
+                            }
                         }
                     }
                 }
+                below()
             }
-            below()
         }
     }
 }

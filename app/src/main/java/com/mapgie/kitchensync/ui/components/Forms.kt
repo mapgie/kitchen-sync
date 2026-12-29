@@ -320,15 +320,15 @@ fun TimeEntry(
     }
 }
 
-/** Hour and minute lists side by side, for entering a time without leaving the page. */
+/** Hour and minute lists side by side, for entering a time without leaving the page. [small] fits them beside something else. */
 @Composable
-fun TimeDropdowns(minuteOfDay: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun TimeDropdowns(minuteOfDay: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
     val hour = minuteOfDay / 60
     val minute = minuteOfDay % 60
-    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        TwoDigitDropdown("Hour", hour, 24) { onChange(it * 60 + minute) }
-        Text(":", style = MaterialTheme.typography.titleLarge)
-        TwoDigitDropdown("Minutes", minute, 60) { onChange(hour * 60 + it) }
+    Row(modifier, Arrangement.spacedBy(if (small) Dimens.line else Dimens.related), Alignment.CenterVertically) {
+        TwoDigitDropdown("Hour", hour, 24, small) { onChange(it * 60 + minute) }
+        Text(":", style = if (small) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleLarge)
+        TwoDigitDropdown("Minutes", minute, 60, small) { onChange(hour * 60 + it) }
     }
 }
 
@@ -336,17 +336,17 @@ private val DROPDOWN_ROW = 48.dp
 
 /** A list of 00 up to [count], which opens with [value] in view. */
 @Composable
-private fun TwoDigitDropdown(label: String, value: Int, count: Int, onChange: (Int) -> Unit) {
+private fun TwoDigitDropdown(label: String, value: Int, count: Int, small: Boolean, onChange: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val rowHeight = with(LocalDensity.current) { DROPDOWN_ROW.roundToPx() }
     Box {
         OutlinedButton(
             onClick = { open = true },
-            modifier = Modifier.width(104.dp).heightIn(min = 56.dp).semantics { contentDescription = "$label, ${twoDigits(value)}" },
-            shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 8.dp),
+            modifier = (if (small) Modifier.heightIn(min = 44.dp) else Modifier.width(104.dp).heightIn(min = 56.dp)).semantics { contentDescription = "$label, ${twoDigits(value)}" },
+            shape = if (small) MaterialTheme.shapes.extraSmall else MaterialTheme.shapes.small,
+            contentPadding = if (small) PaddingValues(start = Dimens.cardGap, end = Dimens.line) else PaddingValues(start = 16.dp, end = 8.dp),
         ) {
-            Text(twoDigits(value), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Text(twoDigits(value), if (small) Modifier else Modifier.weight(1f), style = if (small) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleLarge)
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(

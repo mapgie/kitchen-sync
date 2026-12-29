@@ -203,21 +203,20 @@ private fun MealCard(
         timesText(meal, planMeal(meal, data.foods.associateBy { it.id }, data.settings), today)
     }
     val makeAgain = rememberMakeAgain(meal)
+    val strip = MaterialTheme.colorScheme.surfaceVariant
+    // Grows with the words in it, up to a point
+    val width = STRIP * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     SwipeCard(
         meal.id, swipes, CardDeeds(meal.favourite, onFavourite, onEdit, makeAgain::open, onView), cards,
         if (past) "View" else "Cook", if (past) onView else onCook,
         inList, MaterialTheme.colorScheme.listCard,
         swipeable = !makeAgain.choosing,
-        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(horizontal = Dimens.card).padding(bottom = Dimens.card)) },
+        // Drawn rather than laid out, as the date doesn't know how tall what's beside it is
+        backing = Modifier.fillMaxWidth().drawBehind { drawRect(strip, size = Size(width.toPx(), size.height)) },
+        // In the same column as the words, so that the strip goes on down beside it
+        below = { MakeAgain(makeAgain, meal, today, onAgain, Modifier.padding(start = width + Dimens.card, top = Dimens.related, end = Dimens.card, bottom = Dimens.cardGap)) },
     ) {
-        val strip = MaterialTheme.colorScheme.surfaceVariant
-        // Grows with the words in it, up to a point
-        val width = STRIP * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
-        Row(
-            // Drawn rather than laid out, as the date doesn't know how tall the words beside it are
-            Modifier.fillMaxWidth().drawBehind { drawRect(strip, size = Size(width.toPx(), size.height)) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             DateStrip(meal.day(), today, times.length, Modifier.width(width))
             Column(Modifier.weight(1f).padding(horizontal = Dimens.card, vertical = Dimens.cardGap), Arrangement.spacedBy(Dimens.line)) {
                 Row {
