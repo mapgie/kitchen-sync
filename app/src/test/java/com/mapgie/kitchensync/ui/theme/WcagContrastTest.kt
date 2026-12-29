@@ -4,11 +4,13 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.decisions.Decision
 import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import com.mapgie.kitchensync.engine.BarKind
+import com.mapgie.kitchensync.ui.planner.CookingTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -273,5 +275,49 @@ class WcagContrastTest {
             assertTrue(case.label, s.surfaceContainer != lightColorScheme().surfaceContainer)
             assertTrue(case.label, s.surfaceContainer != darkColorScheme().surfaceContainer)
         }
+    }
+
+    /** Every built-in palette, and custom ones whose page is any lightness. */
+    private fun schemes(wcag: Boolean) = cases.map { it.label to colorSchemeFor(it.theme, it.systemDark, wcag) } +
+        listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFFB06040, 0xFFFFD580).map { it.toInt() }.flatMap { ground ->
+            listOf(false, true).map { dark ->
+                val build = { page: Int -> buildCustomColorScheme(0f, 120f, 240f, 0, 0, 0, page, dark) }
+                "custom %08X".format(ground) to if (wcag) accessibleCustomColorScheme(build, ground) else build(ground)
+            }
+        }
+
+    @Test
+    @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
+    fun `accessible colours keep a meal's date at 7 to 1 on every tag colour, and its pattern at 3 to 1`() = check {
+        schemes(wcag = true).forEach { (label, scheme) ->
+            PlannerColors.categories.keys.forEach { colour ->
+                val strip = scheme.tagStrip(colour, wcag = true)
+                assertEquals(TagPattern.of(colour), strip.pattern)
+                reads("$label date on $colour", strip.text, strip.fill, AAA_TEXT)
+                reads("$label pattern on $colour", strip.ink, strip.fill, GRAPHICS)
+            }
+        }
+    }
+
+    @Test
+    fun `a meal's date reads on every tag colour in every palette`() = check {
+        cases.forEach { case ->
+            val scheme = colorSchemeFor(case.theme, case.systemDark)
+            PlannerColors.categories.keys.forEach { colour ->
+                val strip = scheme.tagStrip(colour, wcag = false)
+                assertEquals(null, strip.pattern)
+                reads("${case.label} date on $colour", strip.text, strip.fill, AA_TEXT)
+            }
+        }
+    }
+
+    @Test
+    @Decision("The cooking time dots run from green to red, and still work in black and white.")
+    fun `each longer cooking time is darker than the last by about the same amount`() {
+        fun lightness(colour: Color) = 116 * Math.cbrt(colour.luminance().toDouble()) - 16
+        val steps = CookingTime.entries.map { lightness(it.dot) }.zipWithNext { a, b -> a - b }
+        steps.forEach { assertEquals(19.0, it, 1.5) }
+        assertTrue(CookingTime.UNDER_15.dot.toHsl()[0] in 90f..150f)
+        assertTrue(CookingTime.LONGER.dot.toHsl()[0].let { it < 20f || it > 340f })
     }
 }

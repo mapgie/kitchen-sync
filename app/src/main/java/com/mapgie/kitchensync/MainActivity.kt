@@ -219,6 +219,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                     onCook = { openTab(Screen.Cook) },
                     onNewFood = newFood,
                     swipes = prefs.swipes.getValue(SwipeList.MEALS),
+                    look = prefs.mealLook,
                 )
             }
             composable(Screen.ViewMeal.route) {

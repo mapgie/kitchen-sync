@@ -11,6 +11,7 @@ import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MealLabel
+import com.mapgie.kitchensync.data.model.MealTagGroup
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
@@ -154,6 +155,8 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     // Kitchen and lists
 
     fun saveSettings(settings: PlannerSettings) = save { saveSettings(settings) }
+
+    fun changeMealTags(how: (List<MealTagGroup>) -> List<MealTagGroup>) = save { changeMealTags(how) }
 
     fun saveKitchen(settings: PlannerSettings, was: List<Int?>) = save { saveKitchen(settings, was) }
 

@@ -83,6 +83,21 @@ You can add your own methods, food categories and prep jobs in **Settings > List
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an
 oven or a hob ring.
 
+### Meal tags and colours
+
+Meals can have tags of their own, separate from the ones on foods. In **Settings > Meal tags**,
+add a tag category, such as Cuisine or Season, and the tags in it. **Tags** then appears when you
+plan or edit a meal. If two phones share your meals, update Kitchen Sync on both before you make
+tags, because an older version can remove them.
+
+These are in **Settings > Appearance**. They're all off to start with, and each phone has its own:
+
+- **Colour meals by tag** gives the date on each meal the colour of its tag. Pick which tag
+  category to use. If a meal has more than one of its tags, the one highest in the list counts.
+- **Show the tag on each meal** appears once that is on, and adds the tag's name as a small badge.
+- **Show cooking time dots** adds a dot by each meal's length, from green for quick to dark red
+  for 2 hours or more.
+
 ### Timers
 
 Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after
@@ -236,6 +251,7 @@ These checks run on every pull request:
 
 - **Colours:** `WcagContrastTest` reads the real palettes and the timeline on the Cook screen, and fails if text is too close to its background. With "WCAG accessible colours" on, text has to reach 7:1 in every built-in palette and in custom themes.
 - **Not colour alone:** with that setting on, every bar on the timeline also has its own pattern, and its name above it. `TimelineLookTest` and `BarLabelsTest` fail if two share one, and `TimelineBarsTest` checks the names are drawn.
+- **Meal tags:** with the same setting on, each tag colour has its own fine pattern. `MealColoursTest` checks it's drawn, and `WcagContrastTest` checks the text on it and the steps between the cooking time dots.
 - **Screen readers:** `a11y_check.py` will fail if any `.clickable {}` or `.combinedClickable {}` modifier lacks a `.semantics { role = Role.* }` declaration in the same modifier chain.
 
 `a11y_check.py` is shared by a few apps, so it lives in [android-Actions](https://github.com/mapgie/android-Actions). To run it yourself, clone that beside this repository:

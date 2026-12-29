@@ -107,6 +107,7 @@ object PlannerJson {
         leaveOut = o.indexes("leaveOut"),
         extra = o.num("extra")?.toInt() ?: 0,
         favourite = o.flag("favourite"),
+        tags = o.list("tags").mapNotNull { it.text() },
     )
 
     fun settings(o: JsonObject): PlannerSettings {
@@ -120,6 +121,9 @@ object PlannerJson {
             finishes = named(o, "finishes"),
             tagGroups = named(o, "tagGroups"),
             tagIn = o.obj("tagIn").mapValues { it.value.text().orEmpty() },
+            mealTags = o.objects("mealTags").map { group ->
+                MealTagGroup(group.str("id"), group.str("name"), group.objects("tags").map { MealTag(it.str("id"), it.str("name"), it.str("colour")) })
+            },
             kitchen = Kitchen(
                 appliances = appliances(kitchen),
                 plate = kitchen.positive("plate")?.roundToInt() ?: 5,
@@ -194,13 +198,14 @@ object PlannerJson {
         if (meal.leaveOut.isNotEmpty()) put("leaveOut", indexes(meal.leaveOut))
         put("extra", meal.extra)
         if (meal.favourite) put("favourite", true)
+        if (meal.tags.isNotEmpty()) put("tags", strings(meal.tags))
     }
 
     /** The parts of a meal its form edits. What has been done, and whether it's a favourite, are left out so saving the form can't undo them. */
     fun planPatch(meal: Meal) = JsonObject(
+        // Always with these, as a patch without them couldn't take the last tag off or bring an appliance back
         toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra", "favourite") +
-            // Always there, as a patch without it couldn't bring an appliance back
-            ("leaveOut" to indexes(meal.leaveOut)),
+            mapOf("tags" to strings(meal.tags), "leaveOut" to indexes(meal.leaveOut)),
     )
 
     /** What changes in [before] when the kitchen's list does, given the meal [after] that. */
@@ -307,6 +312,15 @@ object PlannerJson {
         put("finishes", namedJson(settings.finishes))
         put("tagGroups", namedJson(settings.tagGroups))
         put("tagIn", JsonObject(settings.tagIn.mapValues { JsonPrimitive(it.value) }))
+        if (settings.mealTags.isNotEmpty()) {
+            put("mealTags", JsonArray(settings.mealTags.map { group ->
+                buildJsonObject {
+                    put("id", group.id)
+                    put("name", group.name)
+                    put("tags", JsonArray(group.tags.map { buildJsonObject { put("id", it.id); put("name", it.name); put("colour", it.colour) } }))
+                }
+            }))
+        }
         put("kitchen", buildJsonObject {
             val k = settings.kitchen
             putAppliances(k.appliances)

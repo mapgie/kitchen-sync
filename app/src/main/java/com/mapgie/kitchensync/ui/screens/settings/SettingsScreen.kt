@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.ViewTimeline
@@ -55,6 +56,7 @@ import com.mapgie.kitchensync.BuildConfig
 import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.R
 import com.mapgie.kitchensync.data.model.PlannerData
+import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.sharing.KitchenSharing
 import com.mapgie.kitchensync.ui.components.AppNameBar
 import com.mapgie.kitchensync.ui.components.ScreenTitle
@@ -66,7 +68,7 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 import com.mapgie.kitchensync.ui.theme.timelineLook
 
-private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, DATA, APPEARANCE, TIMELINE, SWIPES, ABOUT }
+private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, MEAL_TAGS, DATA, APPEARANCE, TIMELINE, SWIPES, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,8 +84,11 @@ fun SettingsScreen(
 ) {
     var subScreen by rememberSaveable { mutableStateOf<SettingsSubScreen?>(null) }
 
+    // Meal tags can be opened from Appearance too, and goes back to where it was opened from
+    var tagsFrom by rememberSaveable { mutableStateOf<SettingsSubScreen?>(null) }
+    val closeTags = { subScreen = tagsFrom; tagsFrom = null }
     BackHandler(enabled = subScreen != null) {
-        subScreen = null
+        if (subScreen == SettingsSubScreen.MEAL_TAGS) closeTags() else subScreen = null
     }
 
     when (subScreen) {
@@ -97,10 +102,13 @@ fun SettingsScreen(
         )
         SettingsSubScreen.CATEGORIES -> CategoriesSubScreen(data, planner, onBack = { subScreen = null })
         SettingsSubScreen.LISTS -> ListsSubScreen(data, planner, onBack = { subScreen = null })
+        SettingsSubScreen.MEAL_TAGS -> MealTagsSubScreen(data, planner, onBack = closeTags)
         SettingsSubScreen.DATA -> DataSubScreen(planner, onBack = { subScreen = null })
         SettingsSubScreen.APPEARANCE -> AppearanceSubScreen(
             onBack = { subScreen = null },
             viewModel = viewModel,
+            settings = data.settings,
+            onTags = { tagsFrom = SettingsSubScreen.APPEARANCE; subScreen = SettingsSubScreen.MEAL_TAGS },
         )
         SettingsSubScreen.TIMELINE -> {
             val prefs by viewModel.preferences.collectAsState()
@@ -168,8 +176,14 @@ private fun SettingsMainList(
                     onClick  = { onNavigate(SettingsSubScreen.CATEGORIES) },
                 )
                 SettingsNavItem(
+                    title    = "Meal tags",
+                    subtitle = "Your own ways to sort meals, and their colours",
+                    icon     = Icons.Filled.Sell,
+                    onClick  = { onNavigate(SettingsSubScreen.MEAL_TAGS) },
+                )
+                SettingsNavItem(
                     title    = "Lists and tags",
-                    subtitle = "Cooking methods, jobs and tags",
+                    subtitle = "Cooking methods, jobs and food tags",
                     icon     = Icons.AutoMirrored.Filled.List,
                     onClick  = { onNavigate(SettingsSubScreen.LISTS) },
                 )
@@ -183,7 +197,7 @@ private fun SettingsMainList(
             SettingsGroup("Look") {
                 SettingsNavItem(
                     title    = "Appearance",
-                    subtitle = "Colour themes, light and dark",
+                    subtitle = "Colour themes, and colours on meals",
                     icon     = Icons.Filled.Palette,
                     onClick  = { onNavigate(SettingsSubScreen.APPEARANCE) },
                 )
@@ -218,6 +232,8 @@ private fun SettingsMainList(
 private fun AppearanceSubScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel,
+    settings: PlannerSettings,
+    onTags: () -> Unit,
 ) {
     val prefs by viewModel.preferences.collectAsState()
     val currentTheme = runCatching { AppTheme.valueOf(prefs.theme) }.getOrDefault(AppTheme.PEACH_LILAC)
@@ -284,6 +300,7 @@ private fun AppearanceSubScreen(
                 "Label a meal breakfast, lunch, dinner or snack, and see its icon in Meals",
                 prefs.showMealtimes, viewModel::setShowMealtimes,
             )
+            MealLookSettings(prefs.mealLook, settings, viewModel::setMealLook, onTags)
         }
     }
 

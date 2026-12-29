@@ -1,0 +1,13 @@
+{
+  "bump": "minor",
+  "added": [
+    "Meal tags: sort your meals into tag categories of your own, such as cuisine or season. Make them in Settings > Meal tags, and choose them when you plan a meal. They're shared between your phones, so update Kitchen Sync on each phone before you make any",
+    "Settings > Appearance > Colour meals by tag: the date on each meal takes the colour of its tag, in the tag category you pick. Every tag gets a colour, and you can change it",
+    "Settings > Appearance > Show the tag on each meal: a small badge beside the time",
+    "Settings > Appearance > Show cooking time dots: a dot by each meal's length, from green for under 15 minutes to dark red for 2 hours or more. They get darker as they go, so they work in black and white too",
+    "With WCAG accessible colours on, each tag colour has a fine pattern of its own"
+  ],
+  "changed": [
+    "Settings > Lists and tags: the tags and tag categories for foods are now called Food tags and Food tag categories"
+  ]
+}

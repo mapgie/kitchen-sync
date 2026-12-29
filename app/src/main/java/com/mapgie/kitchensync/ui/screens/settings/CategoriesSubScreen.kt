@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.mapgie.kitchensync.data.model.Category
@@ -139,12 +140,13 @@ fun CategoriesSubScreen(data: PlannerData, viewModel: PlannerViewModel, onBack: 
     }
 }
 
-/** Cards that can be dragged into a new order by whatever has the modifier passed to [card]. */
+/** Cards, or rows with no [space] between them, that can be dragged into a new order by whatever has the modifier passed to [card]. */
 @Composable
-private fun ReorderableCards(
+internal fun ReorderableCards(
     ids: List<String>,
     onDrag: () -> Unit,
     onReorder: (List<String>) -> Unit,
+    space: Dp = Dimens.related,
     card: @Composable (id: String, handle: Modifier) -> Unit,
 ) {
     // Ahead of what's saved while a card is being dragged
@@ -152,7 +154,7 @@ private fun ReorderableCards(
     var dragged by remember { mutableStateOf<String?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
     val heights = remember { mutableStateMapOf<String, Int>() }
-    val gap = with(LocalDensity.current) { Dimens.related.toPx() }
+    val gap = with(LocalDensity.current) { space.toPx() }
     val saved by rememberUpdatedState(ids)
     val reorder by rememberUpdatedState(onReorder)
 
@@ -289,13 +291,17 @@ private fun IconChoice(chosen: CategoryIcon, onChoose: (CategoryIcon) -> Unit) {
     }
 }
 
-/** The colours a category can have, as swatches. */
+/** The colours a category can have, as swatches. [swatch] draws one, ticked if it's the chosen one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColourChoice(chosen: String, onChoose: (String) -> Unit) {
+internal fun ColourChoice(
+    chosen: String,
+    swatch: @Composable (key: String, ticked: Boolean) -> Unit = { key, ticked -> PlainSwatch(key, ticked) },
+    onChoose: (String) -> Unit,
+) {
     Text("Colour: $chosen", Modifier.padding(top = Dimens.line), style = MaterialTheme.typography.titleSmall)
     FlowRow(Modifier.fillMaxWidth().selectableGroup(), maxItemsInEachRow = 5) {
-        PlannerColors.categories.forEach { (key, colour) ->
+        PlannerColors.categories.keys.forEach { key ->
             val on = key == chosen
             Box(
                 Modifier.size(48.dp)
@@ -303,10 +309,16 @@ private fun ColourChoice(chosen: String, onChoose: (String) -> Unit) {
                     .selectable(on, role = Role.RadioButton) { onChoose(key) },
                 Alignment.Center,
             ) {
-                Box(Modifier.size(36.dp).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape), Alignment.Center) {
-                    if (on) Icon(Icons.Default.Check, contentDescription = null, tint = PlannerColors.onColour)
-                }
+                swatch(key, on)
             }
         }
+    }
+}
+
+@Composable
+private fun PlainSwatch(key: String, ticked: Boolean) {
+    val colour = PlannerColors.categories.getValue(key)
+    Box(Modifier.size(36.dp).background(colour, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape), Alignment.Center) {
+        if (ticked) Icon(Icons.Default.Check, contentDescription = null, tint = PlannerColors.onColour)
     }
 }

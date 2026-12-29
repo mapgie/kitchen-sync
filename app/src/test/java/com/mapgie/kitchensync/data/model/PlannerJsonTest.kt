@@ -1,6 +1,7 @@
 package com.mapgie.kitchensync.data.model
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -216,5 +217,24 @@ class PlannerJsonTest {
     fun `editing a meal's plan leaves it a favourite`() {
         val patch = PlannerJson.planPatch(Meal("tea", "Late tea"))
         assertEquals(true, PlannerJson.meal(PlannerJson.merge(PlannerJson.toJson(Meal("tea", "Tea", favourite = true)), patch)).favourite)
+    }
+
+    @Test
+    fun `meal tags, their colours and the meals that have them read back the same`() {
+        val settings = PlannerSettings(mealTags = listOf(MealTagGroup("c", "Cuisine", listOf(MealTag("i", "Italian", "green"))), MealTagGroup("s", "Season")))
+        assertEquals(settings.mealTags, PlannerJson.settings(PlannerJson.toJson(settings)).mealTags)
+        val meal = Meal("m", "Tea", tags = listOf("i"))
+        assertEquals(meal, PlannerJson.meal(PlannerJson.toJson(meal)))
+        assertEquals(null, PlannerJson.toJson(meal.copy(tags = emptyList()))["tags"])
+        assertEquals(null, PlannerJson.toJson(PlannerSettings())["mealTags"])
+    }
+
+    @Test
+    fun `taking the last tag off a meal is shared, and a phone that doesn't know about tags leaves them alone`() {
+        val meal = Meal("m", "Tea", tags = listOf("i"))
+        val saved = PlannerJson.toJson(meal)
+        assertEquals(emptyList<String>(), PlannerJson.meal(PlannerJson.merge(saved, PlannerJson.planPatch(meal.copy(tags = emptyList())))).tags)
+        val older = JsonObject(PlannerJson.planPatch(meal.copy(name = "Supper")) - "tags")
+        assertEquals(meal.copy(name = "Supper"), PlannerJson.meal(PlannerJson.merge(saved, older)))
     }
 }

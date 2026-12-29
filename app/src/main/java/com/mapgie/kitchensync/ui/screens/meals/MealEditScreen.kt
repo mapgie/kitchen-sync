@@ -109,6 +109,7 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
             )
             if (LocalShowMealtimes.current) LabelRow(meal, change)
             Serving(meal, kitchen, change)
+            if (data.settings.mealTags.isNotEmpty()) MealTagsLine(data.settings, meal, change, viewModel)
         }
         Foods(data, meal, change, onNewFood)
         if (kitchen.appliances.size > 1) AppliancesForMeal(kitchen, meal, change)
