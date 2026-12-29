@@ -65,6 +65,7 @@ import com.mapgie.kitchensync.alarm.CookTimer
 import com.mapgie.kitchensync.alarm.CookingTimers
 import com.mapgie.kitchensync.alarm.TimerOffer
 import com.mapgie.kitchensync.alarm.latestOffers
+import com.mapgie.kitchensync.alarm.notAlreadyTimed
 import com.mapgie.kitchensync.alarm.timerOffers
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
@@ -136,7 +137,9 @@ fun CookScreen(
     }
     val zone = ZoneId.systemDefault()
     val offers = timerOffers(plan, meal, today, zone)
-    CookPlan(data, meal, plan, now, viewModel, onEditMeal, offers) { offer, modifier ->
+    // The latest are picked first, so hiding one doesn't bring back an older one at the top
+    val latest = latestOffers(offers).notAlreadyTimed(timers)
+    CookPlan(data, meal, plan, now, viewModel, onEditMeal, offers.notAlreadyTimed(timers), latest) { offer, modifier ->
         StepTimer(
             // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
             offer, timers, Instant.now(),
@@ -156,6 +159,7 @@ private fun CookPlan(
     viewModel: PlannerViewModel,
     onEditMeal: () -> Unit,
     offers: List<TimerOffer>,
+    latest: List<TimerOffer>,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -167,7 +171,7 @@ private fun CookPlan(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.section)) {
         item {
-            Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latestOffers(offers), timer) { selected = it?.what }
+            Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latest, timer) { selected = it?.what }
         }
         item { BeforeYouStart(meal, plan, viewModel) }
         item { HowMuch(data, meal, plan, today) }

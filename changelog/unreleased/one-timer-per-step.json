@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "fixed": [
+    "Doing a step part-way through cooking, such as a turn, no longer asks for another timer for the end of cooking when one is already running. A step can only have one timer"
+  ]
+}
