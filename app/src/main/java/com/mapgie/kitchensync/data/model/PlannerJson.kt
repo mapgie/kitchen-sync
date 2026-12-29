@@ -105,6 +105,7 @@ object PlannerJson {
         }.toMap(),
         ovens = o.obj("ovens").mapNotNull { (key, value) -> value.text()?.toIntOrNull()?.let { key to it } }.toMap(),
         leaveOut = o.indexes("leaveOut"),
+        ovenTemps = o.obj("ovenTemps").mapNotNull { (key, value) -> value.text()?.toDoubleOrNull()?.let { key to it } }.toMap(),
         extra = o.num("extra")?.toInt() ?: 0,
         favourite = o.flag("favourite"),
         tags = o.list("tags").mapNotNull { it.text() },
@@ -196,6 +197,7 @@ object PlannerJson {
         put("log", JsonObject(meal.log.mapValues { JsonPrimitive(it.value) }))
         if (meal.ovens.isNotEmpty()) put("ovens", JsonObject(meal.ovens.mapValues { JsonPrimitive(it.value) }))
         if (meal.leaveOut.isNotEmpty()) put("leaveOut", indexes(meal.leaveOut))
+        if (meal.ovenTemps.isNotEmpty()) put("ovenTemps", numbers(meal.ovenTemps))
         put("extra", meal.extra)
         if (meal.favourite) put("favourite", true)
         if (meal.tags.isNotEmpty()) put("tags", strings(meal.tags))
@@ -204,7 +206,7 @@ object PlannerJson {
     /** The parts of a meal its form edits. What has been done, and whether it's a favourite, are left out so saving the form can't undo them. */
     fun planPatch(meal: Meal) = JsonObject(
         // Always with these, as a patch without them couldn't take the last tag off or bring an appliance back
-        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "extra", "favourite") +
+        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "ovenTemps", "extra", "favourite") +
             mapOf("tags" to strings(meal.tags), "leaveOut" to indexes(meal.leaveOut)),
     )
 
@@ -266,6 +268,8 @@ object PlannerJson {
             put(job.name.lowercase(), ovens.indexOfFirst { job in it.does }.takeIf { it >= 0 && !separate }?.toString() ?: "own")
         }
     }
+
+    fun numbers(map: Map<String, Double>) = JsonObject(map.mapValues { number(it.value) })
 
     private fun indexes(ovens: Collection<Int>) = JsonArray(ovens.sorted().map(::JsonPrimitive))
 

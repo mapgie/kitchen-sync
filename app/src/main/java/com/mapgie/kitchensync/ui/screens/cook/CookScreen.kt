@@ -295,6 +295,13 @@ private fun Deck(
                 MealTitle(data.meals, meal, today) { viewModel.cookingId = it; onSelect(null) }
                 Times(meal, plan, today) { viewModel.setServe(meal.id, it) }
             }
+            plan.ovens.forEach { oven ->
+                oven.shared?.takeUnless { it.confirmed || it.started }?.let { shared ->
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(colours.panel, MaterialTheme.colorScheme.onSurface)) {
+                        OvenQuestion(shared, { viewModel.setOvenTemp(meal.id, shared.key, it) }, Modifier.padding(Dimens.card))
+                    }
+                }
+            }
             WhatNow(
                 plan, plan.begins(meal), progress, offers, timer,
                 startNow = { modifier, colour ->
@@ -484,6 +491,11 @@ private fun NoteCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun BeforeYouStart(meal: Meal, plan: MealPlan, viewModel: PlannerViewModel) {
+    plan.ovens.forEach { oven ->
+        oven.shared?.takeIf { it.confirmed || it.started }?.let { shared ->
+            NoteCard { OvenAnswer(shared) { viewModel.setOvenTemp(meal.id, shared.key, it) } }
+        }
+    }
     if (plan.warnings.isNotEmpty()) {
         NoteCard {
             Text("Check before you start", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

@@ -56,6 +56,7 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     fun skip(mealId: String, keys: List<String>, skipped: Boolean) = save { skip(mealId, keys, skipped) }
     fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) = save { logTime(mealId, keys, minuteOfDay) }
     fun setServe(mealId: String, serve: String) = save { setServe(mealId, serve) }
+    fun setOvenTemp(mealId: String, key: String, temp: Double) = save { setOvenTemp(mealId, key, temp) }
     fun restart(meal: Meal) = save { restart(meal) }
 
     /** Begins [meal] this minute and opens it on the Cook screen. */

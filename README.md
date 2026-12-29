@@ -98,6 +98,20 @@ These are in **Settings > Appearance**. They're all off to start with, and each 
 - **Show cooking time dots** adds a dot by each meal's length, from green for quick to dark red
   for 2 hours or more.
 
+### Foods that share an oven
+
+The plan gives each food an oven at its own temperature if it can. When foods have to share and want
+different temperatures, Cook asks how hot the oven should be. It suggests the hottest, and shows what
+each choice does to the other foods. Choose one before you start. You can change it until you tick off
+the preheat or put food in, and from then on it stays put.
+
+- If you've saved a time for that temperature with the food, the plan uses it. Otherwise it estimates
+  one, so check that food early.
+- It only estimates within 20°C of the food's own temperature. Beyond that the time stays the same,
+  and it tells you to watch the food.
+- Meat, fish and anything that rests never get less time on an estimate. For this, give raw food a
+  category marked as raw, or a tag such as "pork" or "chicken".
+
 ### Timers
 
 Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after
@@ -142,6 +156,7 @@ app/src/main/java/com/mapgie/kitchensync/
 ├── engine/                   # Works out the timed plan. Pure Kotlin, no Android
 │   ├── MealPlanner.kt        #   planMeal(): the whole plan for one meal
 │   ├── OvenChooser.kt        #   Which oven and temperature each tray gets
+│   ├── SharedOven.kt         #   Times for food in an oven that isn't at its own temperature
 │   ├── Timing.kt             #   Minutes, clock times and pack portions
 │   └── MealPlan.kt           #   What a plan is made of
 ├── alarm/                    # Timers people set. CookTimers.kt says which are offered, without Android
