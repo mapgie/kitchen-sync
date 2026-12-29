@@ -182,7 +182,7 @@ private fun CookPlan(
     var changed by rememberSaveable(meal.id) { mutableStateOf(emptyList<String>()) }
     val leftovers = leftoversText(meal, today)
     val list = rememberLazyListState()
-    val place = remember(meal.id) { StepPlace(list) }
+    val place = remember(meal.id) { StepHolder(list) }
     LaunchedEffect(place, list.isScrollInProgress) { if (list.isScrollInProgress) place.letGo() }
     SideEffect { place.settle(meal, plan, timing) }
     fun acting(job: PlanJob) {
@@ -229,10 +229,10 @@ private fun CookPlan(
             }
         }
         items(plan.jobs, key = { it.id }) { job ->
-            val oneOff = meal.changeableAt(job)
             val zone = ZoneId.systemDefault()
             val bellFor = if (bells == null) emptySet() else bellKeys(plan, meal, job, now.atZone(zone).toInstant(), today, zone)
             val dings = bells?.on?.isOn(meal, bellFor, today) == true
+            val oneOff = meal.changeableAt(job)
             StepRow(
                 title = job.title,
                 detail = job.detail,
@@ -245,10 +245,10 @@ private fun CookPlan(
                 logged = job.logged,
                 onChange = oneOff?.let { step -> { onAddStep(step) } },
                 status = progress.statusOf(job),
-                changed = job.keys.any { it in changed },
                 bell = if (bells == null || bellFor.isEmpty()) null else {
                     { StepBell(job.title, dings) { bells.change(meal, bellFor, today, it) } }
                 },
+                changed = job.keys.any { it in changed },
                 label = {
                     if (bells != null && dings) SoftText("Dings ${bells.before} before")
                     OvenLabel(plan, job)
@@ -585,8 +585,8 @@ private fun StepRow(
     timeEditor: (@Composable () -> Unit)? = null,
     skipped: Boolean = false,
     onSkip: ((Boolean) -> Unit)? = null,
-    onChange: (() -> Unit)? = null,
     bell: (@Composable () -> Unit)? = null,
+    onChange: (() -> Unit)? = null,
 ) {
     // Softer than the card at the top, which leads. "Next" is only outlined.
     val marked = when (status) {
@@ -633,15 +633,20 @@ private fun StepRow(
                     if (detail.isNotEmpty()) SoftText(detail)
                     label()
                 }
-                bell?.invoke()
-                if (onSkip != null && !done) {
-                    TextButton(
-                        { onSkip(!skipped) },
-                        Modifier.semantics { contentDescription = if (skipped) "Undo skipping $title" else "Skip $title" },
-                    ) { Text(if (skipped) "Undo" else "Skip") }
-                }
-                if (onChange != null && !done) {
-                    TextButton(onChange, Modifier.semantics { contentDescription = "Change $title" }) { Text("Change") }
+                // Stacked, so that a bell and a button leave room for the words
+                Column(horizontalAlignment = Alignment.End) {
+                    bell?.invoke()
+                    Row {
+                        if (onSkip != null && !done) {
+                            TextButton(
+                                { onSkip(!skipped) },
+                                Modifier.semantics { contentDescription = if (skipped) "Undo skipping $title" else "Skip $title" },
+                            ) { Text(if (skipped) "Undo" else "Skip") }
+                        }
+                        if (onChange != null && !done) {
+                            TextButton(onChange, Modifier.semantics { contentDescription = "Change $title" }) { Text("Change") }
+                        }
+                    }
                 }
             }
             timeEditor?.invoke()

@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class StepPlaceTest {
+class StepHolderTest {
 
     private fun job(before: Int, vararg keys: String) = PlanJob(keys.toList(), before, keys.first(), "", JobKind.DO, null, false)
 
