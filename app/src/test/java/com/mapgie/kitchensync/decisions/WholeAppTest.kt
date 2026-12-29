@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.MainActivity
 import com.mapgie.kitchensync.data.model.CookMethod
@@ -37,6 +39,7 @@ import com.mapgie.kitchensync.ui.theme.grounds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -176,6 +179,25 @@ class WholeAppTest {
         val meals = runBlocking { planner.data.first().meals }
         assertEquals(2, meals.size)
         assertEquals(old, meals.single { it.id == old.id })
+    }
+
+    @Test
+    @Decision("The Cook screen finishes with serving up. It doesn't ask what's left over or how long each pack lasted.")
+    fun `nothing is asked after serving up, and a meal for two days still says to chill the rest`() {
+        val planner = (app.activity.application as KitchenSyncApplication).plannerRepository
+        runBlocking {
+            planner.saveSettings(PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB))))
+            planner.saveFood(Food("rice", "Rice", cook = listOf(CookStep("hob", 12.0)), lasts = 3.0))
+            planner.addMeal(Meal("curry", "Curry", LocalDate.now().toString(), "18:00", days = 2, items = listOf(MealItem("rice")), extra = 2))
+        }
+        openTab("Cook")
+        app.waitUntil(10_000) { app.onAllNodesWithText("Curry").fetchSemanticsNodes().isNotEmpty() }
+        val steps = app.onNode(hasScrollToNodeAction())
+        steps.performScrollToNode(hasText("Serve up"))
+        steps.performScrollToNode(hasText("Chill the leftovers"))
+        listOf("Afterwards", "What’s left over", "How many meals did each pack last?").forEach { asked ->
+            assertThrows(asked, AssertionError::class.java) { steps.performScrollToNode(hasText(asked)) }
+        }
     }
 
     /** Anything that fills a good part of a tab has to be one of the theme's own colours. */

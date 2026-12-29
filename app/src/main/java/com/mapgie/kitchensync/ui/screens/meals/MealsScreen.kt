@@ -66,7 +66,6 @@ import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.daysText
-import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.shortList
@@ -209,7 +208,6 @@ private fun MealCard(
                 }
                 Text(times.text, Modifier.clearAndSetSemantics { contentDescription = times.spoken }, style = MaterialTheme.typography.labelMedium)
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                extraText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
                 FoodList(meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name })
             }
         }

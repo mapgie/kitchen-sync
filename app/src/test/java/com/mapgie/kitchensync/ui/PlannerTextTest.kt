@@ -25,6 +25,7 @@ import com.mapgie.kitchensync.ui.planner.courseOf
 import com.mapgie.kitchensync.ui.planner.foodProblem
 import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.iconOf
+import com.mapgie.kitchensync.ui.planner.leftoversText
 import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.minutesText
 import com.mapgie.kitchensync.ui.planner.moved
@@ -41,6 +42,7 @@ import com.mapgie.kitchensync.ui.screens.settings.withoutOven
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
@@ -99,6 +101,12 @@ class PlannerTextTest {
         assertEquals("Beef, Potatoes and 2 more", shortList(foods) { it.length <= 25 })
         assertEquals("Beef and 3 more", shortList(foods) { false })
         assertEquals("Beef", shortList(listOf("Beef")) { false })
+    }
+
+    @Test
+    fun `leftovers advice is for meals planned to last more than a day`() {
+        assertTrue(leftoversText(dinner.copy(days = 2), today)!!.contains("Eat by Sun 4 Jan."))
+        assertNull(leftoversText(dinner.copy(extra = 2), today))
     }
 
     @Test

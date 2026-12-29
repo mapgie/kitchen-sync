@@ -48,7 +48,6 @@ import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
 import com.mapgie.kitchensync.ui.planner.degrees
-import com.mapgie.kitchensync.ui.planner.extraText
 import com.mapgie.kitchensync.ui.planner.isPast
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.screens.cook.PlanChart
@@ -81,7 +80,7 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
             Column(Modifier.padding(Dimens.page), Arrangement.spacedBy(Dimens.section)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
                     Text("${dayText(meal.day(), today)}, serve at ${meal.serve}", style = MaterialTheme.typography.titleMedium)
-                    listOf(sizeText(meal, data.settings.kitchen, today), extraText(meal, today)).filter { it.isNotEmpty() }.forEach { Text(it) }
+                    sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it) }
                 }
                 Foods(data, meal)
                 Timeline(plan, degrees(data.settings.kitchen))
