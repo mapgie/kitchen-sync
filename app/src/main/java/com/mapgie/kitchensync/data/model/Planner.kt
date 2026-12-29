@@ -110,7 +110,7 @@ data class Meal(
     val ovens: Map<String, Int> = emptyMap(),
     /** Appliances, counting from 0, that this meal does without. */
     val leaveOut: Set<Int> = emptySet(),
-    /** How many more meals the leftovers will make. */
+    /** How many more meals the leftovers made. No longer asked or shown, but kept with the meals that have it. */
     val extra: Int = 0,
     val favourite: Boolean = false,
 ) {

@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "changed": [
+    "The Cook screen ends with serving up. The Afterwards section, which asked what was left over and how many meals each pack lasted, is gone, and so is the leftovers line it added in Meals. How many meals a pack lasts is still on the food itself"
+  ]
+}
