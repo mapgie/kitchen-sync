@@ -10,10 +10,13 @@ import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
+import com.mapgie.kitchensync.data.model.MealLabel
+import com.mapgie.kitchensync.data.model.MealTagGroup
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.servedAt
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +34,9 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
 
     /** The meal chosen on the Cook screen, or null to follow the next one coming up. */
     var cookingId by mutableStateOf<String?>(null)
+
+    /** The meal open in the read-only view. */
+    var viewingId by mutableStateOf<String?>(null)
 
     /** The unsaved food or meal, or null when none is being edited. A blank id means it's new. */
     var foodDraft by mutableStateOf<Food?>(null)
@@ -65,17 +71,27 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
 
     // Meals
 
-    fun newMeal() {
-        mealDraft = Meal(id = "", name = "", date = LocalDate.now().toString(), serve = "18:00")
+    /** Only starts with a label if [labelled], as otherwise nobody would see it had one. */
+    fun newMeal(labelled: Boolean = false) {
+        val label = if (labelled) MealLabel.DINNER.id else ""
+        mealDraft = Meal(id = "", name = "", date = LocalDate.now().toString(), serve = "18:00", label = label)
     }
 
     fun editMeal(meal: Meal) {
         mealDraft = meal
     }
 
-    /** The new meal isn't a favourite too, or the favourites would fill up with copies of the same one. */
-    fun cookAgain(meal: Meal) {
-        mealDraft = meal.uncooked().copy(id = "", date = LocalDate.now().toString(), favourite = false)
+    /**
+     * Plans [meal] again as a new meal, and leaves this one as it is. The new one isn't a favourite too,
+     * or the favourites would fill up with copies. If it's for today, it's ready to open on the Cook screen.
+     */
+    fun makeAgain(meal: Meal, day: LocalDate, serve: String) {
+        // Its label is asked for as a new meal's, so a dinner made again at midday becomes a lunch
+        val label = meal.copy(id = "").servedAt(serve).label
+        val again = meal.uncooked()
+            .copy(id = PlannerRepository.newId(meal.name), date = day.toString(), serve = serve, label = label, favourite = false)
+        save { addMeal(again) }
+        if (day == LocalDate.now()) cookingId = again.id
     }
 
     /** Returns what's missing, or null once saved. */
@@ -139,6 +155,8 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     // Kitchen and lists
 
     fun saveSettings(settings: PlannerSettings) = save { saveSettings(settings) }
+
+    fun changeMealTags(how: (List<MealTagGroup>) -> List<MealTagGroup>) = save { changeMealTags(how) }
 
     fun saveKitchen(settings: PlannerSettings, was: List<Int?>) = save { saveKitchen(settings, was) }
 

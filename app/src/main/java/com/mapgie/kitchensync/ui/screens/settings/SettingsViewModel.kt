@@ -7,6 +7,10 @@ import com.mapgie.kitchensync.data.db.dao.CustomColorThemeDao
 import com.mapgie.kitchensync.data.db.entities.CustomColorTheme
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.data.preferences.AppPreferencesStore
+import com.mapgie.kitchensync.data.model.MealLook
+import com.mapgie.kitchensync.data.model.SwipeAction
+import com.mapgie.kitchensync.data.model.SwipeDirection
+import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.ui.theme.TimelineColour
 import com.mapgie.kitchensync.ui.theme.BarPattern
 import com.mapgie.kitchensync.ui.theme.TimelineSlot
@@ -44,6 +48,10 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesStore.setWcagMode(enabled) }
     }
 
+    fun setShowMealtimes(show: Boolean) {
+        viewModelScope.launch { preferencesStore.setShowMealtimes(show) }
+    }
+
     fun setTimelineColour(slot: TimelineSlot, colour: TimelineColour) {
         viewModelScope.launch { preferencesStore.setTimelineColour(slot.name, colour.takeIf { it != slot.usualColour }?.name) }
     }
@@ -58,6 +66,14 @@ class SettingsViewModel(
 
     fun setTimelinePatterns(slots: Collection<TimelineSlot>, on: Boolean) {
         viewModelScope.launch { preferencesStore.setTimelinePatterns(slots.map { it.name }.toSet(), on) }
+    }
+
+    fun setSwipe(list: SwipeList, direction: SwipeDirection, action: SwipeAction) {
+        viewModelScope.launch { preferencesStore.setSwipe(list, direction, action) }
+    }
+
+    fun setMealLook(look: MealLook) {
+        viewModelScope.launch { preferencesStore.setMealLook(look) }
     }
 
     fun setTimerPresets(minutes: List<Int>) {

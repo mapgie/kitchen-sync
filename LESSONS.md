@@ -11,6 +11,9 @@ Entries within each section are ordered by risk to a new project if forgotten: b
 **`SwipeToDismissBox`: use `confirmValueChange` returning `false` to intercept — not `LaunchedEffect` + `reset()`**
 When a swipe should show a confirmation dialog before committing, the natural-looking approach is `confirmValueChange = { true }` (allow the state change) then call `state.reset()` in the dialog's Cancel handler. This causes two bugs: (1) if the composition survives navigation, the `LaunchedEffect` key hasn't changed on return so the dialog silently re-appears; (2) `reset()` takes one animation frame, leaving a brief window where swiping is disabled. The correct pattern is `confirmValueChange = { newValue -> if (newValue == EndToStart) { showConfirm = true; false } else true }`. Returning `false` rejects the transition entirely — the box springs back immediately, no `reset()` call is needed, and the dialog fully controls the outcome. Remove the `LaunchedEffect` and the coroutine scope from the composable.
 
+**A drag that ends isn't always one that was let go: `horizontalDrag` returns `false` when it was taken over**
+Android's back gesture, or a parent that starts scrolling, cancels a drag part-way. `draggable` calls `onDragStopped` for a cancel and a release alike, so a card that acts or opens "when it's let go" can also do it when someone goes back. Cards that can be swiped (`SwipeCard`) run the gesture themselves with `awaitHorizontalTouchSlopOrCancellation` and `horizontalDrag`, act only when it returns `true`, and ignore a touch that starts inside `WindowInsets.systemGestures`. In tests, `performTouchInput { cancel() }` shows the difference.
+
 **`SwipeToDismissBox` `backgroundContent` clips to a rectangle — clip it to match the foreground card's shape**
 `backgroundContent` in `SwipeToDismissBox` fills the full layout bounds, which is a rectangle. If the dismissible card uses rounded corners (e.g. Material 3 `Card` with `MaterialTheme.shapes.medium`), the coloured background bleeds outside those corners and appears as a square halo. Fix: add `.clip(MaterialTheme.shapes.medium)` as the first modifier on the `Box` inside `backgroundContent` to confine it to the same shape.
 
@@ -85,6 +88,9 @@ Ringing at every step of a plan sounded helpful. With steps minutes apart and up
 
 **supabase-kt puts the sign-in down when the app leaves the screen, so background syncs aren't signed in**
 Its lifecycle callbacks set the session to `LoadingFromStorage` on stop and only reload it on start. Until then `awaitInitialization()` never returns and requests go out without a user. Work that runs in the background has to call `loadFromStorage(autoRefresh = false)` itself, and renew the session if it has expired. A freshly started process does load it, so testing with the app force-closed hides this.
+
+**Don't choose the whole screen from a state that goes back to "loading"**
+The sharing state returns to `Loading` while someone signs in, and each time the app leaves the screen. Swapping the welcome for a spinner on `Loading` would take the sign-in form away just as it had something to say. Treat "don't know yet" as its own answer (null), and keep showing the last known one until there's a new one.
 
 **A palette that skips the `surfaceContainer` roles gets Material's lilac grey**
 `lightColorScheme()` fills any role you leave out with Material's own purple-tinted default. Cards, the tab bar and menus are drawn with `surfaceContainer*`, so a teal or green palette that only sets `surface` and `surfaceVariant` shows lilac-grey cards. Nothing fails, it just never looks quite right. Derive the roles from the palette's own surface (`withOwnGrounds()`), before any contrast lifting, since that step reads them. The same goes for a feature with fixed colours of its own: let the background follow the theme and keep only the colours that carry meaning.
@@ -195,6 +201,9 @@ The licence check kept the template's placeholder path along with `skip-if-file-
 
 **Let Gradle fetch what tests need. Robolectric's own download has no cache or retry**
 Robolectric fetches a 130 MB Android library from Maven Central as the tests run. When the server refused once, every Robolectric test failed with `MavenArtifactFetcher` and an `IOException`, on code that was fine. Declare the library as a dependency, copy it to a folder, and set `robolectric.offline` and `robolectric.dependency.dir`. Gradle then retries and caches it. Update its version along with Robolectric or `targetSdk`.
+
+**Whole-app tests share saved data, because they share a process**
+DataStore and the Room singleton outlive each Robolectric test, so a first-launch test passes alone and fails after another one has saved something. Clear the tables and reset the preference in `@Before`, and fetch the database before switching threads: `activity` can only be read on the main one.
 
 **Testing a screen with a live countdown: stop the clock, and don't scroll or type in a dialog**
 A screen that redraws every second is never idle, so Compose tests time out after a minute. Set `mainClock.autoAdvance = false` and move on with `advanceTimeBy`. `performScrollTo` then waits for ever, because scrolling needs the clock: make the test screen tall enough instead. Typing into a text field inside an `AlertDialog` also never goes idle under Robolectric. Editing in place avoids that, and is how the rest of the app does it.

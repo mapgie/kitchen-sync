@@ -4,6 +4,7 @@ import com.mapgie.kitchensync.data.db.dao.PlannerDocDao
 import com.mapgie.kitchensync.data.db.entities.PlannerDoc
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealTagGroup
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -30,6 +33,8 @@ import kotlin.random.Random
 
 /** The foods, meals and kitchen settings on this phone. Changes save here first and are shared afterwards. */
 class PlannerRepository(private val dao: PlannerDocDao) {
+
+    private val changingTags = Mutex()
 
     val data: Flow<PlannerData> = dao.observeAll()
         .map { docs -> docs.filter { it.pending != DELETED } }
@@ -140,11 +145,20 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         }
     }
 
-    /** Adds everything in [data]. Foods and meals with the same id are replaced; others stay. */
+    /** Changes the meal tags as they are now, so that two quick changes can't undo each other. */
+    suspend fun changeMealTags(how: (List<MealTagGroup>) -> List<MealTagGroup>) = changingTags.withLock {
+        val now = data.first().settings
+        val changed = how(now.mealTags)
+        if (changed != now.mealTags) saveSettings(now.copy(mealTags = changed))
+    }
+
+    /** Adds everything in [data]. Foods and meals with the same id are replaced; others stay, and so do meal tags if [data] has none. */
     suspend fun import(data: PlannerData) = dao.changeAll { docs ->
+        val settings = data.settings.takeIf { it.mealTags.isNotEmpty() }
+            ?: data.settings.copy(mealTags = read(docs.filter { it.pending != DELETED }).settings.mealTags)
         val incoming = data.foods.map { imported(FOODS, it.id, PlannerJson.toJson(it)) } +
             data.meals.map { imported(MEALS, it.id, PlannerJson.toJson(it)) } +
-            imported(SETTINGS, SETTINGS_ID, PlannerJson.toJson(data.settings))
+            imported(SETTINGS, SETTINGS_ID, PlannerJson.toJson(settings))
         (docs + incoming).associateBy { it.collection to it.id }.values.toList()
     }
 
@@ -182,6 +196,7 @@ class PlannerRepository(private val dao: PlannerDocDao) {
             // Newest first
             meals = byCollection[MEALS].orEmpty().map(PlannerJson::meal)
                 .sortedWith(compareByDescending<Meal> { it.date }.thenByDescending { it.serve }),
+            nothingSaved = docs.isEmpty(),
         )
     }
 

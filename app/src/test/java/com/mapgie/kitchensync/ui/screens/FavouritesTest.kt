@@ -9,12 +9,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isOff
-import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.PlannerData
@@ -41,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 /** Runs the real Foods and Meals screens with two of each. */
 @RunWith(RobolectricTestRunner::class)
@@ -71,7 +71,7 @@ class FavouritesTest {
             KitchenSyncTheme {
                 Surface {
                     viewModel.data.collectAsState().value?.let {
-                        if (foods) FoodsScreen(it, viewModel, onEdit = {}) else MealsScreen(it, viewModel, onEdit = {}, onCook = {})
+                        if (foods) FoodsScreen(it, viewModel, onEdit = {}) else MealsScreen(it, viewModel, onEdit = {}, onView = {}, onCook = {}, onNewFood = {})
                     }
                 }
             }
@@ -89,28 +89,28 @@ class FavouritesTest {
 
     @Test
     @Decision("Foods and meals can be made favourites.")
-    fun `the heart on a food makes it a favourite, and Favourites shows only those`() {
+    fun `swiping a food right and tapping Favourite makes it one, and Favourites shows only those`() {
         show(foods = true)
         screen.onNodeWithText("Favourites").performClick()
-        screen.onNodeWithText("No favourites yet. Tap the heart on a food to add it.").assertIsDisplayed()
+        screen.onNodeWithText("No favourites yet. Swipe a food to the right, then tap Favourite.").assertIsDisplayed()
         screen.onNodeWithText("Favourites").performClick()
 
-        screen.onNodeWithContentDescription("Favourite Peas").assert(isOff()).performClick()
+        screen.onNodeWithText("Peas").performTouchInput { swipeRight() }
+        screen.onNodeWithText("Favourite").performClick()
         waitFor { saved.foods.single { it.id == "peas" }.favourite }
         screen.onNodeWithText("Favourites").performClick()
         waitFor { count("Chips") == 0 }
-        screen.onNodeWithContentDescription("Favourite Peas").assert(isOn())
+        screen.onNodeWithText("Peas").assert(hasContentDescription("Favourite"))
     }
 
     @Test
     @Decision("Foods and meals can be made favourites.")
-    fun `the heart on a meal makes it a favourite, and Favourites shows only those, however old`() {
+    fun `swiping a meal right and tapping Favourite makes it one, and Favourites shows only those, however old`() {
         show(foods = false)
-        screen.onNodeWithText("Past meals").performClick()
-        screen.onNodeWithContentDescription("Favourite Tea").performClick()
+        screen.onNodeWithText("Past").performClick()
+        screen.onNodeWithText("Tea").performTouchInput { swipeRight() }
+        screen.onNodeWithText("Favourite").performClick()
         waitFor { saved.meals.single { it.id == "tea" }.favourite }
-        screen.onNodeWithText("Past meals").performClick()
-        waitFor { count("Tea") == 0 }
         screen.onNodeWithText("Favourites").performClick()
         waitFor { count("Roast") == 0 }
         screen.onNodeWithText("Tea").assertIsDisplayed()
@@ -143,12 +143,13 @@ class FavouritesTest {
     }
 
     @Test
-    fun `copying a favourite food, or cooking a favourite meal again, doesn't make another favourite`() {
+    fun `copying a favourite food, or making a favourite meal again, doesn't make another favourite`() {
         viewModel.editFood(Food("peas", "Peas", favourite = true))
         viewModel.copyFood()
         assertFalse(viewModel.foodDraft!!.favourite)
 
-        viewModel.cookAgain(Meal("tea", "Tea", favourite = true))
-        assertFalse(viewModel.mealDraft!!.favourite)
+        viewModel.makeAgain(Meal("tea", "Tea", favourite = true), LocalDate.now(), "18:00")
+        waitFor { saved.meals.size == 3 }
+        assertFalse(saved.meals.any { it.favourite })
     }
 }

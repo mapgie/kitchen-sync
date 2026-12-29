@@ -91,6 +91,11 @@ data class MealItem(
     val oven: Int? = null,
 )
 
+/** Who a meal is for. Children eat as much as anyone when working out how much to make. */
+data class People(val adults: Int = 0, val children: Int = 0) {
+    val total get() = adults + children
+}
+
 data class Meal(
     val id: String,
     val name: String,
@@ -98,9 +103,12 @@ data class Meal(
     val date: String = "",
     /** 24 hour "HH:MM". */
     val serve: String = "16:00",
+    /** A [MealLabel.id], or blank for none. Kept as saved, in case a newer version added it. */
+    val label: String = "",
     val prep: PrepWhen = PrepWhen.BEFORE,
     val restIn: RestIn? = null,
-    val people: Int? = null,
+    /** Null to use the household size. */
+    val people: People? = null,
     val days: Int = 1,
     val items: List<MealItem> = emptyList(),
     val ticks: Map<String, Boolean> = emptyMap(),
@@ -119,6 +127,8 @@ data class Meal(
     val ringBoth: Boolean = false,
     /** Those timers by id, as saved. alarm/SharedTimers.kt reads them. */
     val timers: Map<String, JsonObject> = emptyMap(),
+    /** Ids of [MealTag]s. One that isn't in the settings is kept, in case it only hasn't arrived yet. */
+    val tags: List<String> = emptyList(),
 ) {
     /** The same plan with nothing done yet, for cooking it from the beginning. */
     fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), extra = 0, timers = emptyMap())
@@ -187,8 +197,8 @@ data class Kitchen(
     val preheat: Int = 20,
     /** Whether the temperatures saved with foods are for a fan oven. */
     val fan: Boolean = true,
-    /** How many people the household usually cooks for. */
-    val people: Int? = null,
+    /** The household size, which meals use unless they say otherwise. Null until someone sets it. */
+    val people: People? = null,
     val restIn: RestIn = RestIn.OVEN,
 )
 
@@ -200,6 +210,8 @@ data class PlannerSettings(
     val tagGroups: List<NamedItem> = emptyList(),
     /** Tag to the id of the tag group it is sorted into. */
     val tagIn: Map<String, String> = emptyMap(),
+    /** For whole meals. [tagGroups] and [tagIn] are for foods. */
+    val mealTags: List<MealTagGroup> = emptyList(),
     val kitchen: Kitchen = Kitchen(),
 )
 
@@ -208,4 +220,6 @@ data class PlannerData(
     val settings: PlannerSettings,
     val foods: List<Food>,
     val meals: List<Meal>,
+    /** Whether nothing at all is saved on this phone, not even settings. */
+    val nothingSaved: Boolean = false,
 )

@@ -34,12 +34,19 @@ install the release, and choose that file there.
 ## Cook your first meal
 
 The app has no foods in it yet, so the first meal takes the longest. Foods are saved for
-next time.
+next time. **Cook** lists the three steps to get there, and ticks each one off.
 
-1. **Describe your kitchen.** In **Settings > Kitchen**, add your appliances and remove any
-   you don't have. Open each one to say what you use it for, how many trays or rings it has,
-   and whether an oven has a fan. A combination oven is one appliance that bakes, grills and
-   microwaves. Then choose whether the temperatures on your foods are for a fan oven.
+When you first open the app, choose **Set up my kitchen**. If someone already shares a kitchen
+with you, choose **Join a kitchen someone shares** instead
+([you'll need their details](#share-it-with-another-phone)). To move from another phone, choose
+**Open a saved copy**. **Skip for now** goes straight in, and you can do any of these later.
+
+1. **Describe your kitchen.** Add your appliances and remove any you don't have. Open each one
+   to say what you use it for, how many trays or rings it has, and whether an oven has a fan. A
+   combination oven is one appliance that bakes, grills and microwaves. Set your **Household
+   size**, in adults and children, and meals will use it. It's all in **Settings > Kitchen**
+   too, where you can also say if the temperatures on your foods aren't for the kind of oven
+   you have.
 2. **Add your foods.** In **Foods**, add each thing you're cooking. The time and
    temperature on the pack are enough to begin with. For each cooking step, choose the
    **Method** by what it uses: oven, grill, hob or microwave. To see it as roasting or
@@ -47,19 +54,49 @@ next time.
    For something to do part-way, such as adding butter, use **Special instructions**. If
    the food has more than one cooking step, choose which one it's for.
 3. **Plan the meal.** In **Meals**, choose **Plan a meal**, pick a time to serve, and
-   add the foods. Change **Day** to plan ahead: it waits under **Upcoming meals**, and
-   moves to **Past meals** once its day is over.
+   add the foods. For a party or batch cooking, tap the line that says how many people it's
+   for and change it for that meal. Change **Day** to plan ahead: it waits under **Upcoming**, and
+   moves to **Past** once its day is over.
+   To label meals breakfast, lunch, dinner or snack, turn on **Show mealtime indicators** in
+   **Settings > Appearance**.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
-   off as you go. To cook before or after the time you planned, choose **Start now** there or in
-   **Meals**, and every time moves so that the first step is now. If you run late, tap a time and enter when you really did it,
-   and the rest moves to fit.
+   off as you go. To cook before or after the time you planned, choose
+   **Start now** there, and every time moves so that the first step is now. If you run
+   late, tap a time and enter when you really did it, and the rest moves to fit.
 
-Tap the heart on a food or meal to make it a favourite. Favourite foods come first when you
-plan a meal, and **Cook again** on a favourite meal plans it for another day.
+In **Meals**, tap a meal for today or later to cook it, or a past one to look back at it. The tabs at
+the bottom switch between Upcoming, Past and Favourites. You can also swipe along them, or anywhere
+there isn't a card.
+
+Swipe a food or meal to the right, then tap **Favourite**. To take it off, do the same and tap
+**Remove**. Favourite foods come first when you plan a meal.
+
+Swipe a meal to the left for **Edit** and **Make again**, or a food for **Edit**. Nothing happens
+until you tap. Make again asks for a day and time, and the first meal stays as it was. Start a swipe
+a little way in from the side of the screen, as Android uses the very edge to go back. Choose what
+each swipe does on your phone in **Settings > Swipe actions**.
+
+If you'd rather not swipe, press and hold a card for a menu of the same things. A meal's menu also
+has **View**, which shows its foods, Timeline and steps, and what was ticked. Tap a food to edit it.
 
 You can add your own methods, food categories and prep jobs in **Settings > Lists and
 tags**. If you add a method, set **What it uses** there too, or the plan won't give it an
 oven or a hob ring.
+
+### Meal tags and colours
+
+Meals can have tags of their own, separate from the ones on foods. In **Settings > Meal tags**,
+add a tag category, such as Cuisine or Season, and the tags in it. **Tags** then appears when you
+plan or edit a meal. If two phones share your meals, update Kitchen Sync on both before you make
+tags, because an older version can remove them.
+
+These are in **Settings > Appearance**. They're all off to start with, and each phone has its own:
+
+- **Colour meals by tag** gives the date on each meal the colour of its tag. Pick which tag
+  category to use. If a meal has more than one of its tags, the one highest in the list counts.
+- **Show the tag on each meal** appears once that is on, and adds the tag's name as a small badge.
+- **Show cooking time dots** adds a dot by each meal's length, from green for quick to dark red
+  for 2 hours or more.
 
 ### Timers
 
@@ -225,6 +262,7 @@ These checks run on every pull request:
 
 - **Colours:** `WcagContrastTest` reads the real palettes and the timeline on the Cook screen, and fails if text is too close to its background. With "WCAG accessible colours" on, text has to reach 7:1 in every built-in palette and in custom themes.
 - **Not colour alone:** with that setting on, every bar on the timeline also has its own pattern, and its name above it. `TimelineLookTest` and `BarLabelsTest` fail if two share one, and `TimelineBarsTest` checks the names are drawn.
+- **Meal tags:** with the same setting on, each tag colour has its own fine pattern. `MealColoursTest` checks it's drawn, and `WcagContrastTest` checks the text on it and the steps between the cooking time dots.
 - **Screen readers:** `a11y_check.py` will fail if any `.clickable {}` or `.combinedClickable {}` modifier lacks a `.semantics { role = Role.* }` declaration in the same modifier chain.
 
 `a11y_check.py` is shared by a few apps, so it lives in [android-Actions](https://github.com/mapgie/android-Actions). To run it yourself, clone that beside this repository:

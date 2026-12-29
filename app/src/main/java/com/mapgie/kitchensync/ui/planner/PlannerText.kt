@@ -8,11 +8,18 @@ import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
 import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.engine.StartNow
+import com.mapgie.kitchensync.engine.peopleFor
 import com.mapgie.kitchensync.ui.theme.PlannerColors
+import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.begins
+import com.mapgie.kitchensync.engine.clockTime
+import java.time.format.TextStyle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -25,6 +32,9 @@ private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
 fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
 fun Meal.day(): LocalDate? = runCatching { LocalDate.parse(date) }.getOrNull()
+
+/** Its day is over. One with no date is still to come. */
+fun Meal.isPast(today: LocalDate): Boolean = day()?.let { it < today } == true
 
 /** "Today", "Sat 3 Jan" or "No date". */
 fun dayText(day: LocalDate?, today: LocalDate): String = when (day) {
@@ -48,19 +58,60 @@ fun numberText(n: Double?): String = when {
     else -> n.toString()
 }
 
-/** "For 4 people over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
+/** "18:00, dinner", or only the time for a meal without a label. */
+fun serveText(meal: Meal): String = listOfNotNull(meal.serve, MealLabel.of(meal)?.title?.lowercase()).joinToString(", ")
+
+/** "Over 2 days, to Sun 4 Jan", or blank for a meal eaten in one. */
+fun daysText(meal: Meal, today: LocalDate): String {
+    if (meal.days <= 1) return ""
+    val until = meal.day()?.plusDays(meal.days - 1L)?.let { ", to ${it.inSentence(today)}" }.orEmpty()
+    return "Over ${meal.days} days$until"
+}
+
+/** What a meal's card says about when it is, how long that takes, and both [spoken] for a screen reader. */
+data class TimesText(val text: String, val spoken: String, val length: String? = null)
+
+/**
+ * "17:00 → 19:19" and "2h19": the first step, as Cook has it at the top, to serving. One that starts on an earlier
+ * day than it's served names that day, and one with nothing to time only says when it's served.
+ */
+fun timesText(meal: Meal, plan: MealPlan, today: LocalDate): TimesText {
+    val isToday = meal.day() == today
+    val length = plan.begins(meal)?.takeIf { it > 0 }
+        ?: return "${if (isToday) "Today, serve" else "Serve"} at ${meal.serve}".let { TimesText(it, it) }
+    val start = clockTime(plan.serve, length)
+    val (hours, minutes) = length / 60 to length % 60
+    val short = if (hours == 0) "$minutes min" else "${hours}h" + if (minutes == 0) "" else "%02d".format(Locale.ROOT, minutes)
+    val long = listOfNotNull(plural(hours, "hour", "hours").takeIf { hours > 0 }, plural(minutes, "minute", "minutes").takeIf { minutes > 0 }).joinToString(" ")
+
+    val daysBefore = -Math.floorDiv(plan.serve - length, 24 * 60)
+    if (daysBefore > 0) {
+        val day = meal.day()?.minusDays(daysBefore.toLong())?.dayOfWeek
+        val brief = day?.getDisplayName(TextStyle.SHORT, Locale.UK) ?: "Day before,"
+        val full = day?.getDisplayName(TextStyle.FULL, Locale.UK) ?: "the day before"
+        return TimesText("$brief $start → ${meal.serve}", "Start $full $start, serve ${meal.serve}, $long", short)
+    }
+    val lead = if (isToday) "Today, " else ""
+    return TimesText("$lead$start → ${meal.serve}", "${if (isToday) "Today, start" else "Start"} $start, serve ${meal.serve}, $long", short)
+}
+
+/** "3 adults, 2 children", leaving out whichever there are none of. */
+fun peopleText(people: People): String = listOfNotNull(
+    plural(people.adults, "adult", "adults").takeIf { people.adults > 0 },
+    plural(people.children, "child", "children").takeIf { people.children > 0 },
+).joinToString(", ")
+
+/** The line on the meal form that opens to change who it's for and how many days it lasts. */
+fun servingText(meal: Meal, kitchen: Kitchen): String = listOfNotNull(
+    peopleFor(meal, kitchen)?.let(::peopleText),
+    plural(meal.days, "day", "days").takeIf { meal.days > 1 },
+).joinToString(", ").ifEmpty { "How many people and days" }
+
+/** "For 3 adults, 2 children over 2 days, to Sun 4 Jan", or blank when the meal doesn't say. */
 fun sizeText(meal: Meal, kitchen: Kitchen, today: LocalDate): String {
-    val people = meal.people ?: kitchen.people
-    val days = meal.days
-    return listOfNotNull(
-        people?.let { "For ${plural(it, "person", "people")}" },
-        if (days > 1) {
-            val until = meal.day()?.plusDays(days - 1L)?.let { ", to ${it.inSentence(today)}" }.orEmpty()
-            "${if (people != null) "over" else "Over"} $days days$until"
-        } else {
-            null
-        },
-    ).joinToString(" ")
+    val people = peopleFor(meal, kitchen)
+    val days = daysText(meal, today)
+    return if (people == null) days else "For ${peopleText(people)} ${days.replaceFirst("Over", "over")}".trim()
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
@@ -75,6 +126,16 @@ fun startNowText(start: StartNow, today: LocalDate): String = listOfNotNull(
     "Ready to serve at ${start.serve.format(TIME)}${if (start.serve.toLocalDate() == today) "" else " tomorrow"}.",
     "The last time you cooked this stays in your meals.".takeIf { start.again },
 ).joinToString(" ")
+
+/** Said once a meal to make again is in the list. */
+fun addedText(day: LocalDate, serve: String, today: LocalDate): String = "Added for ${day.inSentence(today)} at $serve."
+
+/** "Peas, Chips and 3 more": as many of [names] as [fits] allows, or all of them if they do. */
+fun shortList(names: List<String>, fits: (String) -> Boolean): String {
+    val all = names.joinToString(", ")
+    if (names.size < 2 || fits(all)) return all
+    return (names.size - 1 downTo 1).map { "${names.take(it).joinToString(", ")} and ${names.size - it} more" }.let { it.find(fits) ?: it.last() }
+}
 
 /**
  * How to keep leftovers safely, or null when it isn't cooked to last more than a day. UK Food Standards Agency
@@ -258,7 +319,7 @@ data class MealSections(val today: List<Meal>, val upcoming: List<Meal>, val pas
  * is still to come, after those that have one. [meals] are newest first.
  */
 fun mealSections(meals: List<Meal>, today: LocalDate): MealSections {
-    val (past, current) = meals.partition { meal -> meal.day()?.let { it < today } == true }
+    val (past, current) = meals.partition { it.isPast(today) }
     val (now, later) = current.sortedWith(compareBy({ it.day() ?: LocalDate.MAX }, { it.serve })).partition { it.day() == today }
     return MealSections(now, later, past)
 }

@@ -12,14 +12,19 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.planner.DEFAULT_SETTINGS
+import com.mapgie.kitchensync.decisions.Decision
+import com.mapgie.kitchensync.decisions.ProtectsDecisions
+import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.ApplianceDraft
 import com.mapgie.kitchensync.ui.components.adding
 import com.mapgie.kitchensync.ui.components.freeName
 import com.mapgie.kitchensync.ui.planner.Course
+import com.mapgie.kitchensync.ui.planner.TimesText
 import com.mapgie.kitchensync.ui.planner.applianceText
 import com.mapgie.kitchensync.ui.planner.colourOf
 import com.mapgie.kitchensync.ui.planner.courseOf
@@ -31,10 +36,14 @@ import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.minutesText
 import com.mapgie.kitchensync.ui.planner.moved
 import com.mapgie.kitchensync.ui.planner.nextMeal
+import com.mapgie.kitchensync.ui.planner.peopleText
+import com.mapgie.kitchensync.ui.planner.servingText
+import com.mapgie.kitchensync.ui.planner.shortList
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.planner.stageLines
 import com.mapgie.kitchensync.ui.planner.tagFrom
 import com.mapgie.kitchensync.ui.planner.tidied
+import com.mapgie.kitchensync.ui.planner.timesText
 import com.mapgie.kitchensync.ui.planner.unusedColour
 import com.mapgie.kitchensync.ui.planner.withCategories
 import java.time.LocalDate
@@ -42,9 +51,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class PlannerTextTest {
+    @get:Rule val decisions = ProtectsDecisions()
+
     private val today = LocalDate.of(2026, 1, 3)
     private val settings = PlannerSettings(
         methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN), CookMethod("hob", "Hob", MethodKind.HOB)),
@@ -58,8 +70,60 @@ class PlannerTextTest {
     fun `minutes and sizes read naturally`() {
         assertEquals("7 min 30", minutesText(7.5))
         assertEquals("20 min", minutesText(20.0))
-        assertEquals("For 4 people over 2 days, to Sun 4 Jan", sizeText(dinner.copy(people = 4, days = 2), Kitchen(), today))
+        assertEquals("For 4 adults, 3 children over 2 days, to Sun 4 Jan", sizeText(dinner.copy(people = People(4, 3), days = 2), Kitchen(), today))
         assertEquals("Oven 180°C fan 30 min", stageLines(pie, settings).single().text)
+    }
+
+    /** What a meal of pie says, cooked for [minutes] and then put on plates for 5. */
+    private fun times(minutes: Double, serve: String, date: String = "2026-01-05", foods: Boolean = true): TimesText {
+        val meal = dinner.copy(date = date, serve = serve, items = if (foods) dinner.items else emptyList())
+        return timesText(meal, planMeal(meal, mapOf("pie" to pie.copy(cook = listOf(CookStep("hob", minutes)))), settings), today)
+    }
+
+    @Test
+    @Decision("A meal's card says when cooking starts, when it's served, and how long that is.")
+    fun `a meal's times are its first step and serving, with how long that is`() {
+        assertEquals(TimesText("17:00 → 19:19", "Start 17:00, serve 19:19, 2 hours 19 minutes", "2h19"), times(134.0, "19:19"))
+        assertEquals(TimesText("17:00 → 18:05", "Start 17:00, serve 18:05, 1 hour 5 minutes", "1h05"), times(60.0, "18:05"))
+        assertEquals(TimesText("Today, 16:00 → 18:00", "Today, start 16:00, serve 18:00, 2 hours", "2h"), times(115.0, "18:00", "2026-01-03"))
+        assertEquals(TimesText("17:30 → 18:00", "Start 17:30, serve 18:00, 30 minutes", "30 min"), times(25.0, "18:00"))
+    }
+
+    @Test
+    fun `cooking that starts the day before says which day`() {
+        assertEquals(TimesText("Sun 22:45 → 00:45", "Start Sunday 22:45, serve 00:45, 2 hours", "2h"), times(115.0, "00:45"))
+        assertEquals("00:00 → 02:00", times(115.0, "02:00").text)
+    }
+
+    @Test
+    fun `a meal with nothing to time only says when it's served`() {
+        assertEquals(TimesText("Serve at 13:00", "Serve at 13:00"), times(10.0, "13:00", foods = false))
+        assertEquals(TimesText("Today, serve at 13:00", "Today, serve at 13:00"), times(10.0, "13:00", "2026-01-03", foods = false))
+    }
+
+    @Test
+    fun `a long list of foods says how many more there are`() {
+        val foods = listOf("Beef", "Potatoes", "Gravy", "Sprouts")
+        assertEquals("Beef, Potatoes, Gravy, Sprouts", shortList(foods) { true })
+        assertEquals("Beef, Potatoes and 2 more", shortList(foods) { it.length <= 25 })
+        assertEquals("Beef and 3 more", shortList(foods) { false })
+        assertEquals("Beef", shortList(listOf("Beef")) { false })
+    }
+
+    @Test
+    fun `who a meal is for leaves out whichever there are none of`() {
+        assertEquals("4 adults, 3 children", peopleText(People(4, 3)))
+        assertEquals("1 adult, 1 child", peopleText(People(1, 1)))
+        assertEquals("3 children", peopleText(People(children = 3)))
+        assertEquals("4 adults", peopleText(People(adults = 4)))
+    }
+
+    @Test
+    fun `the meal form's line shows the household until the meal has its own number`() {
+        val kitchen = Kitchen(people = People(4, 3))
+        assertEquals("4 adults, 3 children", servingText(dinner, kitchen))
+        assertEquals("12 adults, 3 days", servingText(dinner.copy(people = People(adults = 12), days = 3), kitchen))
+        assertEquals("How many people and days", servingText(dinner, Kitchen()))
     }
 
     @Test

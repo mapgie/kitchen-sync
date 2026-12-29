@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.MainActivity
 import com.mapgie.kitchensync.ui.theme.AppTheme
 import com.mapgie.kitchensync.ui.theme.TimelineColour
@@ -20,6 +21,8 @@ import com.mapgie.kitchensync.ui.theme.chartColorsFor
 import com.mapgie.kitchensync.ui.theme.colorSchemeFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +40,11 @@ class TimelineChoicesTest {
     @get:Rule(order = 1) val app = createAndroidComposeRule<MainActivity>()
 
     private val colours = chartColorsFor(AppTheme.PEACH_LILAC, colorSchemeFor(AppTheme.PEACH_LILAC))
+
+    @Before
+    fun skipTheWelcome() = runBlocking {
+        (app.activity.application as KitchenSyncApplication).preferencesStore.setWelcomed(true)
+    }
 
     private fun tap(what: SemanticsMatcher) {
         app.waitUntil(10_000) { app.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
