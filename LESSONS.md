@@ -164,6 +164,9 @@ Calling a `suspend` DAO function inside a `combine { }` transform reads data onc
 **Saving a whole shared document wipes what a newer version put in it**
 Both phones share one settings document. An older app reads the parts it knows and writes the whole thing back, so any setting it had never heard of vanished for everyone. `PlannerJson.toJson(settings, saved)` keeps every key this version can't read. It works those out by writing back what it did understand, so there's no list of known keys to forget to update. It can't help phones that don't have it yet: update them all together. Fields added inside a list, such as on an oven, still aren't covered. That's why the kitchen's appliances are a new list next to the old `ovens`, which is still written for older apps.
 
+**Two waits that end at the same thing are one timer, whichever step each was started from**
+A timer was matched by the step it counted from and the step it was for. The end of cooking can be timed from putting food in and again from each turn on the way, so both ran and both rang. Match on what the timer is for, and check it against what's already running before offering another.
+
 **Two ways of asking whether things overlap won't always agree**
 "Two foods want the microwave at once" moved from `mostAtOnce` to `Span.overlaps` and started warning about plans that had been fine. They differ when logging a late start leaves a stage with no length, or less. `MealPlannerParityTest` caught it. Keep one check per warning, and expect a refactor to change plans until the parity test says otherwise.
 

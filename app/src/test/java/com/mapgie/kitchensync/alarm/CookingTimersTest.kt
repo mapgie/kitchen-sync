@@ -7,6 +7,7 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.model.SpecialFrom
 import com.mapgie.kitchensync.data.model.SpecialStep
 import com.mapgie.kitchensync.data.planner.FakeDao
@@ -383,5 +384,53 @@ class CookingTimersTest {
         assertEquals(1, mine.phone.rings)
         assertEquals(0, theirs.phone.rings)
         assertEquals(before, shared.docs.value)
+    }
+
+    @Test
+    fun `there's never a second timer for one step, wherever on the way it's set`() = runBlocking {
+        // On the hob, food is done with nothing to take it out of. Stirred at 10 and 20 of 30 minutes.
+        for (method in listOf("hob", "oven")) {
+            repository.saveSettings(
+                PlannerSettings(methods = listOf(CookMethod("hob", "Hob", MethodKind.HOB), CookMethod("oven", "Oven", MethodKind.OVEN))),
+            )
+            repository.saveFood(Food("peas", "Peas", cook = listOf(CookStep(method, 30.0, temp = "200")), special = listOf(SpecialStep("Stir", 2, SpecialFrom.TIMES))))
+            repository.restart(repository.data.first().meals.single())
+            now = at("17:25")
+            suspend fun offered() = offers().notAlreadyTimed(mine.timers.running.first()).map { it.from to it.title }
+
+            repository.tick("tea", listOf("peas-c0"), true)
+            val whole = offers().last()
+            mine.timers.set(whole.rest())
+            repository.tick("tea", listOf("peas-s0-1"), true)
+            // The next stir, and the one already running where it was set
+            assertEquals(listOf(listOf("peas-s0-1") to "Peas: stir", whole.from to whole.title).toSet(), offered().toSet())
+            repository.tick("tea", listOf("peas-s0-2"), true)
+            assertEquals(listOf(whole.from to whole.title), offered())
+
+            // Set from the last stir instead, it takes over
+            val last = offers().single { it.from == listOf("peas-s0-2") }
+            assertEquals(whole.title, last.title)
+            mine.timers.set(last.full(now))
+            assertEquals(last.from, mine.timers.running.first().single().from)
+            assertEquals(listOf(last.from to last.title), offered())
+
+            // Once it's cancelled, either will do
+            mine.timers.cancel(mine.timers.running.first().single())
+            assertEquals(2, offered().size)
+        }
+    }
+
+    @Test
+    fun `the oven being hot and food being ready to go in it are timed apart`() = runBlocking {
+        repository.saveSettings(PlannerSettings(methods = listOf(CookMethod("oven", "Oven", MethodKind.OVEN))))
+        repository.saveFood(
+            Food("peas", "Peas", prep = listOf(PrepStep("Defrost", 40.0, wait = true)), cook = listOf(CookStep("oven", 15.0, temp = "200"))),
+        )
+        repository.tick("tea", listOf("peas-w0"), true)
+        repository.tick("tea", listOf("heat0"), true)
+        offers().forEach { mine.timers.set(it.full(now)) }
+        assertEquals(2, offers().size)
+        assertEquals(2, offers().notAlreadyTimed(mine.timers.running.first()).size)
+        assertEquals(2, mine.timers.running.first().size)
     }
 }
