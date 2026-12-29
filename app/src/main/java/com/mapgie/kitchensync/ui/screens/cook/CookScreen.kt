@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
@@ -72,12 +73,14 @@ import com.mapgie.kitchensync.alarm.TimerOffer
 import com.mapgie.kitchensync.alarm.latestOffers
 import com.mapgie.kitchensync.alarm.timerOffers
 import com.mapgie.kitchensync.data.model.Meal
+import com.mapgie.kitchensync.data.model.OneOff
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.PlanJob
 import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.engine.begins
+import com.mapgie.kitchensync.engine.changeableAt
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.AppCard
@@ -115,6 +118,8 @@ fun CookScreen(
     onEditMeal: () -> Unit,
     onNewFood: () -> Unit,
     onKitchen: () -> Unit,
+    /** Opens the page for adding a one-off step, or changing the one it's given. */
+    onAddStep: (Meal, OneOff?) -> Unit = { _, _ -> },
     /** Whether a shared kitchen is on its way, so there may be meals in a moment. */
     fetching: Boolean = false,
 ) {
@@ -141,7 +146,7 @@ fun CookScreen(
     }
     val zone = ZoneId.systemDefault()
     val offers = timerOffers(plan, meal, today, zone)
-    CookPlan(data, meal, plan, now, viewModel, onEditMeal, offers) { offer, modifier ->
+    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers) { offer, modifier ->
         StepTimer(
             // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
             offer, timers, Instant.now(),
@@ -160,6 +165,7 @@ private fun CookPlan(
     now: LocalDateTime,
     viewModel: PlannerViewModel,
     onEditMeal: () -> Unit,
+    onAddStep: (OneOff?) -> Unit,
     offers: List<TimerOffer>,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
 ) {
@@ -172,7 +178,7 @@ private fun CookPlan(
     var changed by rememberSaveable(meal.id) { mutableStateOf(emptyList<String>()) }
     val leftovers = leftoversText(meal, today)
     val list = rememberLazyListState()
-    val place = remember(meal.id) { StepPlace(list) }
+    val place = remember(meal.id) { StepHolder(list) }
     LaunchedEffect(place, list.isScrollInProgress) { if (list.isScrollInProgress) place.letGo() }
     SideEffect { place.settle(meal, plan, timing) }
     fun acting(job: PlanJob) {
@@ -213,8 +219,13 @@ private fun CookPlan(
                 "Ticking a step sets it at the time shown. If you did it at another time, tap the time to change it, and what follows will move.",
                 Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related),
             )
+            OutlinedButton({ onAddStep(null) }, Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related).heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.Add, contentDescription = null, Modifier.padding(end = Dimens.related))
+                Text("Add a step")
+            }
         }
         items(plan.jobs, key = { it.id }) { job ->
+            val oneOff = meal.changeableAt(job)
             StepRow(
                 title = job.title,
                 detail = job.detail,
@@ -225,6 +236,7 @@ private fun CookPlan(
                 time = clockTime(plan.serve, job.before),
                 onTime = { timing = if (timing in job.keys) null else job.keys.first() },
                 logged = job.logged,
+                onChange = oneOff?.let { step -> { onAddStep(step) } },
                 status = progress.statusOf(job),
                 changed = job.keys.any { it in changed },
                 label = {
@@ -308,6 +320,13 @@ private fun Deck(
             Column {
                 MealTitle(data.meals, meal, today) { viewModel.cookingId = it; onSelect(null) }
                 Times(meal, plan, today) { viewModel.setServe(meal.id, it) }
+            }
+            plan.ovens.forEach { oven ->
+                oven.shared?.takeUnless { it.confirmed || it.started }?.let { shared ->
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(colours.panel, MaterialTheme.colorScheme.onSurface)) {
+                        OvenQuestion(shared, { viewModel.setOvenTemp(meal.id, shared.key, it) }, Modifier.padding(Dimens.card))
+                    }
+                }
             }
             WhatNow(
                 plan, plan.begins(meal), progress, offers, timer,
@@ -498,6 +517,11 @@ private fun NoteCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun BeforeYouStart(meal: Meal, plan: MealPlan, viewModel: PlannerViewModel) {
+    plan.ovens.forEach { oven ->
+        oven.shared?.takeIf { it.confirmed || it.started }?.let { shared ->
+            NoteCard { OvenAnswer(shared) { viewModel.setOvenTemp(meal.id, shared.key, it) } }
+        }
+    }
     if (plan.warnings.isNotEmpty()) {
         NoteCard {
             Text("Check before you start", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -550,6 +574,7 @@ private fun StepRow(
     timeEditor: (@Composable () -> Unit)? = null,
     skipped: Boolean = false,
     onSkip: ((Boolean) -> Unit)? = null,
+    onChange: (() -> Unit)? = null,
 ) {
     // Softer than the card at the top, which leads. "Next" is only outlined.
     val marked = when (status) {
@@ -601,6 +626,9 @@ private fun StepRow(
                         { onSkip(!skipped) },
                         Modifier.semantics { contentDescription = if (skipped) "Undo skipping $title" else "Skip $title" },
                     ) { Text(if (skipped) "Undo" else "Skip") }
+                }
+                if (onChange != null && !done) {
+                    TextButton(onChange, Modifier.semantics { contentDescription = "Change $title" }) { Text("Change") }
                 }
             }
             timeEditor?.invoke()

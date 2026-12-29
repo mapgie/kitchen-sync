@@ -14,7 +14,7 @@ internal val PlanJob.id get() = keys.joinToString("|")
  * follows whichever row is at its top, wherever that has gone. This moves the list so that the step in hand stays put
  * on the screen, and the others move around it.
  */
-internal class StepPlace(private val list: LazyListState) {
+internal class StepHolder(private val list: LazyListState) {
     /** Where a step's row was: how many rows come [above] all the steps, and how far down the screen it started. */
     private data class Row(val job: PlanJob, val above: Int, val offset: Int)
 

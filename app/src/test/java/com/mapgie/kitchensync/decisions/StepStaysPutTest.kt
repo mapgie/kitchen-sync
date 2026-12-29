@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.mapgie.kitchensync.data.model.Appliance
+import com.mapgie.kitchensync.data.model.ApplianceJob
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
 import com.mapgie.kitchensync.data.model.Food
@@ -32,10 +33,12 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.OneOff
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.planner.FakeDao
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.engine.MealPlan
+import com.mapgie.kitchensync.engine.keys
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.screens.cook.CookScreen
@@ -181,6 +184,25 @@ class StepStaysPutTest {
 
         assertEquals(top, top("carrots-c0"), 1f)
         screen.onAllNodesWithText("Last changed").assertCountEquals(0)
+    }
+
+    @Test
+    @Decision("When a step's time is changed, that step stays where it is on the screen and is marked, in words too.")
+    fun `a step added just for this meal stays put and is marked too`() {
+        val fillet = OneOff("fillet", "Fillet", 12, job = ApplianceJob.HOB, start = 17 * 60 + 38)
+        runBlocking { planner.saveOneOff("m", fillet) }
+        val (goesIn) = fillet.keys().filter { key -> plan().jobs.any { key in it.keys } }
+        showCook(goesIn)
+        val was = place(goesIn)
+        changeHour(goesIn, "16")
+        val top = top(goesIn)
+        screen.onNodeWithText("Save").performClick()
+        waitForSave { goesIn in it.log }
+
+        assertTrue("the step didn't move in the list, so this shows nothing", place(goesIn) < was - 1)
+        assertEquals(top.coerceAtLeast(0f), top(goesIn), 8f)
+        val mark = screen.onNodeWithText("Last changed").assertIsDisplayed().getUnclippedBoundsInRoot().top.value
+        assertEquals("the mark is on another step", top(goesIn), mark, 30f)
     }
 
     @Test

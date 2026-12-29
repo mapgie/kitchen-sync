@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "added": [
+    "Cook: Add a step puts something extra into one meal, such as reheating leftovers. Each oven shows how hot it is and whether there's room, nothing already planned moves, and you can tick it, time it and see it on the Timeline and your other phone. Make again leaves it out"
+  ]
+}
