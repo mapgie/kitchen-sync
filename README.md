@@ -123,6 +123,19 @@ the preheat or put food in, and from then on it stays put.
 - Meat, fish and anything that rests never get less time on an estimate. For this, give raw food a
   category marked as raw, or a tag such as "pork" or "chicken".
 
+### Doing a food later
+
+On **Cook**, press and hold a step and drag it down to do it later, or up to do it sooner. It saves when you
+let go, and **Undo** stays beside it until you tick it. The food's other steps move with it, and so does
+heating its oven if it's the first food in. Other foods and serving time stay where they are.
+
+- To choose an exact time, or if you can't drag, tap the step's time and choose **I'll do this at**.
+  **I did this at** is for a step you've already done, and ticks it off.
+- If the food will be ready after serving, Cook says how late and offers to move serving.
+- Once a food is cooking, its later steps can't be moved. Heating an oven and prep can't be dragged either: move the food.
+- Moving a food never changes its oven or temperature. If the oven would be too full, **Check before you start** says so.
+- The move is on every phone that shares your kitchen. **Start again** and **Make again** forget it.
+
 ### Timers
 
 Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after

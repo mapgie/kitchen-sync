@@ -24,6 +24,8 @@ data class MealPlan(
     val serve: Int,
     /** The long waits between steps, which someone may want a timer for. */
     val countdowns: List<Countdown> = emptyList(),
+    /** When each food is cooked, by its id, or by [oneOffFood] for a one-off step. */
+    val times: Map<String, FoodTime> = emptyMap(),
 )
 
 /** A long wait from one step to the next thing to do with that food, such as from putting it in to taking it out. */
@@ -57,6 +59,8 @@ data class PlanJob(
     val logged: Boolean,
     /** For grilling or microwaving when there's more than one appliance for it: the one used, by its place in the kitchen. */
     val inside: Int? = null,
+    /** The foods it's for, as in [MealPlan.times]. Empty for heating an oven. */
+    val foods: List<String> = emptyList(),
 ) {
     /** Food can do without these. Putting it in to cook, taking it out and heating the oven can't be left out. */
     val canSkip get() = kind in SKIPPABLE && keys.none(COOKS::containsMatchIn)
