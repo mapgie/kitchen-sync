@@ -42,12 +42,17 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
         ),
     ),
     CHANGES(
-        HelpGroup.COOKING, "When plans change", "Running late, skipping, adding a step",
+        HelpGroup.COOKING, "When plans change", "Running late, moving a food, skipping",
         listOf(
             HelpPoint(
                 "You did a step early or late",
-                "Tap its time and enter the real one, or choose **Just now**. That ticks it, and what follows moves to fit. The step stays where it is on the screen, and says **Last changed**.",
+                "Tap its time, and choose **I did this at** if it asks. Enter the real time, or choose **Just now**. That ticks it, and what follows moves to fit. The step stays where it is on the screen, and says **Last changed**.",
                 HelpSample.TO_TICK,
+            ),
+            HelpPoint(
+                "You want to do a food later or sooner",
+                "Press and hold one of its steps and drag it. Or tap the step’s time and choose **I’ll do this at**. The food’s other steps go with it, and other foods stay where they are. " +
+                    "**Undo** is beside the step until you tick it. Once a food is cooking, its later steps can’t be moved.",
             ),
             HelpPoint("You ticked something by mistake", "Tap the box again to clear it. If you entered a time, that goes too, and the plan moves back."),
             HelpPoint("Dinner is going to be late", "Cook says by how much, with a button to move serving to match."),
