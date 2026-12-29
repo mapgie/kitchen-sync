@@ -167,6 +167,26 @@ class WholeAppTest {
     }
 
     @Test
+    @Decision("Tapping a meal only opens it on Cook. It doesn't start it, or change the one being cooked.")
+    fun `opening a later meal leaves it, and the one being cooked, as they were`() {
+        val curry = planRice(0)
+        val stew = curry.copy(id = "stew", name = "Stew", date = LocalDate.now().plusDays(3).toString())
+        runBlocking { planner.addMeal(stew) }
+        app.waitUntil(10_000) { app.onAllNodesWithText("Stew").fetchSemanticsNodes().isNotEmpty() }
+        app.onNodeWithText("Curry").performClick()
+        waitForStartNow()
+        startNow("Curry")
+        fun meals() = runBlocking { planner.data.first().meals.associateBy { it.name } }
+        val before = meals()
+        openTab("Meals")
+        app.onNodeWithText("Stew").performClick()
+        app.waitUntil(10_000) { app.onAllNodesWithText("Start now").fetchSemanticsNodes().isNotEmpty() }
+        app.onNodeWithText("Stew").assertIsDisplayed()
+        assertEquals(before, meals())
+        assertEquals(stew, meals()["Stew"])
+    }
+
+    @Test
     @Decision("Start now is part of cooking a meal: it's on the Cook screen, not on the cards in Meals.")
     fun `a past meal can be made again today and started, from its View`() {
         val old = planRice(-7)

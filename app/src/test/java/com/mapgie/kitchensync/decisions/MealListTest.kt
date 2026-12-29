@@ -246,6 +246,18 @@ class MealListTest {
     }
 
     @Test
+    @Decision(ONE_TAP)
+    fun `a favourite that isn't past opens in Cook, and so does one with no date`() {
+        showMeals(meal("Pie", 2).copy(favourite = true), meal("Soup", 0).copy(date = "", favourite = true))
+        openTab("Favourites")
+        listOf("Pie", "Soup").forEach { name ->
+            screen.onNodeWithText(name).performClick()
+            assertEquals(name, viewModel.cookingId)
+        }
+        assertEquals(null, viewModel.viewingId)
+    }
+
+    @Test
     fun `holding a card shows a menu of everything else`() {
         showMeals(meal("Pie", 1))
         fun hold() = screen.onNodeWithText("Pie").performTouchInput { longClick() }
