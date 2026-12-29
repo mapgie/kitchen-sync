@@ -36,7 +36,7 @@ class PlannerRepositoryTest {
 
     @Test
     fun `a new phone starts with the default kitchen`() {
-        assertEquals(PlannerData(DEFAULT_SETTINGS, emptyList(), emptyList()), data())
+        assertEquals(PlannerData(DEFAULT_SETTINGS, emptyList(), emptyList(), nothingSaved = true), data())
     }
 
     @Test

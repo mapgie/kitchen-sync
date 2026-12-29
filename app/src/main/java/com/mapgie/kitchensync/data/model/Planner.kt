@@ -208,4 +208,6 @@ data class PlannerData(
     val settings: PlannerSettings,
     val foods: List<Food>,
     val meals: List<Meal>,
+    /** Whether nothing at all is saved on this phone, not even settings. */
+    val nothingSaved: Boolean = false,
 )

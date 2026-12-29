@@ -8,5 +8,6 @@ sealed class Screen(val route: String) {
     data object Settings : Screen("settings")
     data object Licenses : Screen("licenses")
     data object EditMeal : Screen("edit-meal")
+    data object SetUpKitchen : Screen("set-up-kitchen")
     data object EditFood : Screen("edit-food")
 }

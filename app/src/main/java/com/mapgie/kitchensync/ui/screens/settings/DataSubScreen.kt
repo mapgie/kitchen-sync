@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.LocalDate
 
-private suspend fun Context.read(uri: Uri): String? = withContext(Dispatchers.IO) {
+internal suspend fun Context.read(uri: Uri): String? = withContext(Dispatchers.IO) {
     try {
         contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
     } catch (_: IOException) {

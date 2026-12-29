@@ -41,6 +41,8 @@ data class AppPreferences(
     val timelinePatternsOn: Set<String> = setOf("PREHEATING", "WAITING", "RESTING"),
     // Timeline: bars whose pattern was turned off, used while wcagMode is on
     val timelinePatternsOff: Set<String> = emptySet(),
+    /** Set once someone chooses to skip the welcome. */
+    val welcomed: Boolean = false,
     // Add more user-configurable preferences here
 ) {
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
@@ -82,6 +84,7 @@ class AppPreferencesStore(private val context: Context) {
         val CUSTOM_ACTIVE_PROFILE_ID = longPreferencesKey("custom_active_profile_id")
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
+        val WELCOMED                 = booleanPreferencesKey("welcomed")
         val TIMELINE_PATTERNS_OFF    = stringSetPreferencesKey("timeline_patterns_off")
     }
 
@@ -103,6 +106,7 @@ class AppPreferencesStore(private val context: Context) {
             timelineColours           = prefs[Keys.TIMELINE_COLOURS].orEmpty().associate { it.substringBefore('=') to it.substringAfter('=') },
             timelinePatternsOn        = prefs[Keys.TIMELINE_PATTERNS_ON] ?: AppPreferences().timelinePatternsOn,
             timelinePatternsOff       = prefs[Keys.TIMELINE_PATTERNS_OFF].orEmpty(),
+            welcomed                  = prefs[Keys.WELCOMED] ?: false,
         )
     }
 
@@ -139,6 +143,10 @@ class AppPreferencesStore(private val context: Context) {
                 prefs[Keys.SESSION_URL] = url
             }
         }
+    }
+
+    suspend fun setWelcomed(welcomed: Boolean) {
+        context.prefsDataStore.edit { it[Keys.WELCOMED] = welcomed }
     }
 
     suspend fun setTheme(theme: String) {

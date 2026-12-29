@@ -185,6 +185,7 @@ class PlannerRepository(private val dao: PlannerDocDao) {
             // Newest first
             meals = byCollection[MEALS].orEmpty().map(PlannerJson::meal)
                 .sortedWith(compareByDescending<Meal> { it.date }.thenByDescending { it.serve }),
+            nothingSaved = docs.isEmpty(),
         )
     }
 

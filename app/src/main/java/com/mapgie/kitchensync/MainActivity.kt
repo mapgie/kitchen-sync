@@ -23,7 +23,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +49,8 @@ import com.mapgie.kitchensync.ui.components.AlarmPermissions
 import com.mapgie.kitchensync.ui.components.AppNameBar
 import com.mapgie.kitchensync.ui.navigation.Screen
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
+import com.mapgie.kitchensync.ui.planner.isFetching
+import com.mapgie.kitchensync.ui.planner.shouldWelcome
 import com.mapgie.kitchensync.ui.screens.cook.CookScreen
 import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
 import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
@@ -53,6 +59,8 @@ import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealsScreen
 import com.mapgie.kitchensync.ui.screens.settings.SettingsScreen
 import com.mapgie.kitchensync.ui.screens.timers.TimersScreen
+import com.mapgie.kitchensync.ui.screens.welcome.KitchenSetUpScreen
+import com.mapgie.kitchensync.ui.screens.welcome.WelcomeScreen
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedTheme
 import kotlinx.coroutines.flow.first
@@ -121,6 +129,17 @@ private fun MainNavHost(app: KitchenSyncApplication) {
     val timers by app.cookingTimers.running.collectAsState(initial = emptyList())
     // In the app's scope, so leaving the screen can't cut a change short
     val changeTimers = { change: suspend CookingTimers.() -> Unit -> app.appScope.launch { app.cookingTimers.change() }; Unit }
+    val sharing by app.kitchenSharing.state.collectAsState()
+    val welcomed = app.preferencesStore.preferences.collectAsState(initial = null).value?.welcomed
+    val known = if (data == null || welcomed == null) null else shouldWelcome(data, welcomed, sharing)
+    // Signing in, or leaving the app, goes back to not knowing for a moment. The last answer stands until then
+    var last by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(known) { if (known != null) last = known }
+    val welcome = known ?: last
+    if (data != null && welcome == true) {
+        WelcomeScreen(data, planner, app.kitchenSharing, onSkip = { app.appScope.launch { app.preferencesStore.setWelcomed(true) } })
+        return
+    }
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
@@ -150,12 +169,13 @@ private fun MainNavHost(app: KitchenSyncApplication) {
             }
         }
     ) { innerPadding ->
-        if (data == null) {
+        if (data == null || welcome == null) {
             Box(Modifier.fillMaxSize().padding(innerPadding), Alignment.Center) { CircularProgressIndicator() }
             return@Scaffold
         }
         val editMeal = { navController.navigate(Screen.EditMeal.route) }
         val editFood = { navController.navigate(Screen.EditFood.route) }
+        val newFood = { planner.newFood(); editFood() }
         val back = { navController.popBackStack(); Unit }
         NavHost(
             navController = navController,
@@ -167,7 +187,13 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                 Column {
                     // Asked for once there's a timer that needs it
                     if (timers.isNotEmpty()) AlarmPermissions(Modifier.padding(Dimens.page))
-                    CookScreen(data, planner, timers, changeTimers, onEditMeal = editMeal)
+                    CookScreen(
+                        data, planner, timers, changeTimers,
+                        onEditMeal = editMeal,
+                        onNewFood = newFood,
+                        onKitchen = { navController.navigate(Screen.SetUpKitchen.route) },
+                        fetching = isFetching(data, sharing),
+                    )
                 }
             }
             composable(Screen.Timers.route) {
@@ -175,7 +201,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                 val past by app.cookingTimers.past.collectAsState(initial = emptyList())
                 TimersScreen(timers, past, prefs?.timerPresets.orEmpty(), changeTimers)
             }
-            composable(Screen.Meals.route) { MealsScreen(data, planner, onEdit = editMeal, onCook = { openTab(Screen.Cook) }) }
+            composable(Screen.Meals.route) { MealsScreen(data, planner, onEdit = editMeal, onCook = { openTab(Screen.Cook) }, onNewFood = newFood) }
             composable(Screen.Foods.route) { FoodsScreen(data, planner, onEdit = editFood) }
             composable(Screen.EditMeal.route) {
                 MealEditScreen(
@@ -184,6 +210,9 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                     onSaved = { back(); openTab(Screen.Cook) },
                     onNewFood = { planner.newFood(forMeal = true); editFood() },
                 )
+            }
+            composable(Screen.SetUpKitchen.route) {
+                KitchenSetUpScreen(data, { settings, was -> planner.saveKitchen(settings, was); back() }, "Cancel", back)
             }
             composable(Screen.EditFood.route) { FoodEditScreen(data, planner, onClose = back) }
             composable(Screen.Settings.route) {

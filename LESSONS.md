@@ -86,6 +86,9 @@ Ringing at every step of a plan sounded helpful. With steps minutes apart and up
 **supabase-kt puts the sign-in down when the app leaves the screen, so background syncs aren't signed in**
 Its lifecycle callbacks set the session to `LoadingFromStorage` on stop and only reload it on start. Until then `awaitInitialization()` never returns and requests go out without a user. Work that runs in the background has to call `loadFromStorage(autoRefresh = false)` itself, and renew the session if it has expired. A freshly started process does load it, so testing with the app force-closed hides this.
 
+**Don't choose the whole screen from a state that goes back to "loading"**
+The sharing state returns to `Loading` while someone signs in, and each time the app leaves the screen. Swapping the welcome for a spinner on `Loading` would take the sign-in form away just as it had something to say. Treat "don't know yet" as its own answer (null), and keep showing the last known one until there's a new one.
+
 **A palette that skips the `surfaceContainer` roles gets Material's lilac grey**
 `lightColorScheme()` fills any role you leave out with Material's own purple-tinted default. Cards, the tab bar and menus are drawn with `surfaceContainer*`, so a teal or green palette that only sets `surface` and `surfaceVariant` shows lilac-grey cards. Nothing fails, it just never looks quite right. Derive the roles from the palette's own surface (`withOwnGrounds()`), before any contrast lifting, since that step reads them. The same goes for a feature with fixed colours of its own: let the background follow the theme and keep only the colours that carry meaning.
 
@@ -195,6 +198,9 @@ The licence check kept the template's placeholder path along with `skip-if-file-
 
 **Let Gradle fetch what tests need. Robolectric's own download has no cache or retry**
 Robolectric fetches a 130 MB Android library from Maven Central as the tests run. When the server refused once, every Robolectric test failed with `MavenArtifactFetcher` and an `IOException`, on code that was fine. Declare the library as a dependency, copy it to a folder, and set `robolectric.offline` and `robolectric.dependency.dir`. Gradle then retries and caches it. Update its version along with Robolectric or `targetSdk`.
+
+**Whole-app tests share saved data, because they share a process**
+DataStore and the Room singleton outlive each Robolectric test, so a first-launch test passes alone and fails after another one has saved something. Clear the tables and reset the preference in `@Before`, and fetch the database before switching threads: `activity` can only be read on the main one.
 
 **Testing a screen with a live countdown: stop the clock, and don't scroll or type in a dialog**
 A screen that redraws every second is never idle, so Compose tests time out after a minute. Set `mainClock.autoAdvance = false` and move on with `advanceTimeBy`. `performScrollTo` then waits for ever, because scrolling needs the clock: make the test screen tall enough instead. Typing into a text field inside an `AlertDialog` also never goes idle under Robolectric. Editing in place avoids that, and is how the rest of the app does it.

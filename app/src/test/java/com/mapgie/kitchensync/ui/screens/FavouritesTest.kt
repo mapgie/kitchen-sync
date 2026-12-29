@@ -71,7 +71,7 @@ class FavouritesTest {
             KitchenSyncTheme {
                 Surface {
                     viewModel.data.collectAsState().value?.let {
-                        if (foods) FoodsScreen(it, viewModel, onEdit = {}) else MealsScreen(it, viewModel, onEdit = {}, onCook = {})
+                        if (foods) FoodsScreen(it, viewModel, onEdit = {}) else MealsScreen(it, viewModel, onEdit = {}, onCook = {}, onNewFood = {})
                     }
                 }
             }

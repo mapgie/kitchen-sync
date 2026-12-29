@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,7 +43,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/** Opens the app itself, as someone who has just installed it. */
+/** Opens the app itself, as someone who has just installed it and skipped the welcome. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp")
@@ -53,6 +54,9 @@ class WholeAppTest {
 
     private val tabs = listOf("Cook", "Meals", "Foods", "Settings")
     private val preferences get() = (app.activity.application as KitchenSyncApplication).preferencesStore
+
+    @Before
+    fun skipTheWelcome() = runBlocking { preferences.setWelcomed(true) }
 
     private fun openTab(name: String) {
         val tab = hasText(name) and hasClickAction()

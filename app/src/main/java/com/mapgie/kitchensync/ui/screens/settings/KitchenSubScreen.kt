@@ -26,6 +26,7 @@ import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.Segmented
 import com.mapgie.kitchensync.ui.components.SmallNumber
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.named
 import com.mapgie.kitchensync.ui.theme.Dimens
 
 /** [onSave] is also given the place each appliance had before, or null for a new one. */
@@ -40,10 +41,7 @@ fun KitchenSubScreen(settings: PlannerSettings, onSave: (PlannerSettings, List<I
                 saveLabel = "Save kitchen",
                 problem = null,
                 onSave = {
-                    val named = appliances.mapIndexed { i, it ->
-                        it.appliance.copy(name = it.appliance.name.trim().ifEmpty { "Appliance ${i + 1}" })
-                    }
-                    onSave(settings.copy(kitchen = kitchen.copy(appliances = named)), appliances.map { it.was })
+                    onSave(settings.copy(kitchen = kitchen.copy(appliances = appliances.named())), appliances.map { it.was })
                     onBack()
                 },
                 onCancel = onBack,

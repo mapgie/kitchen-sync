@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -111,6 +110,10 @@ fun CookScreen(
     timers: List<CookTimer>,
     changeTimers: (suspend CookingTimers.() -> Unit) -> Unit,
     onEditMeal: () -> Unit,
+    onNewFood: () -> Unit,
+    onKitchen: () -> Unit,
+    /** Whether a shared kitchen is on its way, so there may be meals in a moment. */
+    fetching: Boolean = false,
 ) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
@@ -121,7 +124,11 @@ fun CookScreen(
     val today = now.toLocalDate()
     val meal = data.meals.find { it.id == viewModel.cookingId } ?: nextMeal(data.meals, today)
     if (meal == null) {
-        NothingToCook(onPlan = { viewModel.newMeal(); onEditMeal() })
+        if (fetching) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) { SoftText("Getting the shared kitchen…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        } else {
+            FirstSteps(data, onKitchen, onNewFood, onPlan = { viewModel.newMeal(); onEditMeal() })
+        }
         return
     }
     // Ticks don't change the plan, so ticking a job doesn't work it all out again
@@ -138,19 +145,6 @@ fun CookScreen(
             onCancel = { changeTimers { cancel(it) } },
             modifier,
         )
-    }
-}
-
-@Composable
-private fun NothingToCook(onPlan: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(Dimens.section), Arrangement.spacedBy(Dimens.cardGap, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Text("Nothing to cook yet", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Put a meal together from your foods, and the timings show up here.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onPlan) { Text("Plan a meal") }
     }
 }
 
