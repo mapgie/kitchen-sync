@@ -7,14 +7,17 @@ import android.view.View
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -39,6 +42,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.CookMethod
 import com.mapgie.kitchensync.data.model.CookStep
@@ -60,6 +65,7 @@ import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import com.mapgie.kitchensync.ui.theme.listCard
 import com.mapgie.kitchensync.ui.theme.listPage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,7 +138,7 @@ class MealListTest {
         openTab("Past")
         screen.onNodeWithText("No past meals yet. Meals move here once their day is over.").assertIsDisplayed()
         openTab("Favourites")
-        screen.onNodeWithText("No favourites yet. Swipe a meal to the right to add it.").assertIsDisplayed()
+        screen.onNodeWithText("No favourites yet. Swipe a meal to the right, then tap Favourite.").assertIsDisplayed()
     }
 
     @Test
@@ -151,6 +157,22 @@ class MealListTest {
         val tabs = MEAL_TABS.map { screen.onNode(hasText(it) and isTab).assertHeightIsAtLeast(44.dp).getUnclippedBoundsInRoot() }
         tabs.forEach { assertEquals(800.dp, it.bottom) }
         assertEquals(tabs, tabs.sortedBy { it.left })
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp")
+    fun `the tabs' names fit on a small phone with double-size text`() {
+        screen.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                KitchenSyncTheme { Surface { viewModel.data.collectAsState().value?.let { MealsScreen(it, viewModel, {}, {}, {}) } } }
+            }
+        }
+        screen.waitUntil(5_000) { screen.onAllNodes(isTab).fetchSemanticsNodes().isNotEmpty() }
+        MEAL_TABS.forEach { name ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            screen.onNode(hasText(name) and isTab).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            assertFalse(name, layouts.single().hasVisualOverflow)
+        }
     }
 
     private fun chosenTab() = MEAL_TABS.single { screen.onNode(hasText(it) and isTab).fetchSemanticsNode().config[SemanticsProperties.Selected] }

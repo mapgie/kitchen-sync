@@ -56,13 +56,13 @@ In **Meals**, tap a meal for today or later to cook it, or a past one to look ba
 the bottom switch between Upcoming, Past and Favourites. You can also swipe along them, or anywhere
 there isn't a card.
 
-Swipe a food or meal to the right to make it a favourite, and again to take it off. Favourite
-foods come first when you plan a meal.
+Swipe a food or meal to the right, then tap **Favourite**. To take it off, do the same and tap
+**Remove**. Favourite foods come first when you plan a meal.
 
-Swipe a meal to the left for **Edit** and **Make again**, or a food to edit it. Make again asks for
-a day and time, and the first meal stays as it was. Start a swipe a little way in from the side of
-the screen, as Android uses the very edge to go back. Choose what each swipe does on your phone in
-**Settings > Swipe actions**.
+Swipe a meal to the left for **Edit** and **Make again**, or a food for **Edit**. Nothing happens
+until you tap. Make again asks for a day and time, and the first meal stays as it was. Start a swipe
+a little way in from the side of the screen, as Android uses the very edge to go back. Choose what
+each swipe does on your phone in **Settings > Swipe actions**.
 
 If you'd rather not swipe, press and hold a card for a menu of the same things. A meal's menu also
 has **View**, which shows its foods, Timeline and steps, and what was ticked. Tap a food to edit it.

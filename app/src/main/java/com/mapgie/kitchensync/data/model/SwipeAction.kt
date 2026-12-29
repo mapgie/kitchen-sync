@@ -1,13 +1,11 @@
 package com.mapgie.kitchensync.data.model
 
-/** What swiping a card sideways does. Chosen for each list and direction in Settings > Swipe actions, as in choreDash. */
+/** What swiping a card sideways uncovers a button for. Chosen for each list and direction in Settings > Swipe actions, as in choreDash. */
 enum class SwipeAction(val title: String) {
     NONE("Nothing"),
     FAVOURITE("Favourite"),
     EDIT("Edit"),
     MAKE_AGAIN("Make again"),
-
-    /** Uncovers a button for each, where the others act as soon as the card is let go. */
     EDIT_AND_MAKE_AGAIN("Edit and make again"),
 }
 
@@ -19,8 +17,8 @@ data class SwipePair(val left: SwipeAction, val right: SwipeAction) {
 
     /** What to say where a list of favourites is empty. [what] is what the list holds, such as "a meal". */
     fun noFavourites(what: String): String = "No favourites yet. " + when (SwipeAction.FAVOURITE) {
-        right -> "Swipe $what to the right to add it."
-        left -> "Swipe $what to the left to add it."
+        right -> "Swipe $what to the right, then tap Favourite."
+        left -> "Swipe $what to the left, then tap Favourite."
         else -> "Open $what and tap its heart to add it."
     }
 }

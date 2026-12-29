@@ -61,7 +61,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -78,11 +77,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** How far a card has to be pulled before letting go does anything. */
-private val FAR_ENOUGH = 72.dp
-
-/** The furthest a card moves for something that happens when it's let go. */
-private val FURTHEST = 112.dp
+/** How wide each button behind a card is. A card stays open once it's been pulled more than halfway across the first. */
 private val BUTTON = 92.dp
 
 /** Which card in a list has its buttons uncovered, and by which swipe. Only one at a time. */
@@ -130,8 +125,8 @@ private fun CardDeeds.of(action: SwipeAction): List<Deed> {
 }
 
 /**
- * A card that opens when it's tapped, and does what [swipes] says when it's pulled sideways. A swipe with two things
- * to do uncovers a button for each, and any other acts once the card is let go. A short pull does nothing.
+ * A card that opens when it's tapped, and uncovers a button for each thing [swipes] says when it's pulled sideways. A
+ * swipe never does anything by itself: the card stays open until a button is tapped, or it's closed.
  *
  * Not everyone can swipe, or would think to, so a screen reader offers every one of [deeds] on the card itself, and
  * a long press shows them in a menu. [below] is under what can be tapped. [swipeable] is false while
@@ -152,21 +147,27 @@ fun SwipeCard(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    val farEnough = with(density) { FAR_ENOUGH.toPx() }
-    val furthest = with(density) { FURTHEST.toPx() }
-    val tray = with(density) { (BUTTON * 2).toPx() }
-    fun sign(direction: SwipeDirection) = if (direction == SwipeDirection.LEFT) -1 else 1
+    val button = with(density) { BUTTON.toPx() }
+    val farEnough = button / 2
 
     val current by rememberUpdatedState(SwipeDirection.entries.associateWith { deeds.of(swipes[it]) })
+    /** How wide the buttons for a swipe are together, which is as far as the card goes. */
+    fun tray(direction: SwipeDirection) = current.getValue(direction).size * button
+    /** Where the card is when it's open that way, or closed. */
+    fun resting(open: SwipeDirection?) = when (open) {
+        null -> 0f
+        SwipeDirection.LEFT -> -tray(open)
+        SwipeDirection.RIGHT -> tray(open)
+    }
     val open = cards.open?.takeIf { it.first == id }?.second
-    var offset by remember { mutableFloatStateOf(open?.let { sign(it) * tray } ?: 0f) }
+    var offset by remember { mutableFloatStateOf(resting(open)) }
     val scope = rememberCoroutineScope()
     val settling = remember { arrayOfNulls<Job>(1) }
     fun settle(target: Float) {
         settling[0]?.cancel()
         settling[0] = scope.launch { animate(offset, target) { value, _ -> offset = value } }
     }
-    LaunchedEffect(open) { settle(open?.let { sign(it) * tray } ?: 0f) }
+    LaunchedEffect(open) { settle(resting(open)) }
 
     val showing by remember { derivedStateOf { if (offset < 0) SwipeDirection.LEFT else if (offset > 0) SwipeDirection.RIGHT else null } }
     val ready by remember(farEnough) { derivedStateOf { abs(offset) >= farEnough } }
@@ -204,7 +205,7 @@ fun SwipeCard(
                     fun reach(direction: SwipeDirection): Float = when {
                         // Closing one side doesn't carry on into the other
                         openBefore != null && openBefore != direction -> 0f
-                        else -> when (current.getValue(direction).size) { 0 -> 0f; 1 -> furthest; else -> tray }
+                        else -> tray(direction)
                     }
                     val range = -reach(SwipeDirection.LEFT)..reach(SwipeDirection.RIGHT)
                     fun pull(by: Float) {
@@ -216,23 +217,30 @@ fun SwipeCard(
                     // False if something else took over, which is never the same as letting go
                     val letGo = horizontalDrag(start.id) { pull(it.positionChange().x); it.consume() }
                     val direction = if (offset < 0) SwipeDirection.LEFT else SwipeDirection.RIGHT
-                    val chosen = current.getValue(direction)
                     val opens = when {
                         !letGo -> openBefore
                         // Pulling it part of the way back is enough to close it
-                        openBefore != null -> openBefore.takeIf { abs(offset) > tray - farEnough / 2 }
-                        chosen.size == 2 && ready -> direction
+                        openBefore != null -> openBefore.takeIf { abs(offset) > tray(openBefore) - farEnough }
+                        ready -> direction
                         else -> null
                     }
-                    if (letGo && ready && chosen.size == 1) chosen.single().act()
                     if (opens != null) cards.open = id to opens else if (openBefore != null) cards.open = null
-                    settle(opens?.let { sign(it) * tray } ?: 0f)
+                    settle(resting(opens))
                 }
             },
     ) {
+        // What was tapped stays as it was while the card closes over it, so Favourite doesn't turn into Remove, and only counts once
+        var tapped by remember { mutableStateOf<List<Deed>?>(null) }
+        LaunchedEffect(showing, open) { if (showing == null || open != null) tapped = null }
         showing?.let { direction ->
-            val shown = deeds.of(swipes[direction])
-            if (shown.size == 1) Pulled(shown.single(), direction, ready) else Tray(shown, direction) { cards.open = null; it.act() }
+            Tray(tapped ?: deeds.of(swipes[direction]), direction) {
+                if (tapped == null) {
+                    tapped = deeds.of(swipes[direction])
+                    cards.open = null
+                    settle(0f)
+                    it.act()
+                }
+            }
         }
         AppCard(Modifier.absoluteOffset { IntOffset(offset.roundToInt(), 0) }, colour) {
             Box(
@@ -266,20 +274,6 @@ fun SwipeCard(
 }
 
 private fun edge(direction: SwipeDirection) = if (direction == SwipeDirection.LEFT) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft
-
-/** What letting go would do, behind a card that's being pulled. It fills in once it's been pulled far enough. */
-@Composable
-private fun BoxScope.Pulled(deed: Deed, direction: SwipeDirection, ready: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier.matchParentSize().clip(CardDefaults.shape)
-            .background(if (ready) scheme.primaryContainer else scheme.surfaceContainerHigh)
-            .clearAndSetSemantics {},
-        edge(direction),
-    ) {
-        DeedLabel(deed, if (ready) scheme.onPrimaryContainer else scheme.onSurface, Modifier.width(FURTHEST))
-    }
-}
 
 /** The buttons behind a card. They stay until one is tapped, or the card is closed. */
 @Composable

@@ -24,6 +24,8 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealLook
 import com.mapgie.kitchensync.data.model.PlannerData
@@ -165,9 +168,11 @@ private fun MealTabs(tabs: PagerState, onChoose: (MealTab) -> Unit) {
                         .background(if (chosen) scheme.secondaryContainer else Color.Transparent, PillShape).padding(vertical = Dimens.related),
                     Alignment.Center,
                 ) {
-                    Text(
-                        tab.title, color = if (chosen) scheme.onSecondaryContainer else scheme.onSurfaceVariant, maxLines = 1,
-                        style = MaterialTheme.typography.labelLarge, fontWeight = if (chosen) FontWeight.Bold else null,
+                    val style = MaterialTheme.typography.labelLarge
+                    // With very large text on a small phone, a name shrinks to fit rather than being cut short
+                    BasicText(
+                        tab.title, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(8.sp, style.fontSize, .5.sp),
+                        style = style.copy(color = if (chosen) scheme.onSecondaryContainer else scheme.onSurfaceVariant, fontWeight = if (chosen) FontWeight.Bold else style.fontWeight),
                     )
                 }
             }
