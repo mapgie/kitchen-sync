@@ -60,14 +60,41 @@ class TimelineLookTest {
 
     @Test
     fun `saved names this version doesn't know are ignored`() {
-        val prefs = AppPreferences(timelineColours = mapOf("HOB" to "TARTAN", "SMOKER" to "RED", "GRILL" to "RED"), timelinePatternsOn = setOf("SMOKER"))
+        val prefs = AppPreferences(timelineColours = mapOf("HOB" to "TARTAN", "SMOKER" to "RED", "GRILL" to "RED"), timelinePatterns = mapOf("HOB" to "PAISLEY", "SMOKER" to "DOTS"), timelinePatternsOn = setOf("SMOKER"))
         assertEquals(TimelineLook(mapOf(TimelineSlot.GRILL to TimelineColour.RED)), prefs.timelineLook())
     }
 
     @Test
     @Decision("With \"WCAG accessible colours\" on, nothing is told apart by colour alone.")
-    fun `every bar has a pattern no other bar has, and that includes each oven`() {
-        assertEquals(TimelineSlot.entries.size, TimelineSlot.entries.map { it.pattern }.toSet().size)
+    fun `every bar starts with a pattern no other bar has, and that includes each oven`() {
+        assertEquals(TimelineSlot.entries.size, TimelineSlot.entries.map { it.usualPattern }.toSet().size)
+    }
+
+    @Test
+    @Decision("Users pick the pattern of every Timeline bar, as well as its colour.")
+    fun `any bar can have any pattern, and it's kept while its pattern is off`() {
+        BarKind.entries.forEach { kind ->
+            val slot = TimelineSlot.of(kind, 0)
+            BarPattern.entries.forEach { pattern ->
+                val prefs = AppPreferences(timelinePatterns = mapOf(slot.name to pattern.name))
+                assertEquals(pattern, prefs.withTimelinePatterns(setOf(slot.name), true).timelineLook().pattern(kind, 0))
+                val off = prefs.withTimelinePatterns(setOf(slot.name), false).timelineLook()
+                assertEquals(null, off.pattern(kind, 0))
+                assertEquals(pattern, off.patternOf(slot))
+            }
+        }
+    }
+
+    @Test
+    fun `preheating never looks like its oven, whichever patterns they have`() {
+        listOf(LightChartColors, DarkChartColors).forEach { chart ->
+            BarPattern.entries.forEach { pattern ->
+                val both = listOf(TimelineSlot.OVEN_1, TimelineSlot.PREHEATING)
+                val look = TimelineLook(patterns = both.toSet(), chosenPatterns = both.associateWith { pattern })
+                assertNotEquals(chart.fill(BarKind.OVEN, 0, look), chart.fill(BarKind.HEAT, 0, look))
+                assertNotEquals(chart.ink(BarKind.OVEN, 0, look), chart.ink(BarKind.HEAT, 0, look))
+            }
+        }
     }
 
     @Test
@@ -118,5 +145,16 @@ class TimelineLookTest {
         val look = TimelineLook(mapOf(TimelineSlot.HOB to TimelineColour.OLIVE))
         assertEquals(listOf(listOf(TimelineSlot.HOB, TimelineSlot.GRILL)), look.lookAlikes(TimelineSlot.entries))
         assertTrue(look.copy(patterns = setOf(TimelineSlot.HOB)).lookAlikes(TimelineSlot.entries).isEmpty())
+    }
+
+    @Test
+    fun `bars look alike with the same colour and pattern, and share a pattern in different colours`() {
+        val slots = listOf(TimelineSlot.HOB, TimelineSlot.GRILL, TimelineSlot.PREP)
+        val dotted = TimelineLook(patterns = slots.toSet(), chosenPatterns = slots.associateWith { BarPattern.DOTS })
+        assertTrue(dotted.lookAlikes(slots).isEmpty())
+        assertEquals(listOf(slots), dotted.samePatterns(slots))
+        val olive = dotted.copy(chosen = slots.associateWith { TimelineColour.OLIVE })
+        assertEquals(listOf(slots), olive.lookAlikes(slots))
+        assertTrue(olive.samePatterns(slots).isEmpty())
     }
 }
