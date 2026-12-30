@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "changed": [
+    "For anyone working on the app: the check that runs on each pull request is now called \"Build & test\", which is what it does"
+  ]
+}
