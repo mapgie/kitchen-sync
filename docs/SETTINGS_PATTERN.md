@@ -325,4 +325,4 @@ Its channel, `step_dings_v1`, is silent and its notification is gone before Andr
   (or `Assertive` for errors).
 - Any colour-coded status (granted/denied, enabled/disabled) must also carry a
   text label or distinct icon shape, not colour alone.
-- The shared `a11y_check.py` checks new Settings rows in CI. See the README to run it yourself.
+- The shared `a11y_check.py` checks new Settings rows in CI. See [DEVELOPING.md](DEVELOPING.md#accessibility) to run it yourself.
