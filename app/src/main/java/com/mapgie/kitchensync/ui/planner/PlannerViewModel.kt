@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.ui.planner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -18,6 +19,7 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.servedAt
+import com.mapgie.kitchensync.data.photos.MealPhotos
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +29,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Shared by the planner's screens, so a half-finished food or meal survives moving between them. */
-class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() {
+class PlannerViewModel(private val repository: PlannerRepository, val photos: MealPhotos? = null) : ViewModel() {
 
     /** Null until the saved foods and meals have loaded. */
     val data: StateFlow<PlannerData?> =
@@ -87,6 +89,19 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     fun setFavouriteFood(id: String, favourite: Boolean) = save { setFavouriteFood(id, favourite) }
     fun setFavouriteMeal(id: String, favourite: Boolean) = save { setFavouriteMeal(id, favourite) }
 
+    // Stars and photos
+
+    fun setStars(mealId: String, stars: Int) = save { setStars(mealId, stars) }
+
+    /** Keeps the picture at [from] on this phone, and says whether it could. */
+    fun savePhoto(mealId: String, from: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch { onDone(photos?.save(mealId, from) == true) }
+    }
+
+    fun removePhoto(mealId: String) {
+        viewModelScope.launch { photos?.remove(mealId) }
+    }
+
     // Meals
 
     /** Only starts with a label if [labelled], as otherwise nobody would see it had one. */
@@ -106,8 +121,8 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     fun makeAgain(meal: Meal, day: LocalDate, serve: String) {
         // Its label is asked for as a new meal's, so a dinner made again at midday becomes a lunch
         val label = meal.copy(id = "").servedAt(serve).label
-        val again = meal.uncooked()
-            .copy(id = PlannerRepository.newId(meal.name), date = day.toString(), serve = serve, label = label, favourite = false)
+        val again = meal.again()
+            .copy(id = PlannerRepository.newId(meal.name), date = day.toString(), serve = serve, label = label)
         save { addMeal(again) }
         if (day == LocalDate.now()) cookingId = again.id
     }
@@ -131,6 +146,7 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
         mealDraft = null
         if (cookingId == id) cookingId = null
         save { deleteMeal(id) }
+        removePhoto(id)
     }
 
     // Foods
@@ -229,7 +245,7 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
 
     class Factory(private val app: KitchenSyncApplication) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = PlannerViewModel(app.plannerRepository) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = PlannerViewModel(app.plannerRepository, app.mealPhotos) as T
     }
 }
 

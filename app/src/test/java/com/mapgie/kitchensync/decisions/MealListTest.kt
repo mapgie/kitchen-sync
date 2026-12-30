@@ -357,7 +357,9 @@ class MealListTest {
         screen.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         val buttons = screen.onAllNodes(hasClickAction()).fetchSemanticsNodes()
             .map { (it.config.getOrNull(SemanticsProperties.Text) ?: it.config[SemanticsProperties.ContentDescription]).joinToString("") }
-        assertEquals(listOf("Favourite Friday tea", "Edit Friday tea", "Make again…", "Close"), buttons)
+        // How it turned out is only known after eating, so a past meal can still be given stars and a photo
+        val rating = listOf("1 star", "2 stars", "3 stars", "4 stars", "5 stars", "Add a photo")
+        assertEquals(rating + listOf("Favourite Friday tea", "Edit Friday tea", "Make again…", "Close"), buttons)
     }
 
     private val longName = "Christmas dinner for the whole family and the neighbours"

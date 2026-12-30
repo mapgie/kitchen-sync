@@ -94,8 +94,9 @@ class MoveStepTest {
         screen.waitUntil(5_000) {
             screen.waitForIdle()
             shadowOf(Looper.getMainLooper()).idle()
-            done(meal())
+            done(meal()) && viewModel.data.value?.meals?.single() == meal()
         }
+        shadowOf(Looper.getMainLooper()).idle()
         screen.waitForIdle()
     }
 

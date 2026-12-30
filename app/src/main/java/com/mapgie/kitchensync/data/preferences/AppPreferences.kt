@@ -65,6 +65,8 @@ data class AppPreferences(
     val welcomed: Boolean = false,
     /** Whether this phone has been told how the app works. */
     val helpIntro: HelpIntro = HelpIntro.CARD,
+    /** The last meal someone chose not to rate on Cook, so it doesn't ask again. */
+    val notRating: String = "",
     // Add more user-configurable preferences here
 ) {
     /** Turns the patterns of these bars on or off, for as long as the WCAG setting stays as it is now. */
@@ -116,6 +118,7 @@ class AppPreferencesStore(private val context: Context) {
         val TIMELINE_PATTERNS        = stringSetPreferencesKey("timeline_patterns")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
         val HELP_INTRO               = stringPreferencesKey("help_intro")
+        val NOT_RATING               = stringPreferencesKey("not_rating")
         val WELCOMED                 = booleanPreferencesKey("welcomed")
         val TIMELINE_PATTERNS_OFF    = stringSetPreferencesKey("timeline_patterns_off")
     }
@@ -151,6 +154,7 @@ class AppPreferencesStore(private val context: Context) {
             showMealtimes             = prefs[Keys.SHOW_MEALTIMES] ?: false,
             welcomed                  = prefs[Keys.WELCOMED] ?: false,
             helpIntro                 = HelpIntro.entries.find { it.name == prefs[Keys.HELP_INTRO] } ?: HelpIntro.CARD,
+            notRating                 = prefs[Keys.NOT_RATING].orEmpty(),
         )
     }
 
@@ -195,6 +199,10 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setHelpIntro(intro: HelpIntro) {
         context.prefsDataStore.edit { it[Keys.HELP_INTRO] = intro.name }
+    }
+
+    suspend fun setNotRating(mealId: String) {
+        context.prefsDataStore.edit { it[Keys.NOT_RATING] = mealId }
     }
 
     suspend fun setTheme(theme: String) {

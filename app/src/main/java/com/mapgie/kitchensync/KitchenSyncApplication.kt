@@ -11,6 +11,7 @@ import com.mapgie.kitchensync.alarm.StepDinger
 import com.mapgie.kitchensync.data.db.AppDatabase
 import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.data.preferences.AppPreferencesStore
+import com.mapgie.kitchensync.data.photos.MealPhotos
 import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.data.sharing.KitchenSharing
 import com.mapgie.kitchensync.data.sharing.SharingState
@@ -50,6 +51,7 @@ class KitchenSyncApplication : Application(), Configuration.Provider {
     val database by lazy { AppDatabase.getInstance(this) }
     val customColorThemeDao by lazy { database.customColorThemeDao() }
     val plannerRepository by lazy { PlannerRepository(database.plannerDocDao()) }
+    val mealPhotos by lazy { MealPhotos(this) }
 
     val kitchenSharing by lazy { KitchenSharing(preferencesStore, database.plannerDocDao(), appScope) }
 

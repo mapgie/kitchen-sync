@@ -56,6 +56,9 @@ class PlannerRepository(private val dao: PlannerDocDao) {
 
     suspend fun setFavouriteMeal(id: String, favourite: Boolean) = change(MEALS, id, PendingChange.Patch(favouritePatch(favourite)))
 
+    /** One rating for the whole kitchen, so the latest wins. 0 takes it off. */
+    suspend fun setStars(mealId: String, stars: Int) = patchMeal(mealId) { put("stars", stars) }
+
     private fun favouritePatch(favourite: Boolean) = buildJsonObject { put("favourite", favourite) }
 
     suspend fun addMeal(meal: Meal) = change(MEALS, meal.id, PendingChange.Set(PlannerJson.toJson(meal)))
@@ -164,7 +167,7 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         val current = data.first()
         val meal = current.meals.find { it.id == mealId } ?: return null
         val start = startNow(meal, current.foods.associateBy { it.id }, current.settings, now) ?: return null
-        if (start.again) return newId(meal.name).also { addMeal(start.meal.copy(id = it, favourite = false)) }
+        if (start.again) return newId(meal.name).also { addMeal(start.meal.copy(id = it)) }
         patchMeal(mealId) {
             put("date", start.meal.date)
             put("serve", start.meal.serve)

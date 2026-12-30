@@ -77,6 +77,7 @@ import com.mapgie.kitchensync.data.model.MealLook
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.data.model.SwipePair
+import com.mapgie.kitchensync.data.photos.MealPhoto
 import com.mapgie.kitchensync.engine.begins
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.CardDeeds
@@ -86,14 +87,17 @@ import com.mapgie.kitchensync.ui.components.FavouriteMark
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.MealtimeIcon
+import com.mapgie.kitchensync.ui.components.SavedPhoto
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SearchTitle
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.StarsLine
 import com.mapgie.kitchensync.ui.components.SwipeCard
 import com.mapgie.kitchensync.ui.components.SwipedCards
 import com.mapgie.kitchensync.ui.components.TagBadge
 import com.mapgie.kitchensync.ui.components.TimeDot
 import com.mapgie.kitchensync.ui.components.UnsavedCard
+import com.mapgie.kitchensync.ui.components.photoOf
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.components.tagStrip
 import com.mapgie.kitchensync.ui.planner.CookingTime
@@ -151,7 +155,7 @@ fun MealsScreen(
 
     @Composable
     fun Card(meal: Meal, search: MealSearch? = null) = MealCard(
-        data, meal, today, swipes, cards, look, search,
+        data, meal, viewModel.photoOf(meal), today, swipes, cards, look, search,
         onFavourite = { viewModel.setFavouriteMeal(meal.id, it) },
         onCook = { viewModel.cookingId = meal.id; onCook() },
         onEdit = { viewModel.editMeal(meal); onEdit() },
@@ -284,6 +288,7 @@ private fun MealTabs(tabs: PagerState, onChoose: (MealTab) -> Unit) {
 private fun MealCard(
     data: PlannerData,
     meal: Meal,
+    photo: MealPhoto?,
     today: LocalDate,
     swipes: SwipePair,
     cards: SwipedCards,
@@ -336,7 +341,13 @@ private fun MealCard(
                     if (tag != null && colour != null && look.badges) TagBadge(tag.name, colour)
                 }
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                FoodList(foodNames(meal, data), search)
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(Dimens.line)) {
+                        StarsLine(meal)
+                        FoodList(foodNames(meal, data), search)
+                    }
+                    photo?.let { SavedPhoto(it, meal.name, 72.dp, Modifier.size(72.dp)) }
+                }
                 // Otherwise there'd be nothing to say why this meal was found
                 val tags = mealTagNames(meal, data.settings).filter { search?.isIn(it) == true && !(look.badges && it == tag?.name) }
                 if (tags.isNotEmpty()) {
