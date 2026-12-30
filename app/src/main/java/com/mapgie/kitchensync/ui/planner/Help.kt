@@ -88,7 +88,7 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
             HelpPoint(
                 "A ding before a step",
                 "A step with nothing before it, such as heating the oven, has a small bell instead. Tap it for one ding and a buzz just before the step is due. It’s heard on silent too, and there’s nothing to dismiss. " +
-                    "Choose how long before under **Ding before a step** in Settings, Timers.",
+                    "Choose how long before under **Ding before a step** in Settings, Timers, and which sound under **Ding sound**.",
                 HelpSample.BELL,
             ),
             HelpPoint(

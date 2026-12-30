@@ -47,7 +47,7 @@ class StepDingerTest {
         var alarm: Pair<Instant, Instant>? = null
         override fun wakeAt(at: Instant?, due: Instant?) { alarm = if (at == null || due == null) null else at to due }
         val dings = mutableListOf<String>()
-        override fun ding() { dings += now.atZone(zone).toLocalTime().toString() }
+        override suspend fun ding() { dings += now.atZone(zone).toLocalTime().toString() }
 
         var ringing = false
         var whileWaiting: suspend () -> Unit = {}

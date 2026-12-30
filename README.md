@@ -154,6 +154,7 @@ heating the oven can't be skipped.
 A step with nothing before it, such as heating the oven or putting the first food on, can't have a
 timer yet, so it has a small **bell** instead. Tap it for one ding and a buzz just before the step is due.
 There's nothing to dismiss. It's 5 seconds before, or up to 5 minutes if you change it in **Settings > Timers**.
+There are nine sounds to choose from there too. Tap one to hear it.
 
 - It works with the phone locked or another app open, and uses the alarm volume, so it's heard on silent.
 - It follows the plan: a step that's ticked, skipped or moved never dings at its old time.

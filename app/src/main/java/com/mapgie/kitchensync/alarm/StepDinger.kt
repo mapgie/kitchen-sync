@@ -24,7 +24,7 @@ interface DingPhone {
     fun wakeAt(at: Instant?, due: Instant?)
 
     /** One short sound and a buzz. */
-    fun ding()
+    suspend fun ding()
 }
 
 /**

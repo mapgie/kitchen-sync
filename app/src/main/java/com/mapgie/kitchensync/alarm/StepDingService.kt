@@ -6,7 +6,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.VibrationEffect
@@ -35,8 +34,7 @@ class StepDingService : Service() {
         }
         vibrateAsAlarm(VibrationEffect.createOneShot(BUZZ_MS, VibrationEffect.DEFAULT_AMPLITUDE))
         player?.release()
-        val session = getSystemService(AudioManager::class.java).generateAudioSessionId()
-        player = runCatching { MediaPlayer.create(this, R.raw.ding, ALARM_SOUND, session) }.getOrNull()
+        player = DingSound.named(intent?.getStringExtra(EXTRA_SOUND)).player(this)
         player?.setOnCompletionListener { stopSelf() }
         player?.start() ?: stopSelf()
         return START_NOT_STICKY
@@ -69,10 +67,12 @@ class StepDingService : Service() {
         /** 1 and 2 belong to timers. */
         private const val NOTIFICATION_ID = 3
         private const val BUZZ_MS = 400L
+        const val EXTRA_SOUND = "sound"
 
         /** Only call it as an alarm goes off, which is what lets a closed app start it. */
-        fun start(context: Context) {
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, StepDingService::class.java)) }
+        fun start(context: Context, sound: DingSound) {
+            val intent = Intent(context, StepDingService::class.java).putExtra(EXTRA_SOUND, sound.name)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
                 .onFailure { Log.e("StepDings", "Ding not started", it) }
         }
     }

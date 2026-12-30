@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -65,7 +66,7 @@ class KitchenSyncApplication : Application(), Configuration.Provider {
 
     val stepDinger by lazy {
         StepDinger(
-            AndroidDingPhone(this), plannerRepository, sync = kitchenSharing::syncOnce,
+            AndroidDingPhone(this) { preferencesStore.preferences.first().dingSound }, plannerRepository, sync = kitchenSharing::syncOnce,
             isRinging = { cookingTimers.ringing.value.isNotEmpty() },
             before = preferencesStore.preferences.map { Duration.ofSeconds(it.dingSeconds.toLong()) }.distinctUntilChanged(),
         )

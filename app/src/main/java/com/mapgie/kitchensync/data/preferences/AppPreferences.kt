@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.mapgie.kitchensync.alarm.DEFAULT_DING_SECONDS
+import com.mapgie.kitchensync.alarm.DingSound
 import com.mapgie.kitchensync.data.model.HelpIntro
 import com.mapgie.kitchensync.data.model.MealLook
 import com.mapgie.kitchensync.data.model.SwipeAction
@@ -30,6 +31,7 @@ data class AppPreferences(
     val timerPresets: List<Int> = DEFAULT_TIMER_PRESETS,
     /** How long before a step its bell dings. */
     val dingSeconds: Int = DEFAULT_DING_SECONDS,
+    val dingSound: DingSound = DingSound.USUAL,
     // Custom theme: legacy HSL hues, kept as fallback for pre-ARGB installs
     val customPrimaryHue: Float = 0f,
     val customSecondaryHue: Float = 120f,
@@ -88,6 +90,7 @@ class AppPreferencesStore(private val context: Context) {
         val WCAG_MODE                = booleanPreferencesKey("wcag_mode")
         val TIMER_PRESETS            = stringPreferencesKey("timer_presets")
         val DING_SECONDS             = intPreferencesKey("ding_seconds")
+        val DING_SOUND               = stringPreferencesKey("ding_sound")
         val CUSTOM_PRIMARY_HUE       = floatPreferencesKey("custom_primary_hue")
         val CUSTOM_SECONDARY_HUE     = floatPreferencesKey("custom_secondary_hue")
         val CUSTOM_TERTIARY_HUE      = floatPreferencesKey("custom_tertiary_hue")
@@ -123,6 +126,7 @@ class AppPreferencesStore(private val context: Context) {
             wcagMode                  = prefs[Keys.WCAG_MODE] ?: false,
             timerPresets              = prefs[Keys.TIMER_PRESETS]?.split(",")?.mapNotNull(String::toIntOrNull) ?: DEFAULT_TIMER_PRESETS,
             dingSeconds               = prefs[Keys.DING_SECONDS] ?: DEFAULT_DING_SECONDS,
+            dingSound                 = DingSound.named(prefs[Keys.DING_SOUND]),
             customPrimaryHue          = prefs[Keys.CUSTOM_PRIMARY_HUE] ?: 0f,
             customSecondaryHue        = prefs[Keys.CUSTOM_SECONDARY_HUE] ?: 120f,
             customTertiaryHue         = prefs[Keys.CUSTOM_TERTIARY_HUE] ?: 240f,
@@ -274,6 +278,10 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setDingSeconds(seconds: Int) {
         context.prefsDataStore.edit { it[Keys.DING_SECONDS] = seconds }
+    }
+
+    suspend fun setDingSound(sound: DingSound) {
+        context.prefsDataStore.edit { it[Keys.DING_SOUND] = sound.name }
     }
 
     suspend fun setCustomHues(primaryHue: Float, secondaryHue: Float, tertiaryHue: Float) {

@@ -19,17 +19,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.alarm.DING_CHOICES
+import com.mapgie.kitchensync.alarm.DingPreview
+import com.mapgie.kitchensync.alarm.DingSound
 import com.mapgie.kitchensync.alarm.MAX_MINUTES
 import com.mapgie.kitchensync.alarm.dingText
 import com.mapgie.kitchensync.alarm.withPreset
@@ -45,6 +50,10 @@ fun TimersSubScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val presets = preferences.timerPresets
     var typed by rememberSaveable { mutableStateOf<Double?>(null) }
     val minutes = typed?.toInt()?.takeIf { it in 1..MAX_MINUTES }
+
+    val context = LocalContext.current
+    val preview = remember { DingPreview(context.applicationContext) }
+    DisposableEffect(preview) { onDispose { preview.stop() } }
 
     SettingsSubScreenScaffold("Timers", onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(Dimens.page)) {
@@ -66,6 +75,10 @@ fun TimersSubScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                 }
             }
             DingSection(preferences.dingSeconds, viewModel::setDingSeconds)
+            DingSoundSection(preferences.dingSound) { sound ->
+                viewModel.setDingSound(sound)
+                preview.play(sound)
+            }
         }
     }
 }
@@ -78,5 +91,17 @@ internal fun DingSection(seconds: Int, onChoose: (Int) -> Unit) {
         help = "On Cook, tap the bell on a step to hear one ding just before it’s due, with a buzz. Choose how long before. This is only for this phone.",
     ) {
         ChoiceChips(DING_CHOICES.map { it to dingText(it) }, seconds, onChoose)
+    }
+}
+
+/** Choosing a sound is also how to hear it, so [onChoose] is called for the chosen one too. */
+@Composable
+internal fun DingSoundSection(chosen: DingSound, onChoose: (DingSound) -> Unit) {
+    Section(
+        "Ding sound",
+        Modifier.padding(top = Dimens.section),
+        help = "Tap a sound to choose it and hear it, at your phone’s alarm volume. This is only for this phone. Timers use your phone’s own alarm sound.",
+    ) {
+        ChoiceChips(DingSound.entries.map { it to it.title }, chosen, onChoose)
     }
 }
