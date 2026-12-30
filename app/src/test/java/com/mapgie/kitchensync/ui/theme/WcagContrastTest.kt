@@ -131,6 +131,22 @@ class WcagContrastTest {
     }
 
     @Test
+    fun `the star panel can be read in every theme, and its stars stand out`() = check {
+        for (wcag in listOf(false, true)) cases.forEach { case ->
+            val s = colorSchemeFor(case.theme, case.systemDark, wcag)
+            val label = "${case.label}${if (wcag) ", accessible" else ""}"
+            reads("$label text on the star panel", s.onSecondaryContainer, s.secondaryContainer, if (wcag) AAA_TEXT else AA_TEXT)
+            reads("$label stars on the star panel", s.primary, s.secondaryContainer, GRAPHICS)
+            reads("$label problem with a photo", s.onErrorContainer, s.errorContainer, if (wcag) AAA_TEXT else AA_TEXT)
+        }
+        val picks = listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFFFF1493, 0xFF00FF22, 0xFF0018F0, 0xFFFFD580).map { it.toInt() }
+        for (isDark in listOf(false, true)) for (pick in picks) {
+            val s = accessibleCustomColorScheme({ buildCustomColorScheme(0f, 120f, 240f, pick, pick, pick, it, isDark) }, 0)
+            reads("custom ${if (isDark) "dark" else "light"} %08X stars on the star panel".format(pick), s.primary, s.secondaryContainer, GRAPHICS)
+        }
+    }
+
+    @Test
     @Decision("Everything meets WCAG with \"WCAG accessible colours\" on, custom themes included. Other themes needn't.")
     fun `accessible colours work on custom themes too, whatever colours were picked`() = check {
         val picks = listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFFFF1493, 0xFF00FF22, 0xFF0018F0, 0xFFFFD580).map { it.toInt() }

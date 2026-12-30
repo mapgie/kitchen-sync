@@ -479,7 +479,7 @@ private fun Deck(
                 onSkip = { jobs -> viewModel.skip(meal.id, jobs.flatMap { it.keys }, true) },
                 onDone = { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) },
                 rate = if (rating == null || !progress.served || !rating.asks(meal, viewModel.photoOf(meal) != null)) null else {
-                    { RateWhenServed(meal, viewModel, onNotNow = { rating.onNotNow(meal.id) }, Modifier.padding(Dimens.card)) }
+                    { RateWhenServed(meal, viewModel, onNotNow = { rating.onNotNow(meal.id) }) }
                 },
             )
             PlanChart(plan, progress.left, selected, onSelect)
@@ -638,9 +638,8 @@ private fun WhatNow(
             }
         }
         rate?.let {
-            if (progress.note != null) HorizontalDivider(Modifier.padding(horizontal = Dimens.card))
             it()
-            if (progress.note == null && canStart) startNow(Modifier.padding(start = Dimens.card, bottom = Dimens.card), scheme.primary)
+            if (progress.note == null && canStart) startNow(Modifier.padding(Dimens.card), scheme.primary)
         }
         // For the step just ticked, which has gone from the card
         offers.forEach {

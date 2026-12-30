@@ -26,11 +26,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,7 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -87,10 +93,16 @@ fun StarsLine(meal: Meal) {
 
 /** Filled or only an outline, so it doesn't rely on colour. */
 @Composable
-private fun Star(on: Boolean, size: Dp) = Icon(
+private fun Star(on: Boolean, size: Dp, off: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Icon(
     if (on) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = null, Modifier.size(size),
-    tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    tint = if (on) MaterialTheme.colorScheme.primary else off,
 )
+
+/** The colours behind the stars and photo, wherever they're given. */
+@Composable
+private fun RatingPanel(shape: Shape, content: @Composable () -> Unit) = Surface(
+    Modifier.fillMaxWidth(), shape, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
+) { Box(Modifier.padding(Dimens.card)) { content() } }
 
 /** Stars to tap. Tapping the one that's chosen takes the rating off again. */
 @Composable
@@ -103,7 +115,7 @@ private fun StarPicker(stars: Int, onRate: (Int) -> Unit) {
                     .selectable(star == stars, role = Role.RadioButton) { onRate(if (star == stars) 0 else star) }
                     .semantics { contentDescription = if (star == 1) "1 star" else "$star stars" },
                 Alignment.Center,
-            ) { Star(star <= stars, 28.dp) }
+            ) { Star(star <= stars, 28.dp, off = LocalContentColor.current) }
         }
     }
 }
@@ -122,18 +134,18 @@ fun SavedPhoto(photo: MealPhoto, name: String, across: Dp, modifier: Modifier) {
 /** At the top of Cook once a meal is ready, where what to do next was. Everything in it can be left alone, or done later from the meal. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RateWhenServed(meal: Meal, viewModel: PlannerViewModel, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
+fun RateWhenServed(meal: Meal, viewModel: PlannerViewModel, onNotNow: () -> Unit) = RatingPanel(RectangleShape) {
     val photo = viewModel.photoOf(meal)
     if (photo == null) {
-        Column(modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
             // Read out, as it's what says that the last step is done
             Question(Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             StarPicker(meal.stars) { viewModel.setStars(meal.id, it) }
-            PhotoButton(meal, viewModel, hasPhoto = false) { if (meal.stars == 0) TextButton(onNotNow) { Text("Not now") } }
+            PhotoButton(meal, viewModel, hasPhoto = false) { if (meal.stars == 0) TextButton(onNotNow, colors = onPanel()) { Text("Not now") } }
         }
     } else {
         // On a small phone the stars go under the photo
-        FlowRow(modifier.fillMaxWidth(), Arrangement.spacedBy(Dimens.card), itemVerticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(Dimens.card), itemVerticalAlignment = Alignment.CenterVertically) {
             SavedPhoto(photo, meal.name, 88.dp, Modifier.size(88.dp))
             Column {
                 StarPicker(meal.stars) { viewModel.setStars(meal.id, it) }
@@ -146,7 +158,7 @@ fun RateWhenServed(meal: Meal, viewModel: PlannerViewModel, onNotNow: () -> Unit
 /** The stars and photo on a meal's own page. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RateOnView(meal: Meal, viewModel: PlannerViewModel) {
+fun RateOnView(meal: Meal, viewModel: PlannerViewModel) = RatingPanel(MaterialTheme.shapes.medium) {
     val photo = viewModel.photoOf(meal)
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
         if (photo == null) Question() else SavedPhoto(photo, meal.name, 400.dp, Modifier.fillMaxWidth().aspectRatio(16f / 9))
@@ -156,6 +168,9 @@ fun RateOnView(meal: Meal, viewModel: PlannerViewModel) {
         }
     }
 }
+
+@Composable
+private fun onPanel() = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
 
 @Composable
 private fun Question(modifier: Modifier = Modifier) = Text("How was it?", modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -186,9 +201,9 @@ private fun PhotoButton(meal: Meal, viewModel: PlannerViewModel, hasPhoto: Boole
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.related), itemVerticalAlignment = Alignment.CenterVertically) {
             Box {
                 if (hasPhoto) {
-                    TextButton({ open = true }, contentPadding = PaddingValues(0.dp)) { Text("Change photo") }
+                    TextButton({ open = true }, colors = onPanel(), contentPadding = PaddingValues(0.dp)) { Text("Change photo") }
                 } else {
-                    OutlinedButton({ open = true }) {
+                    OutlinedButton({ open = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current)) {
                         Icon(Icons.Outlined.PhotoCamera, contentDescription = null, Modifier.padding(end = Dimens.related).size(20.dp))
                         Text("Add a photo")
                     }
@@ -201,6 +216,11 @@ private fun PhotoButton(meal: Meal, viewModel: PlannerViewModel, hasPhoto: Boole
             }
             beside()
         }
-        problem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        // On its own background, as an error's colour can be hard to read on the panel's
+        problem?.let {
+            Surface(Modifier.padding(top = Dimens.related), MaterialTheme.shapes.small, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) {
+                Text(it, Modifier.padding(Dimens.related).semantics { liveRegion = LiveRegionMode.Assertive }, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
