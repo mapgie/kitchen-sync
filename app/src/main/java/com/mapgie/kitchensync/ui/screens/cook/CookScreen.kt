@@ -111,9 +111,11 @@ import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
+import com.mapgie.kitchensync.ui.components.RateWhenServed
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.StartNow
 import com.mapgie.kitchensync.ui.components.TimeEntry
+import com.mapgie.kitchensync.ui.components.photoOf
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
@@ -147,6 +149,8 @@ fun CookScreen(
     /** Whether a shared kitchen is on its way, so there may be meals in a moment. */
     fetching: Boolean = false,
     bells: StepBells? = null,
+    /** Null while it isn't known whether to ask how a meal was. */
+    rating: Rating? = null,
 ) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
@@ -173,7 +177,7 @@ fun CookScreen(
     val offers = timerOffers(plan, meal, today, zone)
     // The latest are picked first, so hiding one doesn't bring back an older one at the top
     val latest = latestOffers(offers).notAlreadyTimed(timers)
-    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers.notAlreadyTimed(timers), latest, bells) { offer, modifier ->
+    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers.notAlreadyTimed(timers), latest, bells, rating) { offer, modifier ->
         StepTimer(
             // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
             offer, timers, Instant.now(), { it.otherPhone(data) },
@@ -196,6 +200,7 @@ private fun CookPlan(
     offers: List<TimerOffer>,
     latest: List<TimerOffer>,
     bells: StepBells?,
+    rating: Rating?,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -344,7 +349,7 @@ private fun CookPlan(
     // Room to drag a step past serving, which is at the bottom of the screen
     LazyColumn(Modifier.fillMaxSize().then(drag), list, contentPadding = PaddingValues(bottom = if (mover.isHolding) 240.dp else Dimens.section)) {
         item {
-            Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latest, timer) { selected = it?.what }
+            Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latest, rating, timer) { selected = it?.what }
         }
         item { BeforeYouStart(meal, plan, viewModel) }
         item { HowMuch(data, meal, plan, today) }
@@ -442,6 +447,7 @@ private fun Deck(
     selected: PlanBar?,
     viewModel: PlannerViewModel,
     offers: List<TimerOffer>,
+    rating: Rating?,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
     onSelect: (PlanBar?) -> Unit,
 ) {
@@ -472,6 +478,9 @@ private fun Deck(
                 },
                 onSkip = { jobs -> viewModel.skip(meal.id, jobs.flatMap { it.keys }, true) },
                 onDone = { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) },
+                rate = if (rating == null || !progress.served || !rating.asks(meal, viewModel.photoOf(meal) != null)) null else {
+                    { RateWhenServed(meal, viewModel, onNotNow = { rating.onNotNow(meal.id) }, Modifier.padding(Dimens.card)) }
+                },
             )
             PlanChart(plan, progress.left, selected, onSelect)
         }
@@ -570,6 +579,7 @@ private fun WhatNow(
     startNow: @Composable (Modifier, Color) -> Unit,
     onSkip: (List<PlanJob>) -> Unit,
     onDone: (List<PlanJob>) -> Unit,
+    rate: (@Composable () -> Unit)?,
 ) {
     // Not while the first step is right on time, or once it's done
     val canStart = progress.left == null || progress.left != begins && plan.jobs.none { it.logged }
@@ -621,6 +631,10 @@ private fun WhatNow(
                 SoftText(then.label)
                 then.jobs.forEach { Text(it.title, style = MaterialTheme.typography.titleMedium) }
             }
+        }
+        rate?.let {
+            HorizontalDivider(Modifier.padding(horizontal = Dimens.card))
+            it()
         }
         // For the step just ticked, which has gone from the card
         offers.forEach {

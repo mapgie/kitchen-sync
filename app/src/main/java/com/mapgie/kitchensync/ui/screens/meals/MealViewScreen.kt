@@ -42,8 +42,10 @@ import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.PinnedTitlePage
+import com.mapgie.kitchensync.ui.components.RateOnView
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.photoOf
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
@@ -83,6 +85,8 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                     Text("${dayText(meal.day(), today)}, serve at ${if (LocalShowMealtimes.current) serveText(meal) else meal.serve}", style = MaterialTheme.typography.titleMedium)
                     sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it) }
                 }
+                // Not before it's been cooked
+                if (meal.isPast(today) || meal.stars > 0 || meal.ticks.containsValue(true) || viewModel.photoOf(meal) != null) RateOnView(meal, viewModel)
                 Foods(data, meal)
                 Timeline(plan)
                 Steps(meal, plan)

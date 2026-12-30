@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.ui.screens.cook
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanJob
+import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.engine.clockTime
 import com.mapgie.kitchensync.engine.wait
 import com.mapgie.kitchensync.ui.planner.day
@@ -29,6 +30,8 @@ internal data class Progress(
     val then: Moment? = null,
     /** Said instead when there's no job to show. */
     val note: String? = null,
+    /** The food is ready, so there's time to say how it was. */
+    val served: Boolean = false,
 )
 
 /**
@@ -50,9 +53,11 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
     val jobs = plan.jobs.filterNot(meal::hasSkipped)
     fun together(jobs: List<PlanJob>) = jobs.groupBy { it.before }.toSortedMap(reverseOrder()).toList()
 
+    // Serving time can pass before anyone has begun
+    val cooked = meal.isDone(SERVE_KEY) || plan.jobs.any { job -> job.keys.any(meal::isDone) }
     if (plan.jobs.isEmpty()) return Progress(left, note = "Add some foods to this meal.")
     if (left == null) {
-        if (meal.day() == today && minute > plan.serve) return Progress(null, note = "Serving time was ${meal.serve}.")
+        if (meal.day() == today && minute > plan.serve) return Progress(null, note = "Serving time was ${meal.serve}.", served = cooked)
         val coming = together(jobs)
         if (coming.isEmpty()) return Progress(null, note = "Every step is skipped.")
         val starts = serve?.minusMinutes(coming[0].first.toLong())?.toLocalDate()
@@ -81,8 +86,14 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
         )
         // Someone who ticks ahead of time still has to wait for the food
         left > maxOf(plan.end, 0) -> Progress(left, note = "Everything’s done. Serve up in ${wait(left - maxOf(plan.end, 0))}.")
-        else -> Progress(left, note = "Everything’s done. Serve up.")
+        else -> Progress(left, note = "Everything’s done. Serve up.", served = cooked)
     }
+}
+
+/** Whether Cook asks how a meal was. [notNow] is the meal someone last said not to ask about. */
+data class Rating(val notNow: String, val onNotNow: (String) -> Unit) {
+    /** One that already has something stays, so that it can be changed. */
+    fun asks(meal: Meal, hasPhoto: Boolean) = meal.stars > 0 || hasPhoto || meal.id != notNow
 }
 
 /** How many minutes a step that's after serving stays due without a tick. */

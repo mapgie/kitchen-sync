@@ -5,7 +5,9 @@ import com.mapgie.kitchensync.engine.JobKind
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanJob
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -91,5 +93,22 @@ class ProgressTest {
         assertEquals(listOf(gravy), after(12).main?.jobs)
         assertNull(after(12, gravy).left)
         assertNull("nobody ticked it", after(55).left)
+    }
+
+    @Test
+    fun `it's time to say how a meal was once every step is done, or serving time has passed for one that was begun`() {
+        assertFalse(at(17, 50, heat, pie, peas).served)
+        assertTrue(at(18, 0, heat, pie, peas, out).served)
+        assertTrue(at(18, 1, heat).served)
+        assertFalse("nobody has begun", at(18, 1).served)
+    }
+
+    @Test
+    fun `after Not now it isn't asked about again, unless it has stars or a photo already`() {
+        val rating = Rating("dinner") {}
+        assertFalse(rating.asks(dinner, hasPhoto = false))
+        assertTrue(rating.asks(dinner, hasPhoto = true))
+        assertTrue(rating.asks(dinner.copy(stars = 3), hasPhoto = false))
+        assertTrue(rating.asks(dinner.copy(id = "lunch"), hasPhoto = false))
     }
 }

@@ -109,6 +109,8 @@ data class OneOff(
     val ready: Int? = null,
 )
 
+const val MAX_STARS = 5
+
 /** Who a meal is for. Children eat as much as anyone when working out how much to make. */
 data class People(val adults: Int = 0, val children: Int = 0) {
     val total get() = adults + children
@@ -159,9 +161,19 @@ data class Meal(
      * no other food moves. Kept once it has gone in, or the others would be planned around it after all.
      */
     val moves: Map<String, Int> = emptyMap(),
+    /** What everyone gave it, out of [MAX_STARS]. 0 is not rated. */
+    val stars: Int = 0,
+    /** What it got the last time it was cooked, if this is a meal being made again. */
+    val lastStars: Int = 0,
 ) {
     /** The same plan with nothing done yet, for cooking it another day. One-off steps were only for that day. */
     fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0, oneOffs = emptyList(), moves = emptyMap(), timers = emptyMap())
+
+    /**
+     * This meal to make another time, as a meal of its own that hasn't been rated. It isn't a favourite too, or the
+     * favourites would fill up with copies.
+     */
+    fun again() = uncooked().copy(favourite = false, stars = 0, lastStars = if (stars > 0) stars else lastStars)
 
     /** The same meal when the kitchen's list changes. [now] gives an appliance's new place, or null when it has gone. */
     fun withAppliancesMoved(now: (Int) -> Int?) = copy(

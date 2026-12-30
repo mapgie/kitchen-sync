@@ -64,6 +64,7 @@ import com.mapgie.kitchensync.ui.screens.cook.AddStepScreen
 import com.mapgie.kitchensync.ui.screens.cook.CookScreen
 import com.mapgie.kitchensync.ui.screens.cook.HelpCard
 import com.mapgie.kitchensync.ui.screens.cook.isCooking
+import com.mapgie.kitchensync.ui.screens.cook.Rating
 import com.mapgie.kitchensync.ui.screens.cook.StepBells
 import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
 import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
@@ -238,6 +239,8 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                         onKitchen = { navController.navigate(Screen.SetUpKitchen.route) },
                         onAddStep = { meal, step -> planner.openStep(meal.id, step); navController.navigate(Screen.AddStep.route) },
                         fetching = isFetching(data, sharing),
+                        // Not asked until it's known, or it could show for a moment to someone who said no
+                        rating = saved?.let { prefs -> Rating(prefs.notRating) { meal -> app.appScope.launch { app.preferencesStore.setNotRating(meal) } } },
                         bells = StepBells(dings, dingText(dingSeconds)) { meal, keys, today, on ->
                             app.appScope.launch { app.stepDinger.turn(on, meal, keys, today) }
                         },

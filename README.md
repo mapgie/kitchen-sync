@@ -44,7 +44,7 @@ the one after takes its place. Underneath, a timeline shows every oven and ring,
 
 Save a food once, with the time and temperature from its pack, and use it in any meal. Favourite the good
 meals, search the old ones, and make them again on another day. Colour them by cuisine, season or whatever
-tags you like.
+tags you like. When it's served, give it a star rating and add a photo, and next time you'll see how it went.
 
 <p align="center">
 <img src="docs/images/meals.webp" width="270" alt="The Meals screen, with a card for each day. The date is coloured by cuisine, and the card shows when to start, when to serve and what's in the meal.">
@@ -75,7 +75,7 @@ the tag colours on your meals. Everything a swipe does is also in a menu, and wo
 ### Keeps your meals to yourself
 
 Everything stays on your phone, and the app works without a connection. There's no company server, because there's no company.
-If you share with another phone, it goes through a database you own.
+If you share with another phone, it goes through a database you own. Photos of your meals are never shared.
 
 ## Install the app
 

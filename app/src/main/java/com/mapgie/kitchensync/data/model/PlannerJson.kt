@@ -113,7 +113,11 @@ object PlannerJson {
         tags = o.list("tags").mapNotNull { it.text() },
         oneOffs = o.obj("oneOffs").mapNotNull { (id, value) -> (value as? JsonObject)?.let { oneOff(id, it) } },
         moves = o.obj("moves").mapNotNull { (key, value) -> value.text()?.toDoubleOrNull()?.let { key to it.roundToInt() } }.toMap(),
+        stars = stars(o, "stars"),
+        lastStars = stars(o, "lastStars"),
     )
+
+    private fun stars(o: JsonObject, key: String) = o.num(key)?.roundToInt()?.coerceIn(0, MAX_STARS) ?: 0
 
     private fun oneOff(id: String, o: JsonObject) = OneOff(
         id = id,
@@ -220,6 +224,8 @@ object PlannerJson {
         if (meal.tags.isNotEmpty()) put("tags", strings(meal.tags))
         if (meal.oneOffs.isNotEmpty()) put("oneOffs", oneOffsJson(meal.oneOffs))
         if (meal.moves.isNotEmpty()) put("moves", movesJson(meal.moves))
+        if (meal.stars > 0) put("stars", meal.stars)
+        if (meal.lastStars > 0) put("lastStars", meal.lastStars)
     }
 
     /** Null takes a food's own time away again. */
@@ -239,10 +245,10 @@ object PlannerJson {
         put("ready", numberOrBlank(step.ready))
     }
 
-    /** The parts of a meal its form edits. What has been done, and whether it's a favourite, are left out so saving the form can't undo them. */
+    /** The parts of a meal its form edits. What has been done, its stars, and whether it's a favourite, are left out so saving the form can't undo them. */
     fun planPatch(meal: Meal) = JsonObject(
         // Always with these, as a patch without them couldn't take the last tag off, bring an appliance back or go back to ringing on one phone
-        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "ovenTemps", "extra", "favourite", "oneOffs", "moves", "timers") +
+        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "ovenTemps", "extra", "favourite", "oneOffs", "moves", "timers", "stars", "lastStars") +
             mapOf("tags" to strings(meal.tags), "leaveOut" to indexes(meal.leaveOut), "ringBoth" to JsonPrimitive(meal.ringBoth)),
     )
 

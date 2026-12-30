@@ -31,7 +31,7 @@ data class StartNow(
  */
 fun startNow(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings, now: LocalDateTime): StartNow? {
     val again = meal.day()?.let { it < now.toLocalDate() } == true || meal.isDone(SERVE_KEY)
-    val fresh = if (again) meal.uncooked() else meal.copy(moves = emptyMap())
+    val fresh = if (again) meal.again() else meal.copy(moves = emptyMap())
     val plan = planMeal(fresh, foods, settings)
     val begins = plan.begins(fresh) ?: return null
     if (fresh.log.isNotEmpty() || plan.jobs.any { job -> job.keys.any(fresh::isDone) }) return null
