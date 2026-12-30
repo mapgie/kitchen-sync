@@ -54,6 +54,7 @@ import com.mapgie.kitchensync.data.model.RestIn
 import com.mapgie.kitchensync.data.model.servedAt
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.CheckRow
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.DayAndTime
 import com.mapgie.kitchensync.ui.components.FilledFilterChip
@@ -122,6 +123,13 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                     change(meal.copy(prep = PrepWhen.ALONGSIDE))
                 }
             }
+        }
+        Section(
+            "Timers",
+            help = "On: a timer set on one phone rings on the other too, and Dismiss stops both. Both phones need to be sharing, " +
+                "and to have opened Kitchen Sync since you started cooking. Quick timers only ring on the phone that set them.",
+        ) {
+            CheckRow("Ring on both phones", meal.ringBoth, { change(meal.copy(ringBoth = it)) })
         }
         Section("Timeline") {
             Picker(

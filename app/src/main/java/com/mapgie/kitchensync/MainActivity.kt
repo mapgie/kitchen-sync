@@ -45,6 +45,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.mapgie.kitchensync.alarm.AlarmActivity
 import com.mapgie.kitchensync.alarm.CookingTimers
+import com.mapgie.kitchensync.alarm.CookingTogetherService
+import com.mapgie.kitchensync.alarm.otherPhone
 import com.mapgie.kitchensync.alarm.dingText
 import com.mapgie.kitchensync.data.model.HelpIntro
 import com.mapgie.kitchensync.data.model.SwipeList
@@ -94,6 +96,13 @@ class MainActivity : ComponentActivity() {
         // Keeps up with the other phone while the app is on screen
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { app.kitchenSharing.keepUpToDate() }
+        }
+
+        // Android only lets it start while the app is on screen
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.cookingTogether.collect { if (it != null) CookingTogetherService.start(this@MainActivity) }
+            }
         }
 
         // Android only fills the screen by itself on a locked phone
@@ -238,7 +247,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
             composable(Screen.Timers.route) {
                 val prefs by app.preferencesStore.preferences.collectAsState(initial = null)
                 val past by app.cookingTimers.past.collectAsState(initial = emptyList())
-                TimersScreen(timers, past, prefs?.timerPresets.orEmpty(), changeTimers)
+                TimersScreen(timers, past, prefs?.timerPresets.orEmpty(), changeTimers) { it.otherPhone(data) }
             }
             composable(Screen.Meals.route) {
                 val prefs by app.preferencesStore.preferences.collectAsState(initial = AppPreferences())

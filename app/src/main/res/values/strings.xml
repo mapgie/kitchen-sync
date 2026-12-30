@@ -7,5 +7,7 @@
     <string name="channel_timers_desc">Timers ringing like an alarm clock. The app makes the sound, so this shows as silent.</string>
     <string name="channel_timers_plain_name">Timers, if ringing is blocked</string>
     <string name="channel_timers_plain_desc">One short sound when your phone won\'t let the app ring.</string>
+    <string name="channel_together_name">Cooking together</string>
+    <string name="channel_together_desc">Shows while your phone listens for timers from the other one. Only for meals set to ring on both phones.</string>
     <string name="channel_dings_name">Ding before a step</string>
 </resources>

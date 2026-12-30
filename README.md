@@ -163,6 +163,16 @@ The **Timers** tab has quick timers for anything else, which you can name, and l
 this phone, and whether each rang, was cancelled or stopped. **Start again** sets a new one with the same name and length. Choose your own
 quick timers in **Settings > Timers**.
 
+**Cooking with someone?** Turn on **Ring on both phones** when you plan or change a meal. It's off
+until you do. A timer either of you sets for that meal then rings on both phones, and **Dismiss**
+or **Cancel** on one stops it on both. Quick timers only ring on the phone that set them.
+
+- Both phones need to be [sharing](#share-it-with-another-phone), and to have had Kitchen Sync open
+  at some point since half an hour before the first step. After that they listen with the screen
+  off, and a quiet notification says so, until you tick off serving up or two hours after it was due.
+- Each timer says **On both phones** once the other phone has it. From then on it rings there even
+  without a connection, but Dismiss, Cancel and other changes need one to get across.
+
 - A finished timer rings for up to 2 minutes, or until you choose **Dismiss**. It fills the
   screen on a locked phone or in the app. If you're using another app, it's a notification.
 - Allow notifications when the app asks. Without them it may not ring.
@@ -179,7 +189,8 @@ This needs a free Supabase project, set up once. Follow
 [supabase/README.md](supabase/README.md). You can do it any time and keep what's on your phone.
 
 While the app is open, ticks and times from the other phone arrive within seconds. A timer rings
-only on the phone that set it. Ticking off the step it's for ends it, on either phone.
+only on the phone that set it, unless its meal is set to [ring on both](#timers). Ticking off the
+step it's for ends it, on either phone.
 
 ---
 

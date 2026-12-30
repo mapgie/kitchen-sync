@@ -55,6 +55,8 @@ class AlarmRingService : Service() {
             ringer = AlarmRinger(applicationContext).also { it.start() }
             // Already empty if it was dismissed before the service got going
             scope.launch { timers.ringing.collect { if (it.isEmpty()) stop(keepNotification = false) } }
+            // So that Dismiss on the other phone, or ticking the step there, stops this one within seconds
+            scope.launch { (application as KitchenSyncApplication).kitchenSharing.keepUpToDate() }
         }
         // Not sticky: a ring the system killed must not come back minutes later.
         return START_NOT_STICKY

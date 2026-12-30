@@ -99,6 +99,10 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     suspend fun skip(mealId: String, keys: List<String>, skipped: Boolean) =
         patchMeal(mealId) { put("skips", JsonObject(keys.associateWith { JsonPrimitive(skipped) })) }
 
+    /** Changes one of the timers a meal's phones share, leaving the rest of it and the others as they are. */
+    suspend fun patchTimer(mealId: String, timerId: String, patch: JsonObject) =
+        patchMeal(mealId) { put("timers", JsonObject(mapOf(timerId to patch))) }
+
     /** Records when jobs really happened, as a minute of the day. Null takes the time away again. */
     suspend fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) =
         if (minuteOfDay != null) markDone(mealId, keys) { keys.associateWith { minuteOfDay } } else markNotDone(mealId, keys)

@@ -35,6 +35,11 @@
          when its alarm goes off. "System exempted" is the type Android 14+ keeps for this. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <!-- While you cook a meal that rings on both phones, a second foreground service stays connected
+         to the household's database, so a timer set on the other phone gets here with this one
+         asleep. The wake lock keeps it checking, and goes with the service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:name=".KitchenSyncApplication"
@@ -73,6 +78,11 @@
             android:name=".alarm.AlarmRingService"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
+
+        <service
+            android:name=".alarm.CookingTogetherService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".alarm.StepDingService"

@@ -1,5 +1,7 @@
 package com.mapgie.kitchensync.data.model
 
+import kotlinx.serialization.json.JsonObject
+
 /** What a cooking method uses. Decides which rules and limits the plan applies to it. */
 enum class MethodKind { NONE, OVEN, GRILL, HOB, MICROWAVE, OTHER }
 
@@ -144,6 +146,10 @@ data class Meal(
     /** How many more meals the leftovers made. No longer asked or shown, but kept with the meals that have it. */
     val extra: Int = 0,
     val favourite: Boolean = false,
+    /** Timers for this meal ring on every phone that shares it, not only the one that set them. */
+    val ringBoth: Boolean = false,
+    /** Those timers by id, as saved. alarm/SharedTimers.kt reads them. */
+    val timers: Map<String, JsonObject> = emptyMap(),
     /** Ids of [MealTag]s. One that isn't in the settings is kept, in case it only hasn't arrived yet. */
     val tags: List<String> = emptyList(),
     /** Steps added for this one cook of it. */
@@ -155,7 +161,7 @@ data class Meal(
     val moves: Map<String, Int> = emptyMap(),
 ) {
     /** The same plan with nothing done yet, for cooking it another day. One-off steps were only for that day. */
-    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0, oneOffs = emptyList(), moves = emptyMap())
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0, oneOffs = emptyList(), moves = emptyMap(), timers = emptyMap())
 
     /** The same meal when the kitchen's list changes. [now] gives an appliance's new place, or null when it has gone. */
     fun withAppliancesMoved(now: (Int) -> Int?) = copy(

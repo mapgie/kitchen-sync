@@ -9,11 +9,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.mapgie.kitchensync.MainActivity
 import com.mapgie.kitchensync.R
 import com.mapgie.kitchensync.alarm.AlarmActivity
 import com.mapgie.kitchensync.alarm.AlarmReceiver
 import com.mapgie.kitchensync.alarm.AlarmRingService
 import com.mapgie.kitchensync.alarm.CookTimer
+import com.mapgie.kitchensync.alarm.CookingTogetherService
 import com.mapgie.kitchensync.alarm.ringingText
 import com.mapgie.kitchensync.alarm.ringingTitle
 
@@ -26,6 +28,10 @@ object NotificationHelper {
     /** For when Android won't start the service. One short sound. */
     private const val CHANNEL_PLAIN = "timers_plain_v1"
     private val OLD_CHANNELS = listOf("app_reminders_alarm_v1", "app_reminders_notif_v1", "app_reminders_silent_v1")
+
+    /** For [CookingTogetherService]. Makes no sound and stays out of the way. */
+    private const val CHANNEL_TOGETHER = "cooking_together_v1"
+    const val TOGETHER_ID = 2
 
     /** There's one notification, whatever is ringing, so Dismiss can't be for the wrong one. Never 0: Android ignores that for a service. */
     const val TIMER_ID = 1
@@ -48,7 +54,29 @@ object NotificationHelper {
                 enableVibration(true)
             },
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_TOGETHER, context.getString(R.string.channel_together_name), NotificationManager.IMPORTANCE_LOW).apply {
+                description = context.getString(R.string.channel_together_desc)
+            },
+        )
     }
+
+    fun together(context: Context, mealName: String): Notification = NotificationCompat.Builder(context, CHANNEL_TOGETHER)
+        .setSmallIcon(R.drawable.ic_alarm)
+        .setContentTitle(if (mealName.isBlank()) "Cooking together" else "Cooking $mealName")
+        .setContentText("Listening for timers set on the other phone.")
+        .setContentIntent(
+            PendingIntent.getActivity(
+                context, 0,
+                Intent(context, MainActivity::class.java).setPackage(context.packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+        .setOngoing(true)
+        .setSilent(true)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .build()
 
     /**
      * Shows [ringing] and starts the sound. Only call it as an alarm goes off: that's what lets

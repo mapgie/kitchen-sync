@@ -74,6 +74,11 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
                 HelpSample.TIMER_ON_STEP,
             ),
             HelpPoint("A timer for anything else", "The **Timers** tab has quick timers. You can name one, and **Start again** sets a recent one again. Choose the lengths in Settings, Timers."),
+            HelpPoint(
+                "Ring on both phones",
+                "Turn on **Ring on both phones** when you plan or change a meal, and a timer set for it on one phone rings on the other too. **Dismiss** or **Cancel** stops both. " +
+                    "Both phones need to be sharing, and to have opened Kitchen Sync since you started cooking. Quick timers stay on the phone that set them.",
+            ),
             HelpPoint("When a timer finishes", "It rings for up to 2 minutes, or until you choose **Dismiss**. It fills the screen on a locked phone. In another app, it’s a notification."),
             HelpPoint(
                 "A ding before a step",
@@ -162,7 +167,7 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
                 "Share with another phone",
                 "Two or more phones can have the same foods, meals and ticks, through a free online database of your own. Someone has to set that up once. The steps are in supabase/README.md at github.com/mapgie/kitchen-sync.",
             ),
-            HelpPoint("What isn’t shared", "Colours, swipes, quick timers and bells are for each phone. A timer rings on the phone that set it."),
+            HelpPoint("What isn’t shared", "Colours, swipes, quick timers and bells are for each phone. A timer rings on the phone that set it, unless its meal is set to ring on both."),
         ),
     ),
     SEEING(

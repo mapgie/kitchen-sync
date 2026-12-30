@@ -38,7 +38,7 @@ class AlarmActivity : ComponentActivity() {
         setContent {
             SavedTheme(app.preferencesStore, prefs) {
                 val ringing by app.cookingTimers.ringing.collectAsState()
-                if (ringing.isNotEmpty()) AlarmScreen(ringing, onDismiss = app.cookingTimers::dismiss)
+                if (ringing.isNotEmpty()) AlarmScreen(ringing, onDismiss = { app.appScope.launch { app.cookingTimers.dismiss() } })
             }
         }
     }

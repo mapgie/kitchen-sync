@@ -85,6 +85,7 @@ import com.mapgie.kitchensync.alarm.TimerOffer
 import com.mapgie.kitchensync.alarm.bellKeys
 import com.mapgie.kitchensync.alarm.isOn
 import com.mapgie.kitchensync.alarm.latestOffers
+import com.mapgie.kitchensync.alarm.otherPhone
 import com.mapgie.kitchensync.alarm.notAlreadyTimed
 import com.mapgie.kitchensync.alarm.timerOffers
 import com.mapgie.kitchensync.data.model.Meal
@@ -165,7 +166,7 @@ fun CookScreen(
         return
     }
     // Ticks don't change the plan, so ticking a job doesn't work it all out again
-    val plan = remember(meal.copy(ticks = emptyMap()), data.foods, data.settings) {
+    val plan = remember(meal.copy(ticks = emptyMap(), timers = emptyMap()), data.foods, data.settings) {
         planMeal(meal, data.foods.associateBy { it.id }, data.settings)
     }
     val zone = ZoneId.systemDefault()
@@ -175,7 +176,7 @@ fun CookScreen(
     CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers.notAlreadyTimed(timers), latest, bells) { offer, modifier ->
         StepTimer(
             // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
-            offer, timers, Instant.now(),
+            offer, timers, Instant.now(), { it.otherPhone(data) },
             onSet = { changeTimers { set(it) } },
             onCancel = { changeTimers { cancel(it) } },
             modifier,

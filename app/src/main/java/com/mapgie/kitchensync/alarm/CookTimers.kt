@@ -8,6 +8,8 @@ import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.planner.day
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -60,7 +62,7 @@ data class TimerOffer(
     private fun timer(ends: Instant) = CookTimer(mealId, mealName, from, title, detail, ends, overWhen, to = to, until = until)
 }
 
-/** A timer that's running on this phone. */
+/** A timer that's running on this phone, whichever phone set it. */
 data class CookTimer(
     val mealId: String,
     val mealName: String,
@@ -77,6 +79,10 @@ data class CookTimer(
     val started: Instant? = null,
     /** As in [TimerOffer.until]. Empty for a quick timer too, and for one set by an older version. */
     val until: List<String> = emptyList(),
+    /** Names it on every phone that has it. Blank for one set by an older version, which is never shared. */
+    val id: String = "",
+    /** It was set on another phone. */
+    val theirs: Boolean = false,
 ) {
     /**
      * The same wait, whichever length was chosen and whichever step it was set from. One step can
@@ -197,36 +203,38 @@ fun withPreset(presets: List<Int>, minutes: Int): List<Int> =
     if (minutes in 1..MAX_MINUTES) (presets + minutes).distinct().sorted() else presets
 
 fun List<CookTimer>.encode(): String = buildJsonArray {
-    forEach { timer ->
-        add(
-            buildJsonObject {
-                put("meal", timer.mealId)
-                put("mealName", timer.mealName)
-                put("from", buildJsonArray { timer.from.forEach { add(it) } })
-                put("title", timer.title)
-                put("detail", timer.detail)
-                put("ends", timer.ends.toEpochMilli())
-                put("to", buildJsonArray { timer.to.forEach { add(it) } })
-                put("until", buildJsonArray { timer.until.forEach { add(it) } })
-                timer.started?.let { put("started", it.toEpochMilli()) }
-                timer.due?.let { put("due", it.toEpochMilli()) }
-                put("overWhen", buildJsonArray { timer.overWhen.forEach { add(it) } })
-            },
-        )
-    }
+    forEach { timer -> add(JsonObject(timer.toJson() + mapOf("id" to JsonPrimitive(timer.id), "theirs" to JsonPrimitive(timer.theirs)))) }
 }.toString()
+
+/** Everything about a timer that's the same on every phone. */
+internal fun CookTimer.toJson() = buildJsonObject {
+    put("meal", mealId)
+    put("mealName", mealName)
+    put("from", buildJsonArray { from.forEach { add(it) } })
+    put("title", title)
+    put("detail", detail)
+    put("ends", ends.toEpochMilli())
+    put("to", buildJsonArray { to.forEach { add(it) } })
+    put("until", buildJsonArray { until.forEach { add(it) } })
+    started?.let { put("started", it.toEpochMilli()) }
+    due?.let { put("due", it.toEpochMilli()) }
+    put("overWhen", buildJsonArray { overWhen.forEach { add(it) } })
+}
 
 fun decodeTimers(text: String?): List<CookTimer> = runCatching {
     Json.parseToJsonElement(text!!).jsonArray.map { it.jsonObject }.map { saved ->
-        fun text(name: String) = saved.getValue(name).jsonPrimitive.content
-        fun texts(name: String) = saved.getValue(name).jsonArray.map { it.jsonPrimitive.content }
-        CookTimer(
-            text("meal"), text("mealName"), texts("from"), text("title"), text("detail"),
-            Instant.ofEpochMilli(saved.getValue("ends").jsonPrimitive.long), texts("overWhen"),
-            saved["due"]?.let { Instant.ofEpochMilli(it.jsonPrimitive.long) },
-            if ("to" in saved) texts("to") else emptyList(),
-            saved["started"]?.let { Instant.ofEpochMilli(it.jsonPrimitive.long) },
-            if ("until" in saved) texts("until") else emptyList(),
-        )
+        saved.toTimer().copy(id = saved["id"]?.jsonPrimitive?.content.orEmpty(), theirs = saved["theirs"]?.jsonPrimitive?.content == "true")
     }
 }.getOrDefault(emptyList())
+
+/** Throws if anything is missing. */
+internal fun JsonObject.toTimer(): CookTimer {
+    fun text(name: String) = getValue(name).jsonPrimitive.content
+    fun texts(name: String) = getValue(name).jsonArray.map { it.jsonPrimitive.content }
+    fun moment(name: String) = this[name]?.let { Instant.ofEpochMilli(it.jsonPrimitive.long) }
+    return CookTimer(
+        text("meal"), text("mealName"), texts("from"), text("title"), text("detail"), moment("ends")!!, texts("overWhen"),
+        moment("due"), if ("to" in this) texts("to") else emptyList(), moment("started"),
+        if ("until" in this) texts("until") else emptyList(),
+    )
+}

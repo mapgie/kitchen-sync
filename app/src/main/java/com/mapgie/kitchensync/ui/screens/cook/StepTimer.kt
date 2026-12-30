@@ -31,6 +31,8 @@ internal fun StepTimer(
     offer: TimerOffer,
     timers: List<CookTimer>,
     now: Instant,
+    /** Says whether the other phone has a timer, when it should. */
+    otherPhone: (CookTimer) -> String?,
     onSet: (CookTimer) -> Unit,
     onCancel: (CookTimer) -> Unit,
     modifier: Modifier = Modifier,
@@ -59,5 +61,6 @@ internal fun StepTimer(
                 else -> OutlinedButton({ choosing = true }, Modifier.semantics { contentDescription = "Set timer for ${offer.title}" }) { Text("Set timer") }
             }
         }
+        running?.let(otherPhone)?.let { SoftText(it) }
     }
 }

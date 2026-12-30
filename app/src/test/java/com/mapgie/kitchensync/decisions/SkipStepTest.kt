@@ -65,6 +65,7 @@ class SkipStepTest {
     }
 
     private val phone = object : TimerPhone {
+        override suspend fun id() = "mine"
         override val timers = MutableStateFlow(emptyList<CookTimer>())
         override suspend fun save(timers: List<CookTimer>) { this.timers.value = timers }
         override val past = MutableStateFlow(emptyList<PastTimer>())
