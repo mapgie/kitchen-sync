@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Info
@@ -31,12 +33,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -59,6 +65,7 @@ import com.mapgie.kitchensync.R
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.sharing.KitchenSharing
+import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.AppNameBar
 import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
@@ -68,6 +75,9 @@ import com.mapgie.kitchensync.ui.theme.CompactThemePicker
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 import com.mapgie.kitchensync.ui.theme.timelineLook
+
+internal const val DISCORD_URL = "https://discord.gg/xphnQCZeYq"
+internal const val SUPPORT_URL = "https://github.com/sponsors/mapgie"
 
 private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, MEAL_TAGS, DATA, APPEARANCE, TIMELINE, SWIPES, ABOUT }
 
@@ -219,6 +229,16 @@ private fun SettingsMainList(
                     onClick  = { onNavigate(SettingsSubScreen.TIMELINE) },
                 )
             }
+            val links = LocalUriHandler.current
+            SettingsGroup("Feedback") {
+                SettingsNavItem(
+                    title    = "Report a bug or suggest a feature",
+                    subtitle = "Join the conversation on Discord",
+                    icon     = Icons.Filled.BugReport,
+                    onClick  = { links.openUri(DISCORD_URL) },
+                )
+            }
+            SupportCard(onSupport = { links.openUri(SUPPORT_URL) }, Modifier.padding(horizontal = Dimens.page))
             SettingsGroup("The app") {
                 SettingsNavItem(
                     title    = "Swipe actions",
@@ -235,6 +255,31 @@ private fun SettingsMainList(
             }
 
             Spacer(Modifier.height(Dimens.page))
+        }
+    }
+}
+
+/** Asks for support, in its own colour so it isn't taken for a setting. The same card as in GoFlo. */
+@Composable
+private fun SupportCard(onSupport: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    AppCard(modifier, scheme.tertiaryContainer) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onTertiaryContainer) {
+            Row(
+                Modifier.fillMaxWidth().padding(Dimens.card),
+                Arrangement.spacedBy(12.dp),
+                Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.FavoriteBorder, contentDescription = null, Modifier.size(Dimens.icon))
+                Column(Modifier.weight(1f)) {
+                    Text("Enjoying Kitchen Sync?", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "It’s free and open source. If you’d like to, you can buy me a coffee.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Button(onClick = onSupport) { Text("Support") }
+            }
         }
     }
 }

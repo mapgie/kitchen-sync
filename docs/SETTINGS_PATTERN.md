@@ -179,7 +179,8 @@ this relative ordering):
 2. **Privacy & Data** — Security/Privacy, Data & Backup (export/import, delete)
 3. **Feature-specific groups** — anything specific to the app (widgets,
    reminders, etc.)
-4. **Help & Feedback** — bug report / feature request link, support card
+4. **Feedback** — bug report / feature request link, support card. Help has a group
+   of its own at the top of the list
 5. **About** — last section, contains the version number and the entry point
    to "What's New"
 
