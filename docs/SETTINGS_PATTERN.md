@@ -304,6 +304,7 @@ old one to `OLD_CHANNELS`.
 The bells on Cook are separate from timers. `StepDings.kt` works out which steps have a bell and when
 each is due, without Android, and `StepBellTest` and `StepDingerTest` are its spec. `StepDinger` has its
 own single alarm, wakes 5 seconds early, checks the plan again, and `StepDingService` plays the sound.
+The sounds are in `DingSound.kt`. To add one, put a file in `res/raw` and a line there.
 Its channel, `step_dings_v1`, is silent and its notification is gone before Android shows it.
 
 `BootReceiver` sets the next one again after a restart or an update.

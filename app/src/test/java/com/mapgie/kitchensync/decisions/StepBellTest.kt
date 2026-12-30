@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.mapgie.kitchensync.alarm.DingSound
 import com.mapgie.kitchensync.alarm.bellKeys
 import com.mapgie.kitchensync.data.model.ApplianceJob
 import com.mapgie.kitchensync.data.model.CookMethod
@@ -31,9 +32,11 @@ import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.OneOff
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.preferences.AppPreferences
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.screens.cook.StepBell
 import com.mapgie.kitchensync.ui.screens.settings.DingSection
+import com.mapgie.kitchensync.ui.screens.settings.DingSoundSection
 import com.mapgie.kitchensync.ui.theme.KitchenSyncTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -116,5 +119,19 @@ class StepBellTest {
         screen.onNodeWithText("1 minute").performClick().assertIsSelected()
         screen.onNodeWithText("5 seconds").assertIsNotSelected()
         assertEquals(60, seconds)
+    }
+
+    @Test
+    @Decision("The ding is chosen from a library of sounds in Settings, and starts as the ding-ding the owner picked.")
+    fun `Settings offers every ding, and tapping one chooses and plays it, even the one already chosen`() {
+        assertEquals(DingSound.DING_DING, AppPreferences().dingSound)
+        var chosen by mutableStateOf(DingSound.USUAL)
+        val played = mutableListOf<DingSound>()
+        screen.setContent { KitchenSyncTheme { Surface { Column { DingSoundSection(chosen) { chosen = it; played += it } } } } }
+        screen.onNodeWithText("Ding-ding").assertIsSelected()
+        DingSound.entries.forEach { screen.onNodeWithText(it.title).performClick().assertIsSelected() }
+        screen.onNodeWithText("Bike bell").performClick()
+        screen.onNodeWithText("Ding-ding").assertIsNotSelected()
+        assertEquals(DingSound.entries + DingSound.BIKE_BELL, played)
     }
 }

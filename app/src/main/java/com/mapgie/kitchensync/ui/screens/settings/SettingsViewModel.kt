@@ -3,6 +3,7 @@ package com.mapgie.kitchensync.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.mapgie.kitchensync.alarm.DingSound
 import com.mapgie.kitchensync.data.db.dao.CustomColorThemeDao
 import com.mapgie.kitchensync.data.db.entities.CustomColorTheme
 import com.mapgie.kitchensync.data.preferences.AppPreferences
@@ -82,6 +83,10 @@ class SettingsViewModel(
 
     fun setDingSeconds(seconds: Int) {
         viewModelScope.launch { preferencesStore.setDingSeconds(seconds) }
+    }
+
+    fun setDingSound(sound: DingSound) {
+        viewModelScope.launch { preferencesStore.setDingSound(sound) }
     }
 
     fun setCustomHues(primaryHue: Float, secondaryHue: Float, tertiaryHue: Float) {

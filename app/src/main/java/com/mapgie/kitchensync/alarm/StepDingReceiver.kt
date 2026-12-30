@@ -23,19 +23,20 @@ class StepDingReceiver : BroadcastReceiver() {
         finishLater(context) {
             dinger.wake(due)
             // The phone may sleep once this returns, which would cut the ding short
-            delay(DING_LASTS_MS)
+            delay(LONGEST_DING_MS + STARTING_MS)
         }
     }
 
     companion object {
         const val EXTRA_DUE = "due"
-        private const val DING_LASTS_MS = 1_500L
+        /** How long the sound can take to start. */
+        private const val STARTING_MS = 500L
     }
 }
 
 private val Context.dingDataStore by preferencesDataStore(name = "kitchensync_dings")
 
-class AndroidDingPhone(private val context: Context) : DingPhone {
+class AndroidDingPhone(private val context: Context, private val sound: suspend () -> DingSound) : DingPhone {
     private val key = stringSetPreferencesKey("on")
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
@@ -64,5 +65,5 @@ class AndroidDingPhone(private val context: Context) : DingPhone {
         else alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), openApp(context)), pending)
     }
 
-    override fun ding() = StepDingService.start(context)
+    override suspend fun ding() = StepDingService.start(context, sound())
 }

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.os.Vibrator
 import androidx.test.core.app.ApplicationProvider
-import com.mapgie.kitchensync.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -34,12 +33,35 @@ class StepDingServiceTest {
     }
 
     @Test
-    fun `it uses the alarm volume, and the sound is about a second long`() {
+    fun `it uses the alarm volume, and every sound is about a second long`() {
         assertEquals(AudioAttributes.USAGE_ALARM, ALARM_SOUND.usage)
-        val bytes = context.resources.openRawResource(R.raw.ding).use { it.readBytes() }
-        // The last page of an Ogg file says how many samples came before
-        val page = String(bytes, Charsets.ISO_8859_1).lastIndexOf("OggS")
-        val samples = (0..7).sumOf { (bytes[page + 6 + it].toLong() and 0xff) shl (8 * it) }
-        assertTrue(samples / 44_100.0 in 0.5..1.5)
+        DingSound.entries.forEach { ding ->
+            val bytes = context.resources.openRawResource(ding.sound).use { it.readBytes() }
+            // The last page of an Ogg file says how many samples came before
+            val page = String(bytes, Charsets.ISO_8859_1).lastIndexOf("OggS")
+            val samples = (0..7).sumOf { (bytes[page + 6 + it].toLong() and 0xff) shl (8 * it) }
+            assertTrue(ding.title, samples * 1_000 / 44_100 in 500..LONGEST_DING_MS)
+        }
+    }
+
+    @Test
+    fun `the ding that plays is the one that was chosen`() {
+        val intents = shadowOf(context as Application)
+        DingSound.entries.forEach { ding ->
+            StepDingService.start(context, ding)
+            assertEquals(ding, DingSound.named(intents.nextStartedService.getStringExtra(StepDingService.EXTRA_SOUND)))
+        }
+    }
+
+    @Test
+    fun `every sound is different, and has a name of its own`() {
+        assertEquals(DingSound.entries.size, DingSound.entries.map { it.sound }.toSet().size)
+        assertEquals(DingSound.entries.size, DingSound.entries.map { it.title }.toSet().size)
+    }
+
+    @Test
+    fun `a sound this version doesn't have becomes the usual one`() {
+        assertEquals(DingSound.USUAL, DingSound.named("GONE"))
+        assertEquals(DingSound.USUAL, DingSound.named(null))
     }
 }
