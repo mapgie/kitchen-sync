@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "added": [
+    "Settings has a Feedback section, with a link to report a bug or suggest a feature on Discord, and a card for supporting the app"
+  ]
+}
