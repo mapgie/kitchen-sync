@@ -164,6 +164,9 @@ Calling a `suspend` DAO function inside a `combine { }` transform reads data onc
 **Saving a whole shared document wipes what a newer version put in it**
 Both phones share one settings document. An older app reads the parts it knows and writes the whole thing back, so any setting it had never heard of vanished for everyone. `PlannerJson.toJson(settings, saved)` keeps every key this version can't read. It works those out by writing back what it did understand, so there's no list of known keys to forget to update. It can't help phones that don't have it yet: update them all together. Fields added inside a list, such as on an oven, still aren't covered. That's why the kitchen's appliances are a new list next to the old `ovens`, which is still written for older apps.
 
+**Two waits that end at the same thing are one timer, whichever step each was started from**
+A timer was matched by the step it counted from and the step it was for. The end of cooking can be timed from putting food in and again from each turn on the way, so both ran and both rang. Match on what the timer is for, and check it against what's already running before offering another.
+
 **Two ways of asking whether things overlap won't always agree**
 "Two foods want the microwave at once" moved from `mostAtOnce` to `Span.overlaps` and started warning about plans that had been fine. They differ when logging a late start leaves a stage with no length, or less. `MealPlannerParityTest` caught it. Keep one check per warning, and expect a refactor to change plans until the parity test says otherwise.
 
@@ -213,6 +216,9 @@ DataStore and the Room singleton outlive each Robolectric test, so a first-launc
 
 **Testing a screen with a live countdown: stop the clock, and don't scroll or type in a dialog**
 A screen that redraws every second is never idle, so Compose tests time out after a minute. Set `mainClock.autoAdvance = false` and move on with `advanceTimeBy`. `performScrollTo` then waits for ever, because scrolling needs the clock: make the test screen tall enough instead. Typing into a text field inside an `AlertDialog` also never goes idle under Robolectric. Editing in place avoids that, and is how the rest of the app does it.
+
+**Dragging a row in a list that re-sorts: listen on the list, and measure against the rows that stay put**
+A row that is dragged past others changes its place in the list, and one that leaves the screen is thrown away, taking its gesture with it. Put the press and drag on the `LazyColumn` and find the row under the finger from `layoutInfo`. Turning a distance into a time has the same trap: rows that move with the drag change the answer as they move, so it flickers between two times. Only use the rows that stay put (`DragScale`).
 
 **Pin GitHub Actions to a full commit SHA, not a floating version tag**
 Floating tags (`@v4`, `@v7`) can be yanked, deprecated, or removed by the action author. When GitHub cannot resolve the reference at workflow startup, every run fails immediately with `startup_failure` — before any job even starts, so there are no logs to debug from. Always pin to a full 40-character SHA with a version comment: `actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3`. Dependabot keeps these up to date automatically when the `github-actions` ecosystem is enabled in `.github/dependabot.yml`.

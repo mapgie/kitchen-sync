@@ -13,6 +13,8 @@ import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.keys
 import com.mapgie.kitchensync.engine.ovenTempsOf
 import com.mapgie.kitchensync.engine.ovensOf
+import com.mapgie.kitchensync.engine.movesFor
+import com.mapgie.kitchensync.engine.oneOffFood
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.startNow
 import kotlinx.coroutines.Dispatchers
@@ -59,11 +61,24 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     suspend fun addMeal(meal: Meal) = change(MEALS, meal.id, PendingChange.Set(PlannerJson.toJson(meal)))
 
     /** Saves what the meal form edits, leaving ticks and times as they are. */
-    suspend fun updateMealPlan(meal: Meal) = change(MEALS, meal.id, PendingChange.Patch(PlannerJson.planPatch(meal)))
+    suspend fun updateMealPlan(meal: Meal) {
+        val moves = data.first().meals.find { it.id == meal.id }?.movesFor(meal.serve).orEmpty()
+        change(MEALS, meal.id, PendingChange.Patch(JsonObject(PlannerJson.planPatch(meal) + if (moves.isEmpty()) emptyMap() else mapOf("moves" to PlannerJson.movesJson(moves)))))
+    }
 
     suspend fun deleteMeal(id: String) = change(MEALS, id, PendingChange.Delete)
 
-    suspend fun setServe(mealId: String, serve: String) = patchMeal(mealId) { put("serve", serve) }
+    /** Food that has been moved goes with the rest when serving changes, unless [keepMoves], for serving that waits for it. */
+    suspend fun setServe(mealId: String, serve: String, keepMoves: Boolean = false) {
+        val moves = if (keepMoves) emptyMap() else data.first().meals.find { it.id == mealId }?.movesFor(serve).orEmpty()
+        patchMeal(mealId) {
+            put("serve", serve)
+            if (moves.isNotEmpty()) put("moves", PlannerJson.movesJson(moves))
+        }
+    }
+
+    /** Has foods go in at a minute of the day, or null to leave it to the plan again. The rest of their steps go with them. */
+    suspend fun moveFoods(mealId: String, times: Map<String, Int?>) = patchMeal(mealId) { put("moves", PlannerJson.movesJson(times)) }
 
     /** Sets an oven whose foods want different temperatures. [key] is the shared oven's. */
     suspend fun setOvenTemp(mealId: String, key: String, temp: Double) = patchMeal(mealId) { put("ovenTemps", PlannerJson.numbers(mapOf(key to temp))) }
@@ -118,7 +133,14 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     suspend fun restart(meal: Meal) = addMeal(meal.uncooked().copy(oneOffs = meal.oneOffs))
 
     /** Adds a step to this meal only, or changes one it has. */
-    suspend fun saveOneOff(mealId: String, step: OneOff) = patchMeal(mealId) { put("oneOffs", PlannerJson.oneOffsJson(listOf(step))) }
+    suspend fun saveOneOff(mealId: String, step: OneOff) {
+        val isMoved = data.first().meals.find { it.id == mealId }?.moves.orEmpty().containsKey(step.oneOffFood)
+        patchMeal(mealId) {
+            put("oneOffs", PlannerJson.oneOffsJson(listOf(step)))
+            // The time just given to it wins
+            if (isMoved) put("moves", PlannerJson.movesJson(mapOf(step.oneOffFood to null)))
+        }
+    }
 
     /** Takes a one-off step away, along with anything that was ticked for it. */
     suspend fun removeOneOff(mealId: String, step: OneOff) = patchMeal(mealId) {
@@ -127,6 +149,7 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         put("ticks", gone)
         put("log", gone)
         put("ovens", gone)
+        put("moves", JsonObject(mapOf(step.oneOffFood to JsonNull)))
     }
 
     /**
@@ -141,6 +164,7 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         patchMeal(mealId) {
             put("date", start.meal.date)
             put("serve", start.meal.serve)
+            if (meal.moves.isNotEmpty()) put("moves", PlannerJson.movesJson(meal.moves.mapValues { null }))
         }
         return mealId
     }

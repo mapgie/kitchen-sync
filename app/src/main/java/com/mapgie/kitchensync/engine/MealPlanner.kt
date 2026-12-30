@@ -36,6 +36,8 @@ import kotlin.math.min
  *
  * Foods that share an oven but want different temperatures get the one saved in [Meal.ovenTemps], or else
  * the hottest, and new times to suit. The web planner only warns, so MealPlannerParityTest sets [adjustToOven] to false.
+ *
+ * Food in [Meal.moves] is taken out of the finished plan and put back at its own time, so nothing else moves for it.
  */
 fun planMeal(
     meal: Meal,
@@ -147,7 +149,12 @@ private class Layout(
     var done: Int,
     /** When the first thing happens to it, not counting hands-on prep. */
     val begin: Int,
+    /** What it was laid out with: when it's ready, and any minutes added to its cooking. */
+    val ready: Int,
+    val extra: Int,
 ) {
+    /** When it goes in, which is what [Meal.moves] says. For food that isn't cooked, when it's ready. */
+    val goesIn get() = stages.firstOrNull()?.start ?: cooked
     val last get() = stages.lastOrNull()
     /** The longest stage, for special instructions that don't belong to one. */
     val main get() = stages.maxBy { it.start - it.end }
@@ -191,7 +198,13 @@ private class MealPlanner(
     private val appliances = kitchen.appliances
     private val plate = kitchen.plate
     private val serve = minuteOfDay(meal.serve)
-    private val log = meal.log.mapValues { nearest(serve - it.value) }
+    private val everything = meal.log.mapValues { nearest(serve - it.value) }
+
+    /** What has happened, except to food with a time of its own until that has been put in place: the rest is planned as if it hadn't moved. */
+    private var log = everything.filterKeys { key -> FOOD_JOB.matchEntire(key)?.groupValues?.get(1) !in meal.moves }
+
+    /** Heating and prep that stays where it is although other food has moved. */
+    private var kept = emptyMap<String, Int>()
     private val bakers = appliances.indices.filter { isUsed(it) && appliances[it].bakes }
     private val manyOvens = appliances.count { it.bakes } > 1
     private val grills = places(ApplianceJob.GRILL)
@@ -233,14 +246,15 @@ private class MealPlanner(
         // The first pass finds out how late the logged times make us. The second
         // moves everything that hasn't started yet to match.
         var draft = arrange(0)
-        val late = max(0, draft.layouts.values.maxOf(::lateness))
+        val late = max(0, draft.layouts.values.filter { it.dish.id !in meal.moves }.maxOfOrNull(::lateness) ?: 0)
         if (late > 0) draft = arrange(-late)
         val end = -late
-        val layouts = draft.layouts
+        var layouts = draft.layouts
 
         val jobs = draft.placed.filterTo(mutableListOf()) { it.kind != JobKind.SERVE }
         jobs.forEach { job -> log[job.key]?.let { job.before = it; job.logged = true } }
         bendTurns(jobs, draft)
+        if (layouts.keys.any { it in meal.moves }) layouts = putMoved(jobs, layouts)
 
         val bars = mutableListOf<PlanBar>()
         addPreheating(jobs, bars, layouts)
@@ -251,7 +265,8 @@ private class MealPlanner(
         val joined = joinTrips(jobs)
         return MealPlan(
             jobs = joined,
-            bars = bars.filter { it.from > it.to },
+            // The chart stops at serving, so food that has been moved past it can't go off the end
+            bars = (if (meal.moves.isEmpty()) bars else bars.map { it.copy(to = max(it.to, end)) }).filter { it.from > it.to },
             ovens = appliances.take(appliances.indexOfLast { it.bakes } + 1)
                 .mapIndexed { n, o -> PlannedOven(o.name, o.trays, temps[n]?.let { setting(it, n) }, o.fan, bakingIn(n).map { it.first.id }, temps[n], shared[n]) },
             before = before,
@@ -263,7 +278,49 @@ private class MealPlanner(
             warnings = warnings.distinct(),
             serve = serve,
             countdowns = countdowns(jobs, layouts),
+            times = layouts.mapValues { (id, layout) ->
+                FoodTime(
+                    layout.dish.name, layout.goesIn, layout.done,
+                    was = if (id in meal.moves) draft.layouts.getValue(id).goesIn else null,
+                    together = trayOf[id]?.foodIds?.toList() ?: listOf(id),
+                )
+            },
         )
+    }
+
+    /**
+     * Puts the foods in [Meal.moves] at their own times, with every step of theirs keeping its distance from
+     * the others. The rest of [jobs] stays as it is.
+     */
+    private fun putMoved(jobs: MutableList<Job>, planned: Map<String, Layout>): Map<String, Layout> {
+        val still = jobs.toMutableList()
+        addPreheating(still, mutableListOf(), planned)
+        addPrep(still, mutableListOf(), planned)
+        kept = still.filter { it.kind == JobKind.HEAT || it.kind == JobKind.PREP && it.dish?.id !in meal.moves }.associate { it.key to it.before }
+
+        log = everything
+        val layouts = planned.mapValues { (id, old) ->
+            val time = meal.moves[id]?.let { nearest(serve - it) } ?: return@mapValues old
+            lay(old.dish, old.ready - (old.goesIn - time), old.extra).also { new ->
+                new.stages.zip(old.stages) { stage, was -> stage.place = was.place }
+            }
+        }
+        layouts.values.filter { it.dish.id in meal.moves }.groupBy { trayOf[it.dish.id] ?: it.dish }.values
+            .filter { group -> group.size > 1 && group.any { isLogged(it.dish) } }.forEach(::alignTray)
+
+        val before = jobs.filter { it.dish?.id in meal.moves }.associateBy { it.key }
+        jobs.removeAll(before.values.toSet())
+        layouts.values.filter { it.dish.id in meal.moves }.flatMap(::jobsOf).forEach { job ->
+            val stage = job.stage
+            val was = before[job.key]
+            val at = log[job.key] ?: settled[job.key]
+            // A turn that was nudged to a free minute keeps that nudge, so the food's steps all move by the same amount
+            if (at == null && stage != null && was?.stage != null) job.before = was.before - (was.stage.start - stage.start)
+            at?.let { job.before = it }
+            job.logged = job.key in log
+            jobs += job
+        }
+        return layouts
     }
 
     // Reading the meal
@@ -585,7 +642,7 @@ private class MealPlanner(
             waits.add(0, Wait(key, prep.what, start, begin, enough = start - minutes))
             begin = start
         }
-        return Layout(dish, stages, waits, cooked, cooked - dish.rest, begin)
+        return Layout(dish, stages, waits, cooked, cooked - dish.rest, begin, ready, extra)
     }
 
     private fun hasLog(dish: Dish, pattern: Regex) =
@@ -883,7 +940,7 @@ private class MealPlanner(
                 job.logged = true
             } else {
                 val inside = layouts.values.flatMap(::usesOf).filter { it.kind != MethodKind.OVEN && it.oven == n && oneJobAtATime }
-                job.before += (0..6).minBy { d ->
+                job.before = kept[job.key]?.takeIf { it - job.before in 0..6 } ?: job.before + (0..6).minBy { d ->
                     jobs.sumOf { clash(job, it, job.before + d) } + d * .3 + 25 * inside.count { it.span.overlaps(Span(job.before + d, first)) }
                 }
             }
@@ -909,7 +966,7 @@ private class MealPlanner(
             .forEach { (dish, prep, by) ->
                 val minutes = max(1, prep.minutes)
                 val actual = log[prep.key]
-                val at = actual ?: freeSlot(jobs, by + minutes, minutes, limit = by + 400)
+                val at = actual ?: kept[prep.key] ?: freeSlot(jobs, by + minutes, minutes, limit = by + 400)
                 jobs += Job(
                     prep.key, at, "${prep.name}: ${prep.what.lowerFirst()}", "Prep, about ${minutesText(minutes)}.",
                     minutes = minutes, kind = JobKind.PREP, dish = dish,
@@ -1150,6 +1207,7 @@ private class MealPlanner(
         class Trip(val first: Job) {
             val keys = mutableListOf(first.key)
             val names = mutableListOf(first.dish?.name.orEmpty())
+            val foods = listOfNotNull(first.dish?.id).toMutableList()
             var title = first.title
             var detail = first.detail
         }
@@ -1166,6 +1224,7 @@ private class MealPlanner(
                 return@forEach
             }
             trip.keys += job.key
+            job.dish?.id?.takeIf { it !in trip.foods }?.let { trip.foods += it }
             val name = job.dish?.name.orEmpty()
             if (name !in trip.names) trip.names += name
             trip.title = if (job.kind == JobKind.OUT) {
@@ -1175,7 +1234,7 @@ private class MealPlanner(
             }
             if (job.detail.isNotEmpty() && job.detail !in trip.detail) trip.detail = "${trip.detail} ${job.detail}".trim()
         }
-        return trips.map { PlanJob(it.keys, it.first.before, it.title, it.detail, it.first.kind, it.first.oven, it.first.logged, it.first.inside) }
+        return trips.map { PlanJob(it.keys, it.first.before, it.title, it.detail, it.first.kind, it.first.oven, it.first.logged, it.first.inside, it.foods) }
     }
 
     private companion object {
@@ -1183,6 +1242,9 @@ private class MealPlanner(
         val STARTED_KEY = Regex("c\\d+|out|w\\d+")
         val STAGE_KEY = Regex("(.+)-c(\\d+)")
         val HEAT_KEY = Regex(".+-heat\\d+")
+
+        /** Everything from putting food in onwards, but not getting it ready. */
+        val FOOD_JOB = Regex("(.+)-(?:c\\d+|out|s\\d+(?:-\\d+)?|f\\d+)")
         val HOT_BOXES = setOf(MethodKind.OVEN, MethodKind.GRILL, MethodKind.MICROWAVE)
         const val LONG_WAIT = 5
 

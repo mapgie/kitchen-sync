@@ -51,10 +51,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -67,12 +78,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.mapgie.kitchensync.alarm.CookTimer
 import com.mapgie.kitchensync.alarm.CookingTimers
 import com.mapgie.kitchensync.alarm.TimerOffer
 import com.mapgie.kitchensync.alarm.bellKeys
 import com.mapgie.kitchensync.alarm.isOn
 import com.mapgie.kitchensync.alarm.latestOffers
+import com.mapgie.kitchensync.alarm.notAlreadyTimed
 import com.mapgie.kitchensync.alarm.timerOffers
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.OneOff
@@ -84,7 +97,15 @@ import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.engine.begins
 import com.mapgie.kitchensync.engine.changeableAt
 import com.mapgie.kitchensync.engine.clockTime
+import com.mapgie.kitchensync.engine.foodsMovedBy
+import com.mapgie.kitchensync.engine.lateBy
+import com.mapgie.kitchensync.engine.movedAt
+import com.mapgie.kitchensync.engine.movesTo
 import com.mapgie.kitchensync.engine.planMeal
+import com.mapgie.kitchensync.engine.readyText
+import com.mapgie.kitchensync.engine.serveFor
+import com.mapgie.kitchensync.engine.wait
+import com.mapgie.kitchensync.engine.whyFixed
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
@@ -149,7 +170,9 @@ fun CookScreen(
     }
     val zone = ZoneId.systemDefault()
     val offers = timerOffers(plan, meal, today, zone)
-    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers, bells) { offer, modifier ->
+    // The latest are picked first, so hiding one doesn't bring back an older one at the top
+    val latest = latestOffers(offers).notAlreadyTimed(timers)
+    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers.notAlreadyTimed(timers), latest, bells) { offer, modifier ->
         StepTimer(
             // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
             offer, timers, Instant.now(),
@@ -170,6 +193,7 @@ private fun CookPlan(
     onEditMeal: () -> Unit,
     onAddStep: (OneOff?) -> Unit,
     offers: List<TimerOffer>,
+    latest: List<TimerOffer>,
     bells: StepBells?,
     timer: @Composable (TimerOffer, Modifier) -> Unit,
 ) {
@@ -184,15 +208,142 @@ private fun CookPlan(
     val list = rememberLazyListState()
     val place = remember(meal.id) { StepHolder(list) }
     LaunchedEffect(place, list.isScrollInProgress) { if (list.isScrollInProgress) place.letGo() }
-    SideEffect { place.settle(meal, plan, timing) }
+    // Set to choose when a step will be done, not when it was, whatever its time
+    var planning by rememberSaveable(meal.id) { mutableStateOf(false) }
+    // Why the step that was just held can't be moved, by its first key
+    var fixed by remember(meal.id) { mutableStateOf<Pair<String, String>?>(null) }
+    val mover = remember(meal.id) { StepMover(list) }
+    ScrollAtEdges(mover)
+    val foods = remember(data.foods) { data.foods.associateBy { it.id } }
+    fun planWith(moves: Map<String, Int>) = planMeal(meal.copy(moves = meal.moves + moves), foods, data.settings)
+    // Shown until the move has been saved, or the step would jump back for a moment
+    var dropped by remember(meal.id) { mutableStateOf(emptyMap<String, Int>()) }
+    LaunchedEffect(dropped, meal.moves) {
+        if (dropped.isNotEmpty()) {
+            if (!meal.moves.entries.containsAll(dropped.entries)) delay(3_000)
+            dropped = emptyMap()
+        }
+    }
+    val moves = mover.moves.ifEmpty { dropped }
+    // The list as it would be if the step were let go now. The top of the screen waits until it is.
+    val shown = remember(plan, moves) { if (moves.isEmpty()) plan else planWith(moves) }
+    SideEffect { place.settle(meal, shown, timing) }
     fun acting(job: PlanJob) {
+        fixed = null
         place.hold(plan, job)
         if (job.keys.none { it in changed }) changed = emptyList()
     }
+    fun move(job: PlanJob, moves: Map<String, Int?>) {
+        fixed = null
+        timing = null
+        changed = job.keys
+        viewModel.moveFoods(meal.id, moves)
+    }
+    val perMinute = with(LocalDensity.current) { 8.dp.toPx() }
+    val drag = Modifier.pressAndDrag(
+        onLift = { y ->
+            val job = mover.stepAt(plan, y)
+            val why = job?.let { plan.whyFixed(it, meal) }
+            fixed = if (job != null && why != null) job.keys.first() to why else null
+            if (job != null && why == null) {
+                timing = null
+                mover.lift(plan, job, y, progress.left, perMinute)
+            }
+            mover.isHolding
+        },
+        onMove = mover::moveTo,
+        onDrop = {
+            val job = shown.jobs.find(mover::isHeld)
+            val chosen = mover.moves
+            if (job != null && chosen.isNotEmpty()) {
+                dropped = chosen
+                place.hold(shown, job)
+                move(job, chosen)
+            }
+            mover.letGo()
+        },
+        onCancel = mover::letGo,
+    )
+    val step: @Composable (PlanJob) -> Unit = { job ->
+        val held = mover.isHeld(job)
+        val along = if (mover.moves.isEmpty() || held) null else mover.wasAt(job)?.takeIf { it != job.before }
+        val isDone = job.keys.all(meal::isDone)
+        val moved = if (isDone || mover.isHolding) null else shown.movedAt(job)
+        val canMove = plan.whyFixed(job, meal) == null
+        fun at(before: Int) = clockTime(plan.serve, before)
+        val oneOff = meal.changeableAt(job)
+        val zone = ZoneId.systemDefault()
+        val bellFor = if (bells == null) emptySet() else bellKeys(plan, meal, job, now.atZone(zone).toInstant(), today, zone)
+        val dings = bells?.on?.isOn(meal, bellFor, today) == true
+        StepRow(
+            title = job.title,
+            detail = job.detail,
+            done = job.keys.all { meal.ticks[it] == true },
+            onTick = { acting(job); viewModel.tick(meal.id, job.keys, it) },
+            skipped = meal.hasSkipped(job),
+            onSkip = { it: Boolean -> acting(job); viewModel.skip(meal.id, job.keys, it) }.takeIf { job.canSkip },
+            time = clockTime(plan.serve, job.before),
+            onTime = { fixed = null; planning = false; timing = if (timing in job.keys) null else job.keys.first() },
+            onPlan = if (canMove) ({ fixed = null; planning = true; timing = job.keys.first() }) else null,
+            held = if (held) ({ mover.shift(job) }) else null,
+            along = along != null,
+            mark = when {
+                held -> mover.wasAt(job)?.takeIf { it != job.before }?.let { "Moving from ${at(it)}" } ?: "Drag to move"
+                along != null -> "Moves too, from ${at(along)}"
+                else -> moved?.let { movedText(it, ::at) }
+            },
+            onUndo = if (moved == null) null else ({ acting(job); move(job, shown.foodsMovedBy(job).associateWith { null }) }),
+            note = {
+                fixed?.takeIf { it.first in job.keys }?.let { StepNote(it.second) }
+                moved?.let { food ->
+                    shown.lateBy(food)?.let { late ->
+                        val serve = shown.serveFor(food)
+                        StepNote(
+                            "${food.name} will be ready at ${at(food.ready)}, ${wait(late)} after you serve. Moving serving keeps this at ${at(job.before)}, and moves what you haven’t started.",
+                            "Move serving to $serve",
+                        ) { viewModel.setServe(meal.id, serve, keepMoves = true) }
+                    }
+                }
+            },
+            logged = job.logged,
+            onChange = oneOff?.let { step -> { onAddStep(step) } },
+            status = progress.statusOf(job),
+            changed = job.keys.any { it in changed },
+            bell = if (bells == null || bellFor.isEmpty()) null else {
+                { StepBell(job.title, dings) { bells.change(meal, bellFor, today, it) } }
+            },
+            label = {
+                if (bells != null && dings) SoftText("Dings ${bells.before} before")
+                if (held) shown.foodsMovedBy(job).mapNotNull(shown.times::get).forEach { Text(shown.readyText(it), style = MaterialTheme.typography.labelLarge) }
+                OvenLabel(plan, job)
+                offers.filter { offer -> offer.from.any { it in job.keys } }.forEach { timer(it, Modifier) }
+            },
+            timeEditor = if (timing !in job.keys) null else {
+                {
+                    if (canMove) {
+                        StepTime(
+                            plan, job, doing = planning || progress.left?.let { job.before < it } == true, progress.left,
+                            preview = { planWith(plan.movesTo(job, it)) },
+                            onDone = { acting(job); changed = job.keys; timing = null; viewModel.logTime(meal.id, job.keys, it) },
+                            onDoneNow = { acting(job); changed = job.keys; timing = null; viewModel.logTime(meal.id, job.keys, LocalTime.now().let { it.hour * 60 + it.minute }) },
+                            onMove = { acting(job); move(job, plan.movesTo(job, it)) },
+                            onCancel = { timing = null },
+                        )
+                    } else RealTime(
+                        minuteOfDay = (plan.serve - job.before).mod(24 * 60),
+                        logged = job.logged,
+                        onLog = { acting(job); changed = job.keys; timing = null; viewModel.logTime(meal.id, job.keys, it) },
+                        onCancel = { timing = null },
+                    )
+                }
+            },
+        )
+    }
 
-    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = Dimens.section)) {
+    // Room to drag a step past serving, which is at the bottom of the screen
+    LazyColumn(Modifier.fillMaxSize().then(drag), list, contentPadding = PaddingValues(bottom = if (mover.isHolding) 240.dp else Dimens.section)) {
         item {
-            Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latestOffers(offers), timer) { selected = it?.what }
+            Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latest, timer) { selected = it?.what }
         }
         item { BeforeYouStart(meal, plan, viewModel) }
         item { HowMuch(data, meal, plan, today) }
@@ -223,52 +374,20 @@ private fun CookPlan(
                 "Ticking a step sets it at the time shown. If you did it at another time, tap the time to change it, and what follows will move.",
                 Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related),
             )
+            SoftText(
+                "To do a food later or sooner, press and hold one of its steps and drag it, or tap its time.",
+                Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related),
+            )
             OutlinedButton({ onAddStep(null) }, Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related).heightIn(min = 48.dp)) {
                 Icon(Icons.Filled.Add, contentDescription = null, Modifier.padding(end = Dimens.related))
                 Text("Add a step")
             }
         }
-        items(plan.jobs, key = { it.id }) { job ->
-            val zone = ZoneId.systemDefault()
-            val bellFor = if (bells == null) emptySet() else bellKeys(plan, meal, job, now.atZone(zone).toInstant(), today, zone)
-            val dings = bells?.on?.isOn(meal, bellFor, today) == true
-            val oneOff = meal.changeableAt(job)
-            StepRow(
-                title = job.title,
-                detail = job.detail,
-                done = job.keys.all { meal.ticks[it] == true },
-                onTick = { acting(job); viewModel.tick(meal.id, job.keys, it) },
-                skipped = meal.hasSkipped(job),
-                onSkip = { it: Boolean -> acting(job); viewModel.skip(meal.id, job.keys, it) }.takeIf { job.canSkip },
-                time = clockTime(plan.serve, job.before),
-                onTime = { timing = if (timing in job.keys) null else job.keys.first() },
-                logged = job.logged,
-                onChange = oneOff?.let { step -> { onAddStep(step) } },
-                status = progress.statusOf(job),
-                bell = if (bells == null || bellFor.isEmpty()) null else {
-                    { StepBell(job.title, dings) { bells.change(meal, bellFor, today, it) } }
-                },
-                changed = job.keys.any { it in changed },
-                label = {
-                    if (bells != null && dings) SoftText("Dings ${bells.before} before")
-                    OvenLabel(plan, job)
-                    offers.filter { offer -> offer.from.any { it in job.keys } }.forEach { timer(it, Modifier) }
-                },
-                timeEditor = if (timing !in job.keys) null else {
-                    {
-                        RealTime(
-                            minuteOfDay = (plan.serve - job.before).mod(24 * 60),
-                            logged = job.logged,
-                            onLog = { acting(job); changed = job.keys; timing = null; viewModel.logTime(meal.id, job.keys, it) },
-                            onCancel = { timing = null },
-                        )
-                    }
-                },
-            )
-        }
-        item {
+        items(shown.jobs.take(shown.servedAt), key = { it.id }) { step(it) }
+        item(SERVE_ROW) {
             StepRow("Serve up", "", meal.ticks[SERVE_KEY] == true, { viewModel.tick(meal.id, listOf(SERVE_KEY), it) }, clockTime(plan.serve, plan.end))
         }
+        items(shown.jobs.drop(shown.servedAt), key = { it.id }) { step(it) }
         if (leftovers != null) {
             item {
                 StepRow("Chill the leftovers", leftovers, meal.ticks[CHILL_KEY] == true, { viewModel.tick(meal.id, listOf(CHILL_KEY), it) }, "After")
@@ -547,7 +666,7 @@ private fun BeforeYouStart(meal: Meal, plan: MealPlan, viewModel: PlannerViewMod
                 "With the times you’ve entered, dinner will be ready at about ${clockTime(plan.serve, plan.end)}, ${plan.late} min late.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Button(onClick = { viewModel.setServe(meal.id, clockTime(serve, 0)) }) { Text("Move serving to ${clockTime(serve, 0)}") }
+            Button(onClick = { viewModel.setServe(meal.id, clockTime(serve, 0), keepMoves = true) }) { Text("Move serving to ${clockTime(serve, 0)}") }
         }
     }
 }
@@ -587,6 +706,16 @@ private fun StepRow(
     onSkip: ((Boolean) -> Unit)? = null,
     bell: (@Composable () -> Unit)? = null,
     onChange: (() -> Unit)? = null,
+    /** Opens [timeEditor] to choose when to do it, for someone who can't drag. */
+    onPlan: (() -> Unit)? = null,
+    /** Set while it's being dragged: how far to draw it from its place in the list. */
+    held: (() -> Float)? = null,
+    /** It's moving because another step of the same food is. */
+    along: Boolean = false,
+    /** Says that it's moving, or has moved. */
+    mark: String? = null,
+    onUndo: (() -> Unit)? = null,
+    note: @Composable () -> Unit = {},
 ) {
     // Softer than the card at the top, which leads. "Next" is only outlined.
     val marked = when (status) {
@@ -595,8 +724,17 @@ private fun StepRow(
         null -> Modifier
     }
     // Thicker than "Next", and it has words too
-    val ring = if (changed) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium) else Modifier
-    Column {
+    val primary = MaterialTheme.colorScheme.primary
+    val ring = when {
+        held != null || changed -> Modifier.border(3.dp, primary, MaterialTheme.shapes.medium)
+        along -> Modifier.dashedBorder(primary)
+        else -> Modifier
+    }
+    val lifted = if (held == null) Modifier else {
+        Modifier.zIndex(1f).graphicsLayer { translationY = held() }.shadow(12.dp, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.medium)
+    }
+    Column(lifted) {
         Column(marked.then(ring)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
                 Checkbox(done, onTick, Modifier.semantics { contentDescription = title })
@@ -608,6 +746,7 @@ private fun StepRow(
                         Modifier.width(76.dp).heightIn(min = 48.dp).semantics {
                             contentDescription = "$time, $title. Enter the real time"
                             stateDescription = if (timeEditor != null) "Open" else "Closed"
+                            if (onPlan != null) customActions = listOf(CustomAccessibilityAction("Choose when to do it") { onPlan(); true })
                         },
                         contentPadding = PaddingValues(4.dp),
                     ) {
@@ -615,7 +754,7 @@ private fun StepRow(
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, bottom = 8.dp, end = 12.dp), Arrangement.spacedBy(2.dp)) {
-                    if (changed) {
+                    if (mark != null) MoveMark(mark) else if (changed) {
                         Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(Dimens.line), Alignment.CenterVertically) {
                             Icon(Icons.Filled.Edit, contentDescription = null, Modifier.size(16.dp))
                             Text("Last changed", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -643,6 +782,9 @@ private fun StepRow(
                                 Modifier.semantics { contentDescription = if (skipped) "Undo skipping $title" else "Skip $title" },
                             ) { Text(if (skipped) "Undo" else "Skip") }
                         }
+                        if (onUndo != null) {
+                            TextButton(onUndo, Modifier.semantics { contentDescription = "Undo moving $title" }) { Text("Undo") }
+                        }
                         if (onChange != null && !done) {
                             TextButton(onChange, Modifier.semantics { contentDescription = "Change $title" }) { Text("Change") }
                         }
@@ -650,7 +792,16 @@ private fun StepRow(
                 }
             }
             timeEditor?.invoke()
+            note()
         }
         HorizontalDivider()
     }
+}
+
+private fun Modifier.dashedBorder(colour: Color) = drawBehind {
+    val width = 2.dp.toPx()
+    drawRoundRect(
+        colour, Offset(width / 2, width / 2), Size(size.width - width, size.height - width), CornerRadius(16.dp.toPx()),
+        Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))),
+    )
 }

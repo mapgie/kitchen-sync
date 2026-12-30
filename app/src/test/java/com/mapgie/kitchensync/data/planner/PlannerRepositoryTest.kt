@@ -299,4 +299,39 @@ class PlannerRepositoryTest {
         repository.removeOneOff("tea", data().meals.single().oneOffs.single())
         assertEquals(200.0, oven().temp)
     }
+
+    private fun moves() = data().meals.single().moves
+
+    @Test
+    fun `moving a food only shares its new time, and undoing leaves other moves alone`() = runBlocking {
+        dao.upsert(listOf(PlannerDoc("meals", "tea", """{"id":"tea","name":"Tea","serve":"18:00"}""")))
+        repository.moveFoods("tea", mapOf("gravy" to 1070))
+        assertEquals("""{"moves":{"gravy":1070}}""", (pending("tea") as PendingChange.Patch).data.toString())
+
+        repository.moveFoods("tea", mapOf("peas" to 1060))
+        repository.moveFoods("tea", mapOf("gravy" to null))
+        assertEquals(mapOf("peas" to 1060), moves())
+    }
+
+    @Test
+    fun `moved food goes with the rest when serving changes, unless serving is waiting for it`() = runBlocking {
+        repository.addMeal(Meal("tea", "Tea", serve = "18:00"))
+        repository.moveFoods("tea", mapOf("gravy" to 1070))
+        repository.setServe("tea", "18:15")
+        assertEquals(mapOf("gravy" to 1085), moves())
+        repository.setServe("tea", "18:30", keepMoves = true)
+        assertEquals(mapOf("gravy" to 1085), moves())
+    }
+
+    @Test
+    fun `moved food stays moved when the meal is changed, and not when it's started again`() = runBlocking {
+        repository.addMeal(Meal("tea", "Tea", serve = "18:00"))
+        repository.moveFoods("tea", mapOf("gravy" to 1070))
+        repository.updateMealPlan(Meal("tea", "Late tea", serve = "18:00"))
+        assertEquals(mapOf("gravy" to 1070), moves())
+        repository.updateMealPlan(Meal("tea", "Late tea", serve = "18:10"))
+        assertEquals(mapOf("gravy" to 1080), moves())
+        repository.restart(data().meals.single())
+        assertEquals(emptyMap<String, Int>(), moves())
+    }
 }

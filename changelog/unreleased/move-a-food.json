@@ -1,0 +1,10 @@
+{
+  "bump": "minor",
+  "added": [
+    "Do a food later or sooner while cooking: press and hold one of its steps on Cook and drag it. Its other steps go with it, other foods stay where they are, and Undo is beside it",
+    "Tapping a step's time now asks \"I did this at\" or \"I'll do this at\". The second moves the food without dragging"
+  ],
+  "changed": [
+    "Food that will be ready after serving is listed after \"Serve up\", and Cook keeps going until it's done"
+  ]
+}

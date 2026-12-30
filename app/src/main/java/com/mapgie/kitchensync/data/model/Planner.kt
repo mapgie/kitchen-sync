@@ -148,9 +148,14 @@ data class Meal(
     val tags: List<String> = emptyList(),
     /** Steps added for this one cook of it. */
     val oneOffs: List<OneOff> = emptyList(),
+    /**
+     * Foods someone chose a time for, by id, to the minute of the day each goes in. The rest of its steps go with it and
+     * no other food moves. Kept once it has gone in, or the others would be planned around it after all.
+     */
+    val moves: Map<String, Int> = emptyMap(),
 ) {
     /** The same plan with nothing done yet, for cooking it another day. One-off steps were only for that day. */
-    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0, oneOffs = emptyList())
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0, oneOffs = emptyList(), moves = emptyMap())
 
     /** The same meal when the kitchen's list changes. [now] gives an appliance's new place, or null when it has gone. */
     fun withAppliancesMoved(now: (Int) -> Int?) = copy(
