@@ -3,7 +3,7 @@ name: Release
 # Actions > Release > Run workflow. Turns the changelog fragments into the next
 # version, then publishes an APK signed with the key in the RELEASE_* secrets.
 # It stops rather than publish one signed with the public debug key: see
-# "Releases" in README.md.
+# "Releases" in docs/DEVELOPING.md.
 on:
   workflow_dispatch:
 
