@@ -76,8 +76,17 @@ class ProgressTest {
     @Test
     fun `it says when to serve, even if everything was ticked early`() {
         assertEquals("Everything’s done. Serve up in 5 min.", at(17, 55, heat, pie, peas, out).note)
-        assertEquals("Everything’s done. Serve up.", at(18, 0, heat, pie, peas, out).note)
         assertEquals("Serving time was 18:00.", at(21, 0).note)
+    }
+
+    @Test
+    fun `once a meal is ready and every step is done, there's nothing left to say`() {
+        listOf(at(18, 0, heat, pie, peas, out), at(18, 1, heat, pie, peas, out)).forEach {
+            assertNull(it.note)
+            assertNull(it.main)
+            assertTrue(it.served)
+        }
+        assertEquals("Serving time was 18:00.", at(18, 1, heat).note)
     }
 
     @Test

@@ -4,5 +4,8 @@
     "When a meal is ready, Cook asks how it was. Give it up to 5 stars, add a photo, or choose Not now",
     "Past meals show their stars and photo. Open one to add or change them",
     "Make a meal again and it shows the stars it got last time"
+  ],
+  "changed": [
+    "Once every step is done and it's time to eat, Cook no longer says \"Everything's done. Serve up.\""
   ]
 }

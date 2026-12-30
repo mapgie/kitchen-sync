@@ -585,6 +585,11 @@ private fun WhatNow(
     val canStart = progress.left == null || progress.left != begins && plan.jobs.none { it.logged }
     val scheme = MaterialTheme.colorScheme
     val panel = LocalChartColors.current.panel
+    if (progress.note == null && progress.main == null && rate == null && offers.isEmpty()) {
+        // A finished meal that's been rated, or won't be. It can still be cooked again.
+        if (canStart) startNow(Modifier, LocalChartColors.current.accent)
+        return
+    }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(panel, scheme.onSurface)) {
         progress.note?.let {
             Text(it, Modifier.padding(Dimens.card).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
@@ -633,8 +638,9 @@ private fun WhatNow(
             }
         }
         rate?.let {
-            HorizontalDivider(Modifier.padding(horizontal = Dimens.card))
+            if (progress.note != null) HorizontalDivider(Modifier.padding(horizontal = Dimens.card))
             it()
+            if (progress.note == null && canStart) startNow(Modifier.padding(start = Dimens.card, bottom = Dimens.card), scheme.primary)
         }
         // For the step just ticked, which has gone from the card
         offers.forEach {

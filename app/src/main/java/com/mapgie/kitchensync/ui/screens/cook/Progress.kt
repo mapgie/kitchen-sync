@@ -28,7 +28,7 @@ internal data class Progress(
     val main: Moment? = null,
     /** What follows [main]. */
     val then: Moment? = null,
-    /** Said instead when there's no job to show. */
+    /** Said instead when there's no job to show. Null too once a meal is finished, when there's nothing left to say. */
     val note: String? = null,
     /** The food is ready, so there's time to say how it was. */
     val served: Boolean = false,
@@ -57,7 +57,7 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
     val cooked = meal.isDone(SERVE_KEY) || plan.jobs.any { job -> job.keys.any(meal::isDone) }
     if (plan.jobs.isEmpty()) return Progress(left, note = "Add some foods to this meal.")
     if (left == null) {
-        if (meal.day() == today && minute > plan.serve) return Progress(null, note = "Serving time was ${meal.serve}.", served = cooked)
+        if (meal.day() == today && minute > plan.serve) return Progress(null, note = "Serving time was ${meal.serve}.".takeIf { jobs.isEmpty() || jobs.any(::undone) }, served = cooked)
         val coming = together(jobs)
         if (coming.isEmpty()) return Progress(null, note = "Every step is skipped.")
         val starts = serve?.minusMinutes(coming[0].first.toLong())?.toLocalDate()
@@ -86,7 +86,7 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
         )
         // Someone who ticks ahead of time still has to wait for the food
         left > maxOf(plan.end, 0) -> Progress(left, note = "Everything’s done. Serve up in ${wait(left - maxOf(plan.end, 0))}.")
-        else -> Progress(left, note = "Everything’s done. Serve up.", served = cooked)
+        else -> Progress(left, served = cooked)
     }
 }
 

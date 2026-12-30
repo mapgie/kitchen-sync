@@ -59,7 +59,7 @@ import java.time.LocalTime
 
 private const val ONE_RATING = "A meal has one rating for the whole kitchen. Either phone can change it, and the latest counts."
 private const val OWN_PHOTOS = "Photos of meals stay on the phone that added them. They're never shared, and aren't in a saved copy."
-private const val EASY_TO_SKIP = "Cook asks for stars and a photo under Serve up. Nothing pops up, either can be left out, and Not now puts them away."
+private const val EASY_TO_SKIP = "Cook asks for stars and a photo once a meal is ready, with no message above them. Nothing pops up, either can be left out, and Not now puts them away."
 private const val LAST_TIME = "A meal that's made again shows the stars it got last time."
 
 @RunWith(RobolectricTestRunner::class)
@@ -114,6 +114,7 @@ class MealRatingTest {
         showCook { Rating(notNow) { notNow = it } }
         screen.onNodeWithText("How was it?").assertIsDisplayed()
         screen.onNodeWithText("Add a photo").assertIsDisplayed()
+        screen.onNodeWithText("Everything’s done", substring = true).assertDoesNotExist()
         screen.onNodeWithText("Not now").performClick()
         screen.onNodeWithText("How was it?").assertDoesNotExist()
         assertEquals("now", notNow)

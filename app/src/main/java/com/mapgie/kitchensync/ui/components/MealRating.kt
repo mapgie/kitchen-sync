@@ -119,14 +119,15 @@ fun SavedPhoto(photo: MealPhoto, name: String, across: Dp, modifier: Modifier) {
     }
 }
 
-/** Under "Serve up" on Cook. Everything in it can be left alone, or done later from the meal. */
+/** At the top of Cook once a meal is ready, where what to do next was. Everything in it can be left alone, or done later from the meal. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RateWhenServed(meal: Meal, viewModel: PlannerViewModel, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
     val photo = viewModel.photoOf(meal)
     if (photo == null) {
         Column(modifier.fillMaxWidth()) {
-            Question()
+            // Read out, as it's what says that the last step is done
+            Question(Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             StarPicker(meal.stars) { viewModel.setStars(meal.id, it) }
             PhotoButton(meal, viewModel, hasPhoto = false) { if (meal.stars == 0) TextButton(onNotNow) { Text("Not now") } }
         }
@@ -157,7 +158,7 @@ fun RateOnView(meal: Meal, viewModel: PlannerViewModel) {
 }
 
 @Composable
-private fun Question() = Text("How was it?", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+private fun Question(modifier: Modifier = Modifier) = Text("How was it?", modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 
 /** Adds a photo from the camera or the phone's own, or changes the one there is. Neither needs a permission: another app does the asking. */
 @OptIn(ExperimentalLayoutApi::class)
