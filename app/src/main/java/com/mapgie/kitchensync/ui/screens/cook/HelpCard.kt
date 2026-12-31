@@ -43,7 +43,7 @@ fun HelpCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
         ) {
             Column(Modifier.padding(start = Dimens.card, end = Dimens.card, top = Dimens.cardGap, bottom = Dimens.line)) {
                 Text("There’s a Help section now", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text("Timers, swipes, changing a step’s time and more. It’s at the top of Settings.")
+                Text("Timers, changing the plan, cooking together and more. It’s at the top of Settings.")
                 Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(Dimens.related)) {
                     TextButton(onOpen) { Text("Open Help") }
                     TextButton(onDismiss, Modifier.semantics { contentDescription = "Dismiss the note about Help" }) { Text("Dismiss") }

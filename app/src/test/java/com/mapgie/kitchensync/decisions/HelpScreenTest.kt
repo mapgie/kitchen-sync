@@ -21,7 +21,10 @@ import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
-import com.mapgie.kitchensync.ui.planner.HelpPage
+import com.mapgie.kitchensync.ui.planner.FirstLook
+import com.mapgie.kitchensync.ui.planner.HelpFix
+import com.mapgie.kitchensync.ui.planner.HelpTopic
+import com.mapgie.kitchensync.ui.planner.TimelineNumber
 import com.mapgie.kitchensync.ui.screens.cook.isCooking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -40,7 +43,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-private const val START_PAGE = "Someone new is shown one page on how the app works, once, and the same page is in Settings under Help."
+private const val FIRST_LOOK = "Someone new is shown three light pages on what the app does for them, once, and can skip them."
+private const val FIXES = "Putting something right is kept apart from learning to make the most of the app."
+private const val MAKE_THE_MOST = "Make the most of it"
 private const val CARD = "Someone who had the app before Help is told about it once on Cook, but never while a meal is under way."
 
 /** Opens the app itself. */
@@ -97,20 +102,33 @@ class HelpScreenTest {
     }
 
     @Test
-    @Decision(START_PAGE)
-    fun `a new user sees how it works after the welcome, and not again`() {
+    @Decision(FIRST_LOOK)
+    fun `a new user sees what the app does for them after the welcome, a page at a time, and not again`() {
         tap("Skip for now")
-        waitFor("How it works")
-        HelpPage.HOW_IT_WORKS.points.forEach { app.onNodeWithText(it.title).performScrollTo().assertIsDisplayed() }
-        tap("Got it")
+        FirstLook.entries.forEach { page ->
+            waitFor(page.title)
+            app.onNodeWithText(page.title).assertIsDisplayed()
+            page.points.forEach { app.onNodeWithText(it.title).performScrollTo().assertIsDisplayed() }
+            if (page != FirstLook.entries.last()) tap("Next")
+            app.waitForIdle()
+        }
+        goBack()
+        app.waitUntil(10_000) { app.onAllNodesWithText("Next").fetchSemanticsNodes().isNotEmpty() }
+        tap("Next")
+        tap("Let’s cook")
         waitFor("Three steps to your first meal")
         assertEquals(HelpIntro.DONE, intro)
         app.onAllNodesWithText("There’s a Help section now").assertCountEquals(0)
+    }
 
-        tap("Settings")
-        tap("How to use Kitchen Sync")
-        tap("How it works")
-        HelpPage.HOW_IT_WORKS.points.forEach { app.onNodeWithText(it.title).performScrollTo().assertIsDisplayed() }
+    @Test
+    @Decision(FIRST_LOOK)
+    fun `the first pages can be skipped`() {
+        tap("Skip for now")
+        waitFor(FirstLook.TOGETHER.title)
+        tap("Skip")
+        waitFor("Three steps to your first meal")
+        waitForIntro(HelpIntro.DONE)
     }
 
     @Test
@@ -118,7 +136,7 @@ class HelpScreenTest {
     fun `the card on Cook opens Help, Back returns to Cook, and the card has gone`() {
         useItAlready()
         tap("Open Help")
-        waitFor("Start here")
+        waitFor(MAKE_THE_MOST)
         goBack()
         waitFor("Dinner")
         waitForIntro(HelpIntro.DONE)
@@ -146,18 +164,41 @@ class HelpScreenTest {
     }
 
     @Test
-    fun `every Help page opens, and Back returns to the list and then to Settings`() {
+    @Decision(FIXES)
+    fun `everything in Help opens and closes, and fixes are on a page of their own`() {
         useItAlready()
         tap("Settings")
         tap("How to use Kitchen Sync")
-        waitFor("Start here")
-        HelpPage.entries.forEach { page ->
-            app.onNode(hasText(page.about) and hasClickAction()).performScrollTo().performClick()
-            app.onNodeWithText(page.points.last().title).performScrollTo().assertIsDisplayed()
-            goBack()
-            waitFor("Start here")
+        waitFor(MAKE_THE_MOST)
+        HelpTopic.entries.forEach { topic ->
+            app.onAllNodesWithText(topic.points.last().text.plain()).assertCountEquals(0)
+            app.onNode(hasText(topic.about) and hasClickAction()).performScrollTo().performClick()
+            app.onNodeWithText(topic.points.last().text.plain()).performScrollTo().assertIsDisplayed()
+            app.onNode(hasText(topic.about) and hasClickAction()).performScrollTo().performClick()
+            app.onAllNodesWithText(topic.points.last().text.plain()).assertCountEquals(0)
         }
+        HelpFix.entries.forEach { app.onAllNodesWithText(it.title).assertCountEquals(0) }
+
+        app.onNode(hasText("Something not working?") and hasClickAction()).performScrollTo().performClick()
+        HelpFix.entries.forEach { fix ->
+            app.onNode(hasText(fix.title) and hasClickAction()).performScrollTo().performClick()
+            app.onNodeWithText(fix.lines.last().plain()).performScrollTo().assertIsDisplayed()
+        }
+        goBack()
+        waitFor(MAKE_THE_MOST)
         goBack()
         waitFor("How to use Kitchen Sync")
     }
+
+    @Test
+    fun `examples in Help are only pictures, with nothing in them to tap or read out`() {
+        useItAlready()
+        tap("Open Help")
+        waitFor(MAKE_THE_MOST)
+        HelpTopic.entries.forEach { app.onNode(hasText(it.about) and hasClickAction()).performScrollTo().performClick() }
+        listOf("Set timer", "Undo", "Potatoes into the oven", "Tap a coloured section to see its times.").forEach { app.onAllNodesWithText(it).assertCountEquals(0) }
+        TimelineNumber.entries.forEach { app.onNodeWithContentDescription(it.spoken).performScrollTo().assertIsDisplayed() }
+    }
+
+    private fun String.plain() = replace("**", "")
 }

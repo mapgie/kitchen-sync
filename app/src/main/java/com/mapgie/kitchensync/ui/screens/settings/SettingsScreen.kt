@@ -156,7 +156,7 @@ private fun SettingsMainList(
             SettingsGroup("Help") {
                 SettingsNavItem(
                     title    = "How to use Kitchen Sync",
-                    subtitle = "A page on each part of the app",
+                    subtitle = "Make the most of it, and quick fixes",
                     icon     = Icons.AutoMirrored.Filled.HelpOutline,
                     onClick  = onHelp,
                 )

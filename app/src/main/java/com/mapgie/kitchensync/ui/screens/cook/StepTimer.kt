@@ -58,7 +58,11 @@ internal fun StepTimer(
                     offer.remaining(now)?.let { OutlinedButton({ set(offer.rest()) }) { Text("Time remaining: $it min") } }
                     TextButton({ choosing = false }) { Text("Not now") }
                 }
-                else -> OutlinedButton({ choosing = true }, Modifier.semantics { contentDescription = "Set timer for ${offer.title}" }) { Text("Set timer") }
+                else -> OutlinedButton(
+                    // One tap, unless there are two lengths to choose from
+                    { if (offer.remaining(now) == null) set(offer.full(Instant.now())) else choosing = true },
+                    Modifier.semantics { contentDescription = "Set timer for ${offer.title}" },
+                ) { Text("Set timer") }
             }
         }
         running?.let(otherPhone)?.let { SoftText(it) }

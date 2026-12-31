@@ -397,7 +397,7 @@ private fun CookPlan(
     }
 }
 
-private enum class StepStatus(val text: String) { NOW("Now"), NEXT("Next") }
+internal enum class StepStatus(val text: String) { NOW("Now"), NEXT("Next") }
 
 /** Marks the same jobs in the list as the top of the screen does. Nothing is next until cooking starts. */
 private fun Progress.statusOf(job: PlanJob): StepStatus? {
@@ -473,7 +473,7 @@ private fun Deck(
                 onSkip = { jobs -> viewModel.skip(meal.id, jobs.flatMap { it.keys }, true) },
                 onDone = { jobs -> viewModel.tick(meal.id, jobs.flatMap { it.keys }, true) },
             )
-            PlanChart(plan, progress.left, selected, onSelect)
+            PlanChart(plan, progress.left, selected, onSelect = onSelect)
         }
     }
 }
@@ -561,7 +561,7 @@ private fun LabelledTime(label: String, time: String) {
 /** The answer to "what do I do?": the job for now, or the one coming up, with what follows it underneath. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WhatNow(
+internal fun WhatNow(
     plan: MealPlan,
     begins: Int?,
     progress: Progress,
@@ -690,7 +690,7 @@ private fun HowMuch(data: PlannerData, meal: Meal, plan: MealPlan, today: LocalD
 
 /** One thing to do. With [onTime], the time can be tapped to enter the real one in [timeEditor]. */
 @Composable
-private fun StepRow(
+internal fun StepRow(
     title: String,
     detail: String,
     done: Boolean,

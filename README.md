@@ -112,7 +112,7 @@ The first meal takes the longest, because the app has no foods in it yet. They'r
 4. **Cook.** The **Cook** screen takes it from there.
 
 - **[The full guide](docs/GUIDE.md)** covers everything: shared ovens, timers, tags, moving a food and more.
-  The app has the same help in **Settings > Help**.
+  In the app, **Settings > Help** has the short version.
 - **[Share it with another phone](supabase/README.md)** walks you through setting up your free database, once.
 
 ## If it saves your dinner
