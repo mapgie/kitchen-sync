@@ -1,0 +1,10 @@
+{
+  "bump": "minor",
+  "added": [
+    "New users see three short pages on what the app does for them, and can skip them"
+  ],
+  "changed": [
+    "Help is much shorter. It shows how to make the most of the app, with examples, and has quick fixes on a page of their own",
+    "Set timer starts the timer with one tap, unless there's a choice between the full time and the time remaining"
+  ]
+}

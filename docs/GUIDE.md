@@ -11,8 +11,8 @@ The [main page](../README.md) says what the app is for and how to install it. Th
 
 ## Cook your first meal
 
-The app explains itself as well. You see **How it works** once after the welcome, and **Settings > Help**
-has that and a page on each part of the app.
+The app explains itself as well. After the welcome, three short pages show what it does for you, and
+**Settings > Help** has how to make the most of it, with quick fixes on a page of their own.
 
 The app has no foods in it yet, so the first meal takes the longest. Foods are saved for
 next time. **Cook** lists the three steps to get there, and ticks each one off.
@@ -120,7 +120,8 @@ heating its oven if it's the first food in. Other foods and serving time stay wh
 ## Timers
 
 Nothing rings unless you set it. When you tick off a step with a wait of 5 minutes or more after
-it, **Set timer** appears until you tick off the step it's for. Choose the whole wait or the time
+it, **Set timer** appears until you tick off the step it's for. One tap starts it. If a few minutes have
+passed since the step, it asks whether you want the whole wait or the time
 remaining. Short steps that lead straight on to more cooking, such as searing before the oven,
 don't offer one. Food with something to do part-way, such as a turn, also offers one for its whole cooking time.
 Each step only ever has one timer. While the one for the end of cooking is running, turning the food doesn't ask for another.

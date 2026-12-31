@@ -67,8 +67,8 @@ import com.mapgie.kitchensync.ui.screens.cook.isCooking
 import com.mapgie.kitchensync.ui.screens.cook.StepBells
 import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
 import com.mapgie.kitchensync.ui.screens.foods.FoodsScreen
+import com.mapgie.kitchensync.ui.screens.help.FirstLookScreen
 import com.mapgie.kitchensync.ui.screens.help.HelpScreen
-import com.mapgie.kitchensync.ui.screens.help.HowItWorksScreen
 import com.mapgie.kitchensync.ui.screens.licenses.LicensesScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealEditScreen
 import com.mapgie.kitchensync.ui.screens.meals.MealViewScreen
@@ -173,7 +173,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
         return
     }
     if (data != null && welcome == false && saved?.helpIntro == HelpIntro.PAGE) {
-        HowItWorksScreen(onDone = { setHelpIntro(HelpIntro.DONE) })
+        FirstLookScreen(onDone = { setHelpIntro(HelpIntro.DONE) })
         return
     }
     val navController = rememberNavController()

@@ -68,7 +68,7 @@ class WelcomeTest {
         app.onAllNodesWithText("Microwave").assertCountEquals(0)
         app.onNodeWithText("Save kitchen").performClick()
 
-        tap("Got it")
+        tap("Skip")
         waitFor("Three steps to your first meal")
         app.onNodeWithText("Oven, Hob. Cooking for 2.").assertIsDisplayed()
         app.onNodeWithText("Add a food").assertIsDisplayed()
@@ -81,7 +81,7 @@ class WelcomeTest {
     @Decision(PROMPTED)
     fun `skipping it is remembered, and the kitchen is still there to set up on Cook`() {
         tap("Skip for now")
-        tap("Got it")
+        tap("Skip")
         waitFor("Three steps to your first meal")
         assertTrue(runBlocking { application.preferencesStore.preferences.first().welcomed })
         assertTrue("Skipping saves no kitchen", saved.nothingSaved)
@@ -109,7 +109,7 @@ class WelcomeTest {
     @Test
     fun `Foods and Meals say how to start while they're empty`() {
         tap("Skip for now")
-        tap("Got it")
+        tap("Skip")
         tap("Meals")
         waitFor("Your meals will show up here")
         tap("Foods")

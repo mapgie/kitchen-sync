@@ -1,43 +1,35 @@
 package com.mapgie.kitchensync.ui.screens.help
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Accessibility
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Kitchen
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.SoupKitchen
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Update
-import androidx.compose.material.icons.filled.ViewTimeline
-import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,162 +40,142 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.mapgie.kitchensync.permission.PermissionHelper
-import com.mapgie.kitchensync.ui.planner.HelpGroup
-import com.mapgie.kitchensync.ui.planner.HelpPage
+import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.planner.HelpFix
 import com.mapgie.kitchensync.ui.planner.HelpPoint
-import com.mapgie.kitchensync.ui.planner.HelpSample
-import com.mapgie.kitchensync.ui.screens.settings.SettingsGroup
+import com.mapgie.kitchensync.ui.planner.HelpTopic
 import com.mapgie.kitchensync.ui.screens.settings.SettingsNavItem
 import com.mapgie.kitchensync.ui.screens.settings.renderInlineMarkdown
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
-import com.mapgie.kitchensync.ui.theme.PillShape
 
-private val HelpPage.icon
+private val HelpTopic.icon
     get() = when (this) {
-        HelpPage.HOW_IT_WORKS -> Icons.Filled.Lightbulb
-        HelpPage.COOKING -> Icons.Filled.SoupKitchen
-        HelpPage.CHANGES -> Icons.Filled.Update
-        HelpPage.TIMERS -> Icons.Filled.Timer
-        HelpPage.TIMELINE -> Icons.Filled.ViewTimeline
-        HelpPage.OVENS -> Icons.Filled.Kitchen
-        HelpPage.FOODS -> Icons.Filled.Restaurant
-        HelpPage.PLANNING -> Icons.Filled.CalendarMonth
-        HelpPage.MEALS -> Icons.Filled.Search
-        HelpPage.SHARING -> Icons.Filled.Sync
-        HelpPage.SEEING -> Icons.Filled.Accessibility
+        HelpTopic.SET_UP -> Icons.Filled.Kitchen
+        HelpTopic.TOGETHER -> Icons.Filled.SoupKitchen
+        HelpTopic.NEVER_MISS -> Icons.Filled.NotificationsActive
+        HelpTopic.CHANGE -> Icons.Filled.Update
+        HelpTopic.AGAIN -> Icons.Filled.Replay
+        HelpTopic.PHONES -> Icons.Filled.Sync
     }
 
-/** Settings > Help: the list of pages, and each page. */
+private const val FIXES = "Something not working?"
+
+/** Settings > Help: how to make the most of the app, and a page of its own for putting things right. */
 @Composable
 fun HelpScreen(onBack: () -> Unit) {
-    var page by rememberSaveable { mutableStateOf<HelpPage?>(null) }
-    // Kept here so that the list is where it was left when someone comes back to it
-    val list = rememberScrollState()
-    BackHandler(enabled = page != null) { page = null }
-    val open = page
-    Scaffold(topBar = { Title(open?.title ?: "Help", onBack = { if (open == null) onBack() else page = null }) }) { padding ->
-        if (open == null) {
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(list).padding(vertical = Dimens.page), Arrangement.spacedBy(Dimens.section)) {
-                HelpGroup.entries.forEach { group ->
-                    SettingsGroup(group.title) {
-                        HelpPage.entries.filter { it.group == group }.forEach { SettingsNavItem(it.title, it.about, it.icon, onClick = { page = it }) }
+    var fixing by rememberSaveable { mutableStateOf(false) }
+    // Kept here so that the first page is as it was left when someone comes back to it
+    var open by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val scroll = rememberScrollState()
+    BackHandler(enabled = fixing) { fixing = false }
+    Scaffold(topBar = { Title(if (fixing) FIXES else "Help", onBack = { if (fixing) fixing = false else onBack() }) }) { padding ->
+        val page = Modifier.fillMaxSize().padding(padding)
+        if (fixing) {
+            var openFixes by rememberSaveable { mutableStateOf(emptyList<String>()) }
+            Column(page.verticalScroll(rememberScrollState()).padding(vertical = Dimens.related)) {
+                HelpFix.entries.forEach { fix ->
+                    Opens(fix.title, fix.name in openFixes, { openFixes = openFixes.toggled(fix.name) }) {
+                        fix.lines.forEachIndexed { at, line ->
+                            Words(line)
+                            if (at == 0) fix.button?.let { Sample(it) }
+                        }
                     }
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) { Points(open.points) }
+            Column(page.verticalScroll(scroll).padding(top = 20.dp, bottom = Dimens.section)) {
+                Text(
+                    "Make the most of it", Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related).semantics { heading() },
+                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge,
+                )
+                HelpTopic.entries.forEach { topic ->
+                    Opens(topic.title, topic.name in open, { open = open.toggled(topic.name) }, topic.about, topic.icon) {
+                        topic.points.forEach { Point(it) }
+                        topic.important?.let { Important(it) }
+                    }
+                }
+                AppCard(Modifier.padding(horizontal = Dimens.page).padding(top = 28.dp)) {
+                    SettingsNavItem(FIXES, "Quick fixes, such as a timer that didn’t ring", Icons.Filled.Build, onClick = { fixing = true })
+                }
+            }
         }
     }
 }
 
-/** What new users see once, before anything else: [HelpPage.HOW_IT_WORKS], and where to find it again. */
-@Composable
-fun HowItWorksScreen(onDone: () -> Unit) {
-    val page = HelpPage.HOW_IT_WORKS
-    Scaffold(
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Button(onDone, Modifier.fillMaxWidth().navigationBarsPadding().padding(Dimens.page).heightIn(min = 52.dp)) { Text("Got it") }
-            }
-        },
-    ) { padding ->
-        // The title scrolls too, as large text would leave little room under it
-        Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).verticalScroll(rememberScrollState())) {
-            Title(page.title, intro = "Four things to know before you cook. The rest can wait.")
-            Points(page.points + HelpPoint("Read this again any time", "It’s in Settings, under Help, with a page on each part of the app."))
-        }
-    }
-}
+private fun List<String>.toggled(name: String) = if (name in this) this - name else this + name
 
 /** On the coloured band, like every other title, but on as many lines as it needs. */
 @Composable
-private fun Title(title: String, intro: String? = null, onBack: (() -> Unit)? = null) {
+private fun Title(title: String, onBack: () -> Unit) {
     val colours = LocalChartColors.current
     Surface(color = colours.deck, contentColor = colours.onDeck) {
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(start = if (onBack == null) Dimens.page else Dimens.line, end = Dimens.page).padding(vertical = Dimens.related),
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = Dimens.line, end = Dimens.page).padding(vertical = Dimens.related),
             Arrangement.spacedBy(Dimens.related),
             Alignment.CenterVertically,
         ) {
-            onBack?.let { IconButton(it, Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
-            Column(Modifier.weight(1f).padding(vertical = Dimens.related), Arrangement.spacedBy(Dimens.line)) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                intro?.let { Text(it) }
-            }
+            IconButton(onBack, Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            Text(title, Modifier.weight(1f).padding(vertical = Dimens.related).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         }
     }
 }
 
+/** A title that opens and closes what's under it. */
 @Composable
-private fun Points(points: List<HelpPoint>) {
-    Column(Modifier.fillMaxWidth().padding(Dimens.page), Arrangement.spacedBy(20.dp)) {
-        points.forEach { point ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(point.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text(renderInlineMarkdown(point.text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                point.sample?.let { Sample(it) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Sample(sample: HelpSample) {
-    if (sample == HelpSample.NOTIFICATIONS) {
-        val context = LocalContext.current
-        OutlinedButton({ context.startActivity(PermissionHelper.notificationSettingsIntent(context)) }) { Text("Open notification settings") }
-        return
-    }
-    // Only pictures. The words above say the same, so they aren't read out
-    Box(Modifier.clearAndSetSemantics {}) {
-        when (sample) {
-            HelpSample.TICKED -> SampleStep("17:05", "Roast potatoes into the oven", done = true)
-            HelpSample.TO_TICK -> SampleStep("17:05", "Roast potatoes into the oven")
-            HelpSample.SKIP -> SampleStep("17:35", "Roast potatoes: turn") { Text("Skip", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
-            HelpSample.SET_TIMER -> SampleButton("Set timer")
-            HelpSample.TIMER_ON_STEP -> SampleStep("17:05", "Roast potatoes into the oven", done = true, below = { SampleButton("Set timer") })
-            HelpSample.BELL -> SampleStep("16:40", "Preheat the oven to 200°C") {
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shape = CircleShape) {
-                    Icon(Icons.Filled.NotificationsActive, contentDescription = null, Modifier.padding(6.dp).size(20.dp))
-                }
-            }
-            HelpSample.NOTIFICATIONS -> Unit
-        }
-    }
-}
-
-/** What a step looks like on Cook, but for the frame that shows it's an example. */
-@Composable
-private fun SampleStep(time: String, title: String, done: Boolean = false, below: @Composable ColumnScope.() -> Unit = {}, end: @Composable () -> Unit = {}) {
+private fun Opens(title: String, open: Boolean, onToggle: () -> Unit, about: String? = null, icon: ImageVector? = null, content: @Composable ColumnScope.() -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, scheme.outlineVariant)) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp)) {
-            Icon(
-                if (done) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank, contentDescription = null,
-                tint = if (done) scheme.primary else scheme.onSurfaceVariant,
-            )
-            Text(time, color = scheme.primary, style = MaterialTheme.typography.titleMedium, textDecoration = TextDecoration.Underline)
-            Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, textDecoration = if (done) TextDecoration.LineThrough else null)
-                below()
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .semantics {
+                    role = Role.Button
+                    heading()
+                    stateDescription = if (open) "Open" else "Closed"
+                }
+                .clickable(onClick = onToggle)
+                .heightIn(min = 72.dp).padding(horizontal = Dimens.page, vertical = Dimens.related),
+            Arrangement.spacedBy(16.dp),
+            Alignment.CenterVertically,
+        ) {
+            icon?.let { Icon(it, contentDescription = null, tint = scheme.primary) }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                about?.let { Text(it, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
             }
-            end()
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null, tint = scheme.onSurfaceVariant)
         }
+        if (open) Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.page).padding(top = Dimens.line, bottom = 28.dp), Arrangement.spacedBy(18.dp), content = content)
+        HorizontalDivider(Modifier.padding(horizontal = Dimens.page))
     }
 }
 
-/** Looks like an outlined button, without being one that does nothing. */
 @Composable
-private fun SampleButton(text: String) {
-    Surface(shape = PillShape, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-        Text(text, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+internal fun Point(point: HelpPoint) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
+        Text(point.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Words(point.text)
+        point.sample?.let { Column(Modifier.padding(top = 6.dp)) { Sample(it) } }
+    }
+}
+
+@Composable
+internal fun Words(text: String) {
+    Text(renderInlineMarkdown(text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+}
+
+@Composable
+private fun Important(text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(Icons.Filled.Info, contentDescription = "Important", Modifier.padding(top = 2.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(text, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
     }
 }

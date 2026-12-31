@@ -43,6 +43,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.engine.BarGroup
 import com.mapgie.kitchensync.engine.BarKind
@@ -70,15 +71,19 @@ private val ROW_HEIGHT = 40.dp
 private val BAR_HEIGHT = 22.dp
 private val SHORTEST_PREP = 14.dp
 
+/** A number on the chart, for Help to explain. It goes [aside] of the time [before] serving, on [row]. */
+data class ChartNumber(val number: Int, val row: String, val before: Int, val aside: Dp = 0.dp)
+
 /**
  * What's in each oven and on the hob over time. Tapping a coloured section shows its times below.
  *
  * Each bar has the look chosen in Settings. With "WCAG accessible colours" on, its name is above it too.
  *
  * @param now minutes before serving, for the line showing the time now, or null to leave it off.
+ * @param numbers drawn on top, whatever the size of the text. Only Help has any.
  */
 @Composable
-fun PlanChart(plan: MealPlan, now: Int?, selected: PlanBar?, onSelect: (PlanBar?) -> Unit) {
+fun PlanChart(plan: MealPlan, now: Int?, selected: PlanBar?, numbers: List<ChartNumber> = emptyList(), onSelect: (PlanBar?) -> Unit) {
     val colours = LocalChartColors.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         plan.chartBoxes().forEach { (group, oven, rows) ->
@@ -95,7 +100,7 @@ fun PlanChart(plan: MealPlan, now: Int?, selected: PlanBar?, onSelect: (PlanBar?
                         ?.let { "${it.name}: ${numberText(it.temp)}${degrees(it.fan)}" } ?: "Oven"
                 }
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                rows.forEach { ChartRow(it.name, it.bars, plan, now, selected, onSelect) }
+                rows.forEach { ChartRow(it.name, it.bars, plan, now, selected, numbers.filter { n -> n.row == it.name }, onSelect) }
             }
         }
         TimeAxis(plan)
@@ -135,6 +140,7 @@ internal fun ChartRow(
     plan: MealPlan,
     now: Int?,
     selected: PlanBar?,
+    numbers: List<ChartNumber> = emptyList(),
     onSelect: (PlanBar?) -> Unit,
 ) {
     val colours = LocalChartColors.current
@@ -142,6 +148,7 @@ internal fun ChartRow(
     val look = LocalTimelineLook.current
     val grid = gridTimes(plan)
     val measurer = rememberTextMeasurer()
+    val scheme = MaterialTheme.colorScheme
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colours.onDeck)
     // Room above the bars for their names, which grows with the phone's text size
     val labelHeight = if (beyondColour) measurer.measure(BarKind.PREP.title, labelStyle).size.height else 0
@@ -176,8 +183,17 @@ internal fun ChartRow(
                 drawLine(colours.onDeck, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
             }
             if (beyondColour) drawLabels(bars, plan, measurer, labelStyle, colours.panel, 4.dp.toPx())
+            numbers.forEach { drawNumber(it, Offset(plan.across(it.before) * size.width + it.aside.toPx(), middle), measurer, scheme.primary, scheme.onPrimary) }
         }
     }
+}
+
+/** In a circle that stays the same size, so its number does too. */
+private fun DrawScope.drawNumber(number: ChartNumber, centre: Offset, measurer: TextMeasurer, fill: Color, ink: Color) {
+    drawCircle(ink, 12.dp.toPx(), centre)
+    drawCircle(fill, 10.5.dp.toPx(), centre)
+    val text = measurer.measure("${number.number}", TextStyle(ink, 13.dp.toSp(), FontWeight.Bold))
+    drawText(text, topLeft = centre - Offset(text.size.width / 2f, text.size.height / 2f))
 }
 
 private fun Density.spans(bars: List<PlanBar>, plan: MealPlan, width: Float): List<BarSpan> =
