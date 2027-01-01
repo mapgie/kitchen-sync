@@ -1,6 +1,6 @@
 {
   "bump": "minor",
   "added": [
-    "Bowls: for a recipe you weigh out first, say what goes in each bowl and which cooking step uses it. Cook then says how many bowls you need, lets you tick off each ingredient, and shows the amounts again at the step that uses them"
+    "Bowls: for a recipe you weigh out first, say what goes in each bowl and which cooking step uses it. Cook then says how many bowls you need, lets you tick off each ingredient, and shows the amounts again at the step that uses them. The bowls are drawn like the ones in the app's icon, in your theme's colours, and fill up as you go"
   ]
 }

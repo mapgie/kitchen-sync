@@ -31,12 +31,21 @@ object PlannerColors {
         "copper" to Color(0xFFE3AE86),
         "teal" to Color(0xFF86D3D0),
     )
-
-    private val bowls = listOf("amber", "copper", "lime", "blue", "pink", "teal").map(categories::getValue)
-
-    /** A bowl's colour, by its number from 1. The number is always on it. */
-    fun bowl(number: Int): Color = bowls[(number - 1) % bowls.size]
 }
+
+/**
+ * A bowl's colour, by its number from 1: the theme's own three as bright as the bowls in the app's icon, then
+ * the same three paler. Its number is always on it, and its glaze changes too, so none is known by colour alone.
+ */
+fun ColorScheme.bowl(number: Int): Color {
+    val n = number - 1
+    val (hue, strength) = listOf(tertiary, secondary, primary)[n % 3].toHsl()
+    // A theme without colour has bowls without colour
+    return Color.hsl(hue, if (strength < .08f) 0f else .85f, if (n / 3 % 2 == 0) .76f else .86f)
+}
+
+/** What's behind a bowl and its words: a card, with a little of the bowl's colour in it. */
+fun ColorScheme.bowlCard(number: Int): Color = lerp(listCard, bowl(number), if (surface.needsLightText()) .12f else .26f)
 
 /** How much of the panel shows through plain preheating. */
 private const val PALE = .45f

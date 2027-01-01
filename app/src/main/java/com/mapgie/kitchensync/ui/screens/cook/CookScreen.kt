@@ -126,7 +126,7 @@ import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
-import com.mapgie.kitchensync.ui.theme.PlannerColors
+import com.mapgie.kitchensync.ui.theme.bowl
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -664,7 +664,7 @@ private fun OvenLabel(plan: MealPlan, job: PlanJob) {
 /** The bowl a job fills, by name, and what's in the ones it uses. */
 @Composable
 private fun Bowls(plan: MealPlan, job: PlanJob) {
-    plan.bowls.filter { it.key in job.keys }.forEach { ColourLabel("Bowl ${it.number}", PlannerColors.bowl(it.number)) }
+    plan.bowls.filter { it.key in job.keys }.forEach { ColourLabel("Bowl ${it.number}", MaterialTheme.colorScheme.bowl(it.number)) }
     plan.bowls.filter { it.usedKey in job.keys }.forEach { BowlToUse(it, Modifier.padding(top = Dimens.line)) }
 }
 

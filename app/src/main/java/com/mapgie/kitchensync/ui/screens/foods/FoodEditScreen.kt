@@ -207,7 +207,7 @@ private fun BowlSection(food: Food, settings: PlannerSettings, change: (Food) ->
                 BowlRow(number, prep, steps.find { it.first == prep.usedIn }?.second) { open = i }
                 return@forEachIndexed
             }
-            RemovableCard("Bowl $number", { open = null; change(food.copy(prep = food.prep.without(i))) }, { BowlPicture(number, 40.dp) }) {
+            RemovableCard("Bowl $number", { open = null; change(food.copy(prep = food.prep.without(i))) }, { BowlPicture(number, 48.dp) }) {
                 TextInput(
                     "What goes in, one on each line", prep.bowl.orEmpty().joinToString("\n"), { edit(prep.copy(bowl = it.split("\n"))) },
                     placeholder = "200g plain flour", singleLine = false, maxLength = 600,
@@ -231,7 +231,7 @@ private fun BowlSection(food: Food, settings: PlannerSettings, change: (Food) ->
 private fun BowlRow(number: Int, prep: PrepStep, usedIn: String?, onOpen: () -> Unit) {
     AppCard {
         Row(Modifier.fillMaxWidth().padding(Dimens.card), Arrangement.spacedBy(Dimens.cardGap), Alignment.CenterVertically) {
-            BowlPicture(number, 40.dp)
+            BowlPicture(number, 48.dp)
             Column(Modifier.weight(1f)) {
                 Text(contentsText(prep.bowl.orEmpty().filter { it.isNotBlank() }).ifEmpty { "Empty" }, style = MaterialTheme.typography.titleMedium)
                 usedIn?.let { SoftText(it + if (prep.later) ", filled just before" else "") }

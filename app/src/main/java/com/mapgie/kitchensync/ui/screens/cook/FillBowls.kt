@@ -37,6 +37,7 @@ import com.mapgie.kitchensync.engine.usedAt
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.BowlPicture
 import com.mapgie.kitchensync.ui.components.SoftText
+import com.mapgie.kitchensync.ui.components.bowlCardColour
 import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.theme.Dimens
 
@@ -60,10 +61,10 @@ internal fun BowlCard(
     bowl: PlannedBowl, plan: MealPlan, meal: Meal, onTick: (List<TickChange>) -> Unit, onSkip: (Boolean) -> Unit, modifier: Modifier = Modifier,
 ) {
     val skipped = meal.isSkipped(bowl.key)
-    AppCard(modifier) {
+    AppCard(modifier, bowlCardColour(bowl.number)) {
         Column(Modifier.padding(horizontal = Dimens.card, vertical = Dimens.cardGap)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Dimens.cardGap), Alignment.CenterVertically) {
-                BowlPicture(bowl.number, 48.dp)
+                BowlPicture(bowl.number, 64.dp, full = bowl.contents.indices.count { meal.isIn(bowl, it) } / bowl.contents.size.toFloat())
                 Column(Modifier.weight(1f)) {
                     Text("Bowl ${bowl.number}", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     if (skipped) Text("Skipped", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -86,7 +87,7 @@ internal fun BowlCard(
                     Alignment.CenterVertically,
                 ) {
                     // As wide as the bowl, so what goes in lines up with its name
-                    Checkbox(isIn, onCheckedChange = null, Modifier.width(48.dp))
+                    Checkbox(isIn, onCheckedChange = null, Modifier.width(64.dp))
                     Text(
                         item, Modifier.weight(1f).alpha(if (isIn || skipped) .7f else 1f),
                         style = MaterialTheme.typography.titleMedium,
