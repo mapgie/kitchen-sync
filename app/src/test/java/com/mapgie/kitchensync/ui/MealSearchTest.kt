@@ -10,6 +10,7 @@ import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.decisions.Decision
 import com.mapgie.kitchensync.decisions.ProtectsDecisions
 import com.mapgie.kitchensync.ui.planner.MealSearch
+import com.mapgie.kitchensync.ui.planner.foodsToChoose
 import com.mapgie.kitchensync.ui.planner.searchHint
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -68,6 +69,29 @@ class MealSearchTest {
         assertEquals(listOf(0..1, 4..5), MealSearch("pe", true).foundIn("Pea pesto"))
         assertEquals(listOf(3..3), MealSearch(".", true).foundIn("Pie."))
         assertEquals(emptyList<IntRange>(), MealSearch("", true).foundIn("Pie"))
+    }
+
+    @Test
+    @Decision("Searching ignores accents: crepe and crêpe find the same things.")
+    fun `foods and meals are found with or without accents, whichever way they were saved`() {
+        val foods = listOf(Food("1", "Crêpes"), Food("2", "Crepe cake"), Food("3", "Pão", tags = listOf("pequeno-almoço")))
+        val brunch = Meal("m", "Brunch", items = listOf(MealItem("1")))
+        val kitchen = PlannerData(PlannerSettings(), foods, listOf(brunch, soup))
+        fun foods(query: String) = foodsToChoose(kitchen, query).values.flatten().map { it.name }
+
+        for (query in listOf("crepe", "crêpe", "CRÊPE", "cre\u0302pe")) {
+            assertEquals(query, listOf("Crêpes", "Crepe cake"), foods(query))
+            assertEquals(query, listOf(brunch), kitchen.meals.filter { MealSearch(query, true).finds(it, kitchen) })
+        }
+        assertEquals(listOf("Pão"), foods("pao"))
+        assertEquals(listOf("Pão"), foods("almoco"))
+    }
+
+    @Test
+    fun `what was typed is marked with its accents, however they were saved`() {
+        assertEquals(listOf(4..8), MealSearch("crepe", true).foundIn("Two crêpes"))
+        assertEquals(listOf(0..5), MealSearch("crêpe", true).foundIn("Cre\u0302pes"))
+        assertEquals(listOf(0..3), MealSearch("cre", true).foundIn("Cre\u0302pes"))
     }
 
     @Test

@@ -295,10 +295,11 @@ fun tagCounts(data: PlannerData): List<Pair<String, Int>> {
 fun tagFrom(text: String): String =
     text.lowercase().replace(Regex("[#,]"), " ").replace(Regex("\\s+"), " ").trim().take(30)
 
+/** Whether a search for [query] finds this food, by its name, a tag or its category. Accents and capitals don't matter. */
 fun Food.matches(query: String, settings: PlannerSettings): Boolean {
-    val q = query.lowercase().trim()
-    return q.isEmpty() || q in name.lowercase() || tags.any { q in it } ||
-        settings.categories.find { it.id == category }?.name?.lowercase()?.contains(q) == true
+    val q = Searchable(query).plain.trim()
+    return q.isEmpty() || q in Searchable(name) || tags.any { q in Searchable(it) } ||
+        settings.categories.find { it.id == category }?.let { q in Searchable(it.name) } == true
 }
 
 /** The foods to offer when planning a meal, by the part of the meal they're for, with favourites first in each. */

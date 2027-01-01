@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "fixed": [
+    "Searching ignores accents, so \"crepe\" and \"crêpe\" both find Crêpes. This works for foods and meals, and when choosing foods for a meal"
+  ]
+}
