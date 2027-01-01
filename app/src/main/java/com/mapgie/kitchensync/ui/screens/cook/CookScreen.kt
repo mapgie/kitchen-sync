@@ -94,6 +94,8 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.engine.MealPlan
 import com.mapgie.kitchensync.engine.PlanBar
 import com.mapgie.kitchensync.engine.PlanJob
+import com.mapgie.kitchensync.engine.PlannedBowl
+import com.mapgie.kitchensync.engine.PrepJob
 import com.mapgie.kitchensync.engine.SERVE_KEY
 import com.mapgie.kitchensync.engine.begins
 import com.mapgie.kitchensync.engine.changeableAt
@@ -108,6 +110,7 @@ import com.mapgie.kitchensync.engine.serveFor
 import com.mapgie.kitchensync.engine.wait
 import com.mapgie.kitchensync.engine.whyFixed
 import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.BowlToUse
 import com.mapgie.kitchensync.ui.components.ColourLabel
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
@@ -123,6 +126,7 @@ import com.mapgie.kitchensync.ui.planner.plural
 import com.mapgie.kitchensync.ui.planner.sizeText
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.LocalChartColors
+import com.mapgie.kitchensync.ui.theme.PlannerColors
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -317,6 +321,7 @@ private fun CookPlan(
                 if (bells != null && dings) SoftText("Dings ${bells.before} before")
                 if (held) shown.foodsMovedBy(job).mapNotNull(shown.times::get).forEach { Text(shown.readyText(it), style = MaterialTheme.typography.labelLarge) }
                 OvenLabel(plan, job)
+                Bowls(plan, job)
                 offers.filter { offer -> offer.from.any { it in job.keys } }.forEach { timer(it, Modifier) }
             },
             timeEditor = if (timing !in job.keys) null else {
@@ -348,12 +353,31 @@ private fun CookPlan(
         }
         item { BeforeYouStart(meal, plan, viewModel) }
         item { HowMuch(data, meal, plan, today) }
-        if (plan.before.isNotEmpty()) {
+        fun howLong(prep: List<PrepJob>) =
+            if (prep.all { meal.isDone(it.key) || meal.isSkipped(it.key) }) "All done" else "About ${plural(prep.sumOf { it.minutes }, "minute", "minutes")}"
+        fun bowlCards(bowls: List<PlannedBowl>) = items(bowls, key = { "bowl ${it.key}" }) { bowl ->
+            BowlCard(
+                bowl, plan, meal, { viewModel.change(meal.id, it) }, { viewModel.skip(meal.id, listOf(bowl.key), it) },
+                Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.cardGap),
+            )
+        }
+        val bowlKeys = plan.bowls.map { it.key }
+        val (laterBowls, bowlsNow) = plan.bowls.partition { it.later }
+        if (bowlsNow.isNotEmpty()) {
             item {
-                val done = plan.before.all { meal.isDone(it.key) || meal.isSkipped(it.key) }
-                Heading("Prep to do first") { SoftText(if (done) "All done" else "About ${plural(plan.beforeTotal, "minute", "minutes")}") }
+                val timed = plan.before.filter { it.key in bowlKeys }
+                Heading(bowlsTitle(plan)) { if (timed.size == bowlsNow.size) SoftText(howLong(timed)) }
             }
-            items(plan.before, key = { it.key }) { prep ->
+            bowlCards(bowlsNow)
+        }
+        if (laterBowls.isNotEmpty()) {
+            item { Heading(if (bowlsNow.isEmpty()) "Fill ${plural(laterBowls.size, "bowl", "bowls")} later" else "Later") }
+            bowlCards(laterBowls)
+        }
+        val otherPrep = plan.before.filter { it.key !in bowlKeys }
+        if (otherPrep.isNotEmpty()) {
+            item { Heading("Prep to do first") { SoftText(howLong(otherPrep)) } }
+            items(otherPrep, key = { it.key }) { prep ->
                 StepRow(
                     title = "${prep.name}: ${prep.what.replaceFirstChar { it.lowercaseChar() }}",
                     detail = if (prep.minutes > 0) "About ${prep.minutes} min" else "",
@@ -591,6 +615,7 @@ private fun WhatNow(
                             Text(job.title, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
                             if (job.detail.isNotEmpty()) Text(job.detail, style = MaterialTheme.typography.bodyMedium)
                             OvenLabel(plan, job)
+                            Bowls(plan, job)
                         }
                     }
                     if (main.due || canStart) {
@@ -634,6 +659,13 @@ private fun WhatNow(
 @Composable
 private fun OvenLabel(plan: MealPlan, job: PlanJob) {
     if (plan.ovens.size > 1) job.oven?.let { ColourLabel(plan.ovens[it].name, LocalChartColors.current.oven(it)) }
+}
+
+/** The bowl a job fills, by name, and what's in the ones it uses. */
+@Composable
+private fun Bowls(plan: MealPlan, job: PlanJob) {
+    plan.bowls.filter { it.key in job.keys }.forEach { ColourLabel("Bowl ${it.number}", PlannerColors.bowl(it.number)) }
+    plan.bowls.filter { it.usedKey in job.keys }.forEach { BowlToUse(it, Modifier.padding(top = Dimens.line)) }
 }
 
 @Composable

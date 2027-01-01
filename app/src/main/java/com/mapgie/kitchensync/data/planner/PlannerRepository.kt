@@ -15,6 +15,7 @@ import com.mapgie.kitchensync.engine.ovenTempsOf
 import com.mapgie.kitchensync.engine.ovensOf
 import com.mapgie.kitchensync.engine.movesFor
 import com.mapgie.kitchensync.engine.oneOffFood
+import com.mapgie.kitchensync.engine.bowlTicks
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.startNow
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +119,8 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     private suspend fun markNotDone(mealId: String, keys: List<String>) {
         val meal = data.first().meals.find { it.id == mealId } ?: return
         val ovens = meal.ovens.keys.filter { key -> keys.any { key == it || key.endsWith("-$it") } }
-        patchDone(mealId, keys, false, keys.filter { it in meal.log }.associateWith { JsonNull }, ovens.associateWith { JsonNull }, keys.filter { it in meal.skips })
+        // An emptied bowl has nothing in it
+        patchDone(mealId, keys + (meal.bowlTicks(keys) - keys.toSet()), false, keys.filter { it in meal.log }.associateWith { JsonNull }, ovens.associateWith { JsonNull }, keys.filter { it in meal.skips })
     }
 
     private suspend fun patchDone(

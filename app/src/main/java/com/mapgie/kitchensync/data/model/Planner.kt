@@ -15,7 +15,17 @@ enum class RestIn { OVEN, OWN }
 enum class SpecialFrom { START, END, HALF, TIMES }
 
 /** [wait] means hands are free, such as taking meat out of the fridge. Waiting is always timed. */
-data class PrepStep(val what: String, val minutes: Double = 0.0, val wait: Boolean = false)
+data class PrepStep(
+    val what: String,
+    val minutes: Double = 0.0,
+    val wait: Boolean = false,
+    /** What goes in, when this is filling a bowl. [what] then says the same in words. */
+    val bowl: List<String>? = null,
+    /** The place in [Food.cook] of the step that uses the bowl. */
+    val usedIn: Int? = null,
+    /** Fill it just before that step, and not with the rest of the prep. */
+    val later: Boolean = false,
+)
 
 data class AltTemp(val temp: Double, val minutes: Double)
 
@@ -73,12 +83,14 @@ data class Food(
     val basis: String = "pack",
     val favourite: Boolean = false,
 ) {
-    /** Keeps the cooking steps [keep] picks by place. Instructions follow their step, or belong to none if it has gone. */
+    /** Keeps the cooking steps [keep] picks by place. Instructions and bowls follow their step, or belong to none if it has gone. */
     fun withCookSteps(keep: (Int) -> Boolean): Food {
         val kept = cook.indices.filter(keep)
+        fun moved(step: Int?) = step?.let(kept::indexOf)?.takeIf { it >= 0 }
         return copy(
             cook = kept.map(cook::get),
-            special = special.map { s -> s.copy(step = s.step?.let(kept::indexOf)?.takeIf { it >= 0 }) },
+            special = special.map { it.copy(step = moved(it.step)) },
+            prep = prep.map { it.copy(usedIn = moved(it.usedIn)) },
         )
     }
 }

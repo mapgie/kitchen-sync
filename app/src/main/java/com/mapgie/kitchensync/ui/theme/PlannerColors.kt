@@ -31,6 +31,11 @@ object PlannerColors {
         "copper" to Color(0xFFE3AE86),
         "teal" to Color(0xFF86D3D0),
     )
+
+    private val bowls = listOf("amber", "copper", "lime", "blue", "pink", "teal").map(categories::getValue)
+
+    /** A bowl's colour, by its number from 1. The number is always on it. */
+    fun bowl(number: Int): Color = bowls[(number - 1) % bowls.size]
 }
 
 /** How much of the panel shows through plain preheating. */

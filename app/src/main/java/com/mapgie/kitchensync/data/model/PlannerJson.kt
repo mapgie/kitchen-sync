@@ -53,7 +53,14 @@ object PlannerJson {
         category = o.str("category"),
         tags = o.list("tags").mapNotNull { it.text() },
         weight = o.positive("weight"),
-        prep = o.objects("prep").map { PrepStep(it.str("what"), it.num("min") ?: 0.0, it.flag("wait")) },
+        prep = o.objects("prep").map { p ->
+            PrepStep(
+                p.str("what"), p.num("min") ?: 0.0, p.flag("wait"),
+                bowl = p.list("bowl").mapNotNull { it.text() }.ifEmpty { null },
+                usedIn = p.num("usedIn")?.toInt(),
+                later = p.flag("later"),
+            )
+        },
         cook = o.objects("cook").map { c ->
             CookStep(
                 method = c.str("method"),
@@ -158,7 +165,14 @@ object PlannerJson {
         put("tags", strings(food.tags))
         put("weight", numberOrBlank(food.weight))
         put("prep", JsonArray(food.prep.map {
-            buildJsonObject { put("what", it.what); put("min", number(it.minutes)); put("wait", it.wait) }
+            buildJsonObject {
+                put("what", it.what)
+                put("min", number(it.minutes))
+                put("wait", it.wait)
+                it.bowl?.let { bowl -> put("bowl", strings(bowl)) }
+                it.usedIn?.let { step -> put("usedIn", step) }
+                if (it.later) put("later", true)
+            }
         }))
         put("cook", JsonArray(food.cook.map { c ->
             buildJsonObject {

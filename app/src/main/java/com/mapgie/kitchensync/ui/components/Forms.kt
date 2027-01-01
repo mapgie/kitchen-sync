@@ -92,11 +92,14 @@ fun SoftText(text: String, modifier: Modifier = Modifier) {
 
 /** One repeated row of a form, such as a cooking step, with a button to remove it unless [onRemove] is null. */
 @Composable
-fun RemovableCard(title: String, onRemove: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+fun RemovableCard(title: String, onRemove: (() -> Unit)?, picture: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     AppCard {
         Column(Modifier.padding(Dimens.card), verticalArrangement = Arrangement.spacedBy(Dimens.related)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.weight(1f), Arrangement.spacedBy(Dimens.cardGap), Alignment.CenterVertically) {
+                    picture?.invoke()
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                }
                 onRemove?.let { TextButton(onClick = it) { Text("Remove") } }
             }
             content()

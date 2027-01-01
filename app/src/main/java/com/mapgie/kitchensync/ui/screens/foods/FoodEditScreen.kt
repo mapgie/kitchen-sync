@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
@@ -41,6 +43,9 @@ import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.model.SpecialFrom
 import com.mapgie.kitchensync.data.model.SpecialStep
 import com.mapgie.kitchensync.data.planner.PlannerRepository
+import com.mapgie.kitchensync.engine.contentsText
+import com.mapgie.kitchensync.ui.components.AppCard
+import com.mapgie.kitchensync.ui.components.BowlPicture
 import com.mapgie.kitchensync.ui.components.CheckRow
 import com.mapgie.kitchensync.ui.components.ConfirmButton
 import com.mapgie.kitchensync.ui.components.FavouriteButton
@@ -50,6 +55,7 @@ import com.mapgie.kitchensync.ui.components.NumberInput
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.RemovableCard
 import com.mapgie.kitchensync.ui.components.Section
+import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.degrees
@@ -58,6 +64,7 @@ import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.planner.stepChoices
 import com.mapgie.kitchensync.ui.planner.tagCounts
 import com.mapgie.kitchensync.ui.planner.tagFrom
+import com.mapgie.kitchensync.ui.theme.Dimens
 import kotlin.math.roundToInt
 
 private fun <T> List<T>.with(index: Int, item: T) = mapIndexed { i, old -> if (i == index) item else old }
@@ -105,6 +112,7 @@ fun FoodEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
             }
             Tags(data, food, change)
         }
+        BowlSection(food, settings, change)
         PrepSection(food, settings, viewModel, change)
         CookSection(food, settings, viewModel, change)
         SpecialSection(food, settings, change)
@@ -185,12 +193,60 @@ private fun Tags(data: PlannerData, food: Food, change: (Food) -> Unit) {
     }
 }
 
+/** Each bowl is one of the food's prep jobs, worded from what goes in it. Only one is open at a time. */
+@Composable
+private fun BowlSection(food: Food, settings: PlannerSettings, change: (Food) -> Unit) {
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+    val steps = stepChoices(food, settings)
+    val bowls = food.prep.withIndex().filter { it.value.bowl != null }
+    Section("Bowls", help = "For a recipe you weigh out first. Say what goes in each bowl and which cooking step uses it, and Cook shows the amounts at both.") {
+        bowls.forEachIndexed { n, (i, prep) ->
+            val number = n + 1
+            fun edit(edited: PrepStep) = change(food.copy(prep = food.prep.with(i, edited)))
+            if (open != i) {
+                BowlRow(number, prep, steps.find { it.first == prep.usedIn }?.second) { open = i }
+                return@forEachIndexed
+            }
+            RemovableCard("Bowl $number", { open = null; change(food.copy(prep = food.prep.without(i))) }, { BowlPicture(number, 40.dp) }) {
+                TextInput(
+                    "What goes in, one on each line", prep.bowl.orEmpty().joinToString("\n"), { edit(prep.copy(bowl = it.split("\n"))) },
+                    placeholder = "200g plain flour", singleLine = false, maxLength = 600,
+                )
+                Picker(
+                    "Used in", prep.usedIn?.takeIf { step -> steps.any { it.first == step } },
+                    listOf(null to "No particular step") + steps, { edit(prep.copy(usedIn = it, later = prep.later && it != null)) }, Modifier.fillMaxWidth(),
+                )
+                NumberInput("Minutes to fill it", prep.minutes, { edit(prep.copy(minutes = it ?: 0.0)) }, Modifier.fillMaxWidth())
+                if (prep.usedIn != null) CheckRow("Fill it later, just before that step", prep.later, { edit(prep.copy(later = it)) })
+            }
+        }
+        OutlinedButton(onClick = {
+            open = food.prep.size
+            change(food.copy(prep = food.prep + PrepStep("", 2.0, bowl = listOf(""))))
+        }) { Text("Add a bowl") }
+    }
+}
+
+@Composable
+private fun BowlRow(number: Int, prep: PrepStep, usedIn: String?, onOpen: () -> Unit) {
+    AppCard {
+        Row(Modifier.fillMaxWidth().padding(Dimens.card), Arrangement.spacedBy(Dimens.cardGap), Alignment.CenterVertically) {
+            BowlPicture(number, 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(contentsText(prep.bowl.orEmpty().filter { it.isNotBlank() }).ifEmpty { "Empty" }, style = MaterialTheme.typography.titleMedium)
+                usedIn?.let { SoftText(it + if (prep.later) ", filled just before" else "") }
+            }
+            TextButton(onOpen, Modifier.semantics { contentDescription = "Change bowl $number" }) { Text("Change") }
+        }
+    }
+}
+
 @Composable
 private fun PrepSection(food: Food, settings: PlannerSettings, viewModel: PlannerViewModel, change: (Food) -> Unit) {
-    Section("Prep") {
-        food.prep.forEachIndexed { i, prep ->
+    Section("Prep", help = if (food.prep.any { it.bowl != null }) "Anything that doesn’t go in a bowl." else null) {
+        food.prep.withIndex().filter { it.value.bowl == null }.forEachIndexed { n, (i, prep) ->
             fun edit(edited: PrepStep) = change(food.copy(prep = food.prep.with(i, edited)))
-            RemovableCard("Prep ${i + 1}", { change(food.copy(prep = food.prep.without(i))) }) {
+            RemovableCard("Prep ${n + 1}", { change(food.copy(prep = food.prep.without(i))) }) {
                 PickerWithNew("Job", "New prep job", prep.what, jobOptions(settings.preps, prep.what), { what ->
                     edit(prep.copy(what = what, wait = settings.preps.find { it.name == what }?.wait ?: false))
                 }) { name ->
