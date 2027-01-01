@@ -6,13 +6,13 @@ import com.mapgie.kitchensync.data.model.PlannerData
 
 /**
  * A search of meals. Every word in [query] has to be somewhere in a meal: in its name, in a food it has, or in a tag.
- * A word can also be the start of its mealtime, if this phone shows those ([mealtimes]).
+ * A word can also be the start of its mealtime, if this phone shows those ([mealtimes]). Accents and capitals don't matter.
  */
 class MealSearch(query: String, private val mealtimes: Boolean) {
-    val words = query.lowercase().split(' ').filter { it.isNotEmpty() }
+    val words = Searchable(query).plain.split(' ').filter { it.isNotEmpty() }
 
     fun finds(meal: Meal, data: PlannerData): Boolean {
-        val texts = (listOf(meal.name) + foodNames(meal, data) + mealTagNames(meal, data.settings)).map { it.lowercase() }
+        val texts = (listOf(meal.name) + foodNames(meal, data) + mealTagNames(meal, data.settings)).map(::Searchable)
         val mealtime = if (mealtimes) MealLabel.of(meal)?.title?.lowercase().orEmpty() else ""
         return words.all { word -> texts.any { word in it } || mealtime.startsWith(word) }
     }
@@ -21,7 +21,7 @@ class MealSearch(query: String, private val mealtimes: Boolean) {
 
     /** Where the words are in [text]. */
     fun foundIn(text: String): List<IntRange> =
-        words.flatMap { word -> Regex(Regex.escape(word), RegexOption.IGNORE_CASE).findAll(text).map { it.range } }
+        Searchable(text).let { words.flatMap(it::placesOf) }
 
     /** [names] with the ones searched for first, so that they aren't among those a card has no room for. */
     fun foundFirst(names: List<String>): List<String> = names.sortedByDescending(::isIn)
