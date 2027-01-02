@@ -61,6 +61,9 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     suspend fun setFavouriteMeal(id: String, favourite: Boolean) =
         data.first().meals.partsOf(id).forEach { change(MEALS, it.id, PendingChange.Patch(favouritePatch(favourite))) }
 
+    /** For a meal nobody ticked. Shares only this, like a favourite. */
+    suspend fun setCooked(mealId: String, cooked: Boolean) = patchMeal(mealId) { put("cooked", cooked) }
+
     private fun favouritePatch(favourite: Boolean) = buildJsonObject { put("favourite", favourite) }
 
     suspend fun addMeal(meal: Meal) = change(MEALS, meal.id, PendingChange.Set(PlannerJson.toJson(meal)))

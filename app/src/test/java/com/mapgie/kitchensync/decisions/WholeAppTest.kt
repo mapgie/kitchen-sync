@@ -18,8 +18,10 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import com.mapgie.kitchensync.KitchenSyncApplication
 import com.mapgie.kitchensync.MainActivity
@@ -110,6 +112,28 @@ class WholeAppTest {
             primary, secondary, tertiary, background, isDark = false,
         )
         assertTabsUse("the custom theme", AppTheme.CUSTOM, scheme)
+    }
+
+    @Test
+    @Decision("When something was last cooked is in its details. It's only on the cards too if that's turned on in Settings, outside Appearance.")
+    fun `Show last cooked on cards starts off, and turning it on in Settings puts it on the cards`() {
+        planRice(-1)
+        runBlocking { planner.setCooked("curry", true) }
+        openTab("Foods")
+        app.waitUntil(10_000) { app.onAllNodesWithText("Rice").fetchSemanticsNodes().isNotEmpty() }
+        app.onAllNodesWithText("Last cooked yesterday").assertCountEquals(0)
+        openTab("Settings")
+        app.onNodeWithText("Appearance").performScrollTo().performClick()
+        app.onAllNodesWithText("Show last cooked on cards").assertCountEquals(0)
+        app.onAllNodesWithText("Show mealtime indicators").assertCountEquals(0)
+        app.onNodeWithContentDescription("Back").performClick()
+        app.onNodeWithText("Foods and meals").performScrollTo().performClick()
+        app.onNodeWithText("Show mealtime indicators").assertIsDisplayed()
+        app.onNodeWithText("Show last cooked on cards").performScrollTo().performClick()
+        app.waitUntil(10_000) { runBlocking { preferences.preferences.first().showLastCooked } }
+        openTab("Foods")
+        app.waitUntil(10_000) { app.onAllNodesWithText("Last cooked yesterday").fetchSemanticsNodes().isNotEmpty() }
+        runBlocking { preferences.setShowLastCooked(false) }
     }
 
     /** The only meal there is: rice, [daysAway] from today. Leaves the app on Meals. */

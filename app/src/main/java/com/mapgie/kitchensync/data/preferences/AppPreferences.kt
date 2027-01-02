@@ -61,6 +61,8 @@ data class AppPreferences(
     val mealLook: MealLook = MealLook(),
     /** Whether meals can be labelled breakfast, lunch and so on, and show it. */
     val showMealtimes: Boolean = false,
+    /** Foods' and meals' cards say when they were last cooked, as well as their details. */
+    val showLastCooked: Boolean = false,
     /** Set once someone chooses to skip the welcome. */
     val welcomed: Boolean = false,
     /** Whether this phone has been told how the app works. */
@@ -112,6 +114,7 @@ class AppPreferencesStore(private val context: Context) {
         val MEAL_TAG_GROUP           = stringPreferencesKey("meal_tag_group")
         val MEAL_TAG_BADGES          = booleanPreferencesKey("meal_tag_badges")
         val SHOW_MEALTIMES           = booleanPreferencesKey("show_mealtimes")
+        val SHOW_LAST_COOKED         = booleanPreferencesKey("show_last_cooked")
         val TIMELINE_COLOURS         = stringSetPreferencesKey("timeline_colours")
         val TIMELINE_PATTERNS        = stringSetPreferencesKey("timeline_patterns")
         val TIMELINE_PATTERNS_ON     = stringSetPreferencesKey("timeline_patterns_on")
@@ -149,6 +152,7 @@ class AppPreferencesStore(private val context: Context) {
                 badges      = prefs[Keys.MEAL_TAG_BADGES] ?: false,
             ),
             showMealtimes             = prefs[Keys.SHOW_MEALTIMES] ?: false,
+            showLastCooked            = prefs[Keys.SHOW_LAST_COOKED] ?: false,
             welcomed                  = prefs[Keys.WELCOMED] ?: false,
             helpIntro                 = HelpIntro.entries.find { it.name == prefs[Keys.HELP_INTRO] } ?: HelpIntro.CARD,
         )
@@ -266,6 +270,10 @@ class AppPreferencesStore(private val context: Context) {
             prefs[Keys.MEAL_TAG_GROUP]     = look.group
             prefs[Keys.MEAL_TAG_BADGES]    = look.badges
         }
+    }
+
+    suspend fun setShowLastCooked(show: Boolean) {
+        context.prefsDataStore.edit { it[Keys.SHOW_LAST_COOKED] = show }
     }
 
     suspend fun setShowMealtimes(show: Boolean) {

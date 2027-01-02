@@ -153,7 +153,7 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
             HelpPoint("How many people it’s for", "It starts with the household size from Settings, Kitchen. Tap the line that says how many to change it for this meal, or to cook extra for more days."),
             HelpPoint("Prep first, or alongside", "**Yes, do it before** gives you a list to finish before you start. **No, do it alongside** fits each job in while other things cook. You can choose for one food too."),
             HelpPoint("Cooking a meal again", "Swipe the meal to the left and tap **Make again**, then choose a day and time. The first meal stays as it was."),
-            HelpPoint("Breakfast, lunch or dinner", "To label meals, turn on **Show mealtime indicators** in Settings, Appearance."),
+            HelpPoint("Breakfast, lunch or dinner", "To label meals, turn on **Show mealtime indicators** in Settings, Foods and meals."),
         ),
     ),
     MEALS(
@@ -161,6 +161,13 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
         listOf(
             HelpPoint("Where meals are", "**Upcoming** has today and later. A meal moves to **Past** once its day is over. **Favourites** has the ones you chose, whatever their day."),
             HelpPoint("Tap a meal", "One for today or later opens on Cook. A past one opens to look back at."),
+            HelpPoint(
+                "When you last cooked something",
+                "Open a food to see when you last cooked it. For a meal, press and hold it and choose **View**. It goes by the meal’s name, so it finds the last time you made it. " +
+                    "To see it in the lists too, turn on **Show last cooked on cards** in Settings, Foods and meals. " +
+                    "A meal counts once you tick any of its steps. " +
+                    "If you cooked one without ticking, open it from Past and choose **Yes, I cooked it**.",
+            ),
             HelpPoint("Press and hold a meal or food", "It opens a menu of everything you can do. With a screen reader, the same things are in the card’s actions."),
             HelpPoint("Swipe a meal or food", "Swiping uncovers buttons, and nothing happens until you tap one. To begin with, right is for favourites, and left is to edit or make again. Choose your own in Settings, Swipe actions."),
             HelpPoint("Search", "Tap the magnifying glass in Meals. It finds names, foods and tags, in past and upcoming meals. With more than one word, it finds meals that have them all."),

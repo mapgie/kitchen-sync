@@ -36,6 +36,7 @@ import com.mapgie.kitchensync.ui.theme.LocalChartColors
 import com.mapgie.kitchensync.ui.theme.LocalTimelineLook
 import com.mapgie.kitchensync.ui.theme.PillShape
 import com.mapgie.kitchensync.ui.theme.PlannerColors
+import java.time.LocalDate
 
 /** A small rounded label on one of the planner's colours. */
 @Composable
@@ -65,7 +66,7 @@ fun CategoryBadge(category: Category, settings: PlannerSettings, size: Dp, modif
 /** A food's name, category, cooking stages and tags. [actions] sit beside the name, and everything else has the full width. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modifier, lastCooked: LocalDate? = null, actions: @Composable () -> Unit = {}) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.line)) {
         Row {
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -82,6 +83,7 @@ fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modi
                 Text(stage.text, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        LastCookedOnCard(lastCooked, LocalDate.now())
         if (food.tags.isNotEmpty()) {
             Text(
                 food.tags.joinToString(", "),

@@ -35,7 +35,7 @@ fun Meal.postponed(plan: MealPlan, day: LocalDate, serve: String, today: LocalDa
     val later = nearest(minuteOfDay(serve) - minuteOfDay(this.serve))
     fun shift(time: Int?) = time?.let { (it + later).mod(DAY) }
     fun put(steps: List<OneOff>) = copy(
-        date = day.toString(), serve = serve, ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), moves = emptyMap(),
+        date = day.toString(), serve = serve, ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), moves = emptyMap(), cooked = false,
         oneOffs = steps.map { it.copy(start = shift(it.start), ready = shift(it.ready)) },
     )
 

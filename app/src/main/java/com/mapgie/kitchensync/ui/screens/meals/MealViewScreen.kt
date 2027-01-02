@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
@@ -39,12 +42,14 @@ import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.FavouriteButton
+import com.mapgie.kitchensync.ui.components.LastCookedLine
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.PinnedTitlePage
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
+import com.mapgie.kitchensync.ui.planner.LastCooked
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
@@ -68,6 +73,7 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
     }
     val today = LocalDate.now()
     val plan = remember(meal, data.foods, data.settings) { planMeal(meal, data.foods.associateBy { it.id }, data.settings) }
+    val lastCooked = remember(meal, data.meals, today) { LastCooked(data.meals, today).meal(meal) }
     val makeAgain = rememberMakeAgain(meal)
     Column(Modifier.fillMaxSize()) {
         PinnedTitlePage(
@@ -84,7 +90,9 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                     Text("${dayText(meal.day(), today)}, serve at ${if (LocalShowMealtimes.current) serveText(meal) else meal.serve}".takeIf { meal.finishedIn == null } ?: dayText(meal.day(), today), style = MaterialTheme.typography.titleMedium)
                     sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it) }
                     otherPartText(meal, data.meals, today).ifEmpty { null }?.let { Text("$it.") }
+                    LastCookedLine(lastCooked, today)
                 }
+                if (meal.isPast(today) && !meal.ticks.containsValue(true)) DidYouCookIt(meal.cooked) { viewModel.setCooked(meal.id, it) }
                 Foods(data, meal)
                 Timeline(plan)
                 Steps(meal, plan)
@@ -110,6 +118,20 @@ private fun Buttons(past: Boolean, onCook: () -> Unit, onMakeAgain: () -> Unit, 
             TextButton(onMakeAgain) { Text("Make again…") }
         }
         TextButton(onClose) { Text("Close") }
+    }
+}
+
+/** For a past meal with no ticks, as it may have been cooked without the app, or not at all. */
+@Composable
+private fun DidYouCookIt(cooked: Boolean, onChange: (Boolean) -> Unit) {
+    AppCard {
+        Column(Modifier.fillMaxWidth().padding(Dimens.card), Arrangement.spacedBy(Dimens.related)) {
+            Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                Text(if (cooked) "You cooked this" else "Did you cook this?", style = MaterialTheme.typography.titleMedium)
+                SoftText(if (cooked) "It counts for “Last cooked”." else "No steps were ticked, so it doesn’t count for “Last cooked” yet.")
+            }
+            if (cooked) TextButton({ onChange(false) }) { Text("Undo") } else OutlinedButton({ onChange(true) }) { Text("Yes, I cooked it") }
+        }
     }
 }
 

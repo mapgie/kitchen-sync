@@ -47,10 +47,12 @@ import com.mapgie.kitchensync.ui.components.FavouriteButton
 import com.mapgie.kitchensync.ui.components.FormScreen
 import com.mapgie.kitchensync.ui.components.NameDialog
 import com.mapgie.kitchensync.ui.components.NumberInput
+import com.mapgie.kitchensync.ui.components.LastCookedLine
 import com.mapgie.kitchensync.ui.components.Picker
 import com.mapgie.kitchensync.ui.components.RemovableCard
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.TextInput
+import com.mapgie.kitchensync.ui.planner.LastCooked
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.degrees
 import com.mapgie.kitchensync.ui.planner.kind
@@ -58,6 +60,7 @@ import com.mapgie.kitchensync.ui.planner.numberText
 import com.mapgie.kitchensync.ui.planner.stepChoices
 import com.mapgie.kitchensync.ui.planner.tagCounts
 import com.mapgie.kitchensync.ui.planner.tagFrom
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 private fun <T> List<T>.with(index: Int, item: T) = mapIndexed { i, old -> if (i == index) item else old }
@@ -69,6 +72,7 @@ fun FoodEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
     val change = { edited: Food -> viewModel.foodDraft = edited }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val settings = data.settings
+    val today = LocalDate.now()
 
     FormScreen(
         title = if (food.id.isEmpty()) "Add a food" else "Edit food",
@@ -93,6 +97,7 @@ fun FoodEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LastCookedLine(remember(food.id, data.meals, today) { LastCooked(data.meals, today).food(food.id) }, today)
             TextInput("Name", food.name, { change(food.copy(name = it)) }, placeholder = "Roast carrots")
             PickerWithNew(
                 "Category", "New category", food.category, settings.categories.map { it.id to it.name },
