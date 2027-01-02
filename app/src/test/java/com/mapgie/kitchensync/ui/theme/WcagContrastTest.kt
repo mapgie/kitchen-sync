@@ -246,6 +246,19 @@ class WcagContrastTest {
     }
 
     @Test
+    fun `text reads on every bowl and the card behind it, in every theme`() = check {
+        cases.forEach { case ->
+            val s = colorSchemeFor(case.theme, case.systemDark, false)
+            (1..6).forEach { n ->
+                reads("${case.label} number on bowl $n", PlannerColors.on(s.bowl(n)), s.bowl(n), AA_TEXT)
+                listOf("onSurface" to s.onSurface, "onSurfaceVariant" to s.onSurfaceVariant)
+                    .forEach { (role, colour) -> reads("${case.label} $role on bowl $n's card", colour, s.bowlCard(n), AA_TEXT) }
+                if (case.theme in listOf(AppTheme.PEACH_LILAC, AppTheme.PEACH_LILAC_DARK)) reads("${case.label} button on bowl $n's card", s.primary, s.bowlCard(n), AA_TEXT)
+            }
+        }
+    }
+
+    @Test
     fun `a colour that already reads well is left alone`() {
         assertEquals(Color.Black, Color.Black.adjustedForContrast(Color.White, AAA_TEXT, darken = true))
         assertEquals(Color.White, Color.White.adjustedForContrast(Color.Black, AAA_TEXT, darken = false))

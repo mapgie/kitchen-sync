@@ -34,8 +34,10 @@ data class Postponed(val meal: Meal, val rest: Meal?) {
 fun Meal.postponed(plan: MealPlan, day: LocalDate, serve: String, today: LocalDate, newId: String): Postponed {
     val later = nearest(minuteOfDay(serve) - minuteOfDay(this.serve))
     fun shift(time: Int?) = time?.let { (it + later).mod(DAY) }
+    // What's in a bowl that isn't full yet is still in it
+    val halfFilled = plan.bowls.filterNot { isDone(it.key) || isSkipped(it.key) }.flatMap { it.itemKeys }.filter(::isDone).associateWith { true }
     fun put(steps: List<OneOff>) = copy(
-        date = day.toString(), serve = serve, ticks = emptyMap(), log = emptyMap(), ovens = emptyMap(), moves = emptyMap(),
+        date = day.toString(), serve = serve, ticks = halfFilled, log = emptyMap(), ovens = emptyMap(), moves = emptyMap(),
         oneOffs = steps.map { it.copy(start = shift(it.start), ready = shift(it.ready)) },
     )
 
@@ -75,6 +77,7 @@ internal fun MealPlan.without(steps: Set<String>): MealPlan {
     val prep = before.filterNot { it.key in steps }
     return copy(
         jobs = kept, bars = shown, before = prep, beforeTotal = prep.sumOf { it.minutes }, countdowns = emptyList(), warnings = emptyList(),
+        bowls = bowls.filterNot { it.key in steps },
         ovens = ovens.mapIndexed { n, oven -> if (shown.any { it.oven == n }) oven.copy(shared = null) else oven.copy(temp = null, shared = null) },
         start = max(kept.maxOfOrNull { it.before } ?: end, end + 1), end = end, late = 0,
     )
@@ -123,7 +126,12 @@ internal fun planLeft(meal: Meal, done: Set<String>, foods: Map<String, Food>, s
     )
     val found = plan(rest, foods + left.associate { it.food.id to it.food })
     fun named(keys: List<String>) = keys.map { names[it] ?: it }
+    val keys = named(found.jobs.flatMap { it.keys } + found.before.map { it.key }).toSet()
+    // Numbered as they were, as some may be standing filled from the day before
+    val hasBowls = meal.items.any { item -> foods[item.food]?.prep.orEmpty().any { it.bowl != null } }
+    val bowls = if (!hasBowls) emptyList() else plan(meal.copy(startedIn = null), foods).bowls.filter { it.key in keys || it.usedKey in keys }.map { it.copy(waiting = it.key !in keys) }
     return found.copy(
+        bowls = bowls,
         jobs = found.jobs.map { it.copy(keys = named(it.keys)) },
         before = found.before.map { it.copy(key = names[it.key] ?: it.key) },
         countdowns = found.countdowns.map { it.copy(from = names[it.from] ?: it.from, to = named(it.to), overWhen = named(it.overWhen)) },
@@ -189,7 +197,7 @@ private fun leftOf(food: Food, weight: Double, done: Set<String>, settings: Plan
 
     val whole = stages.indices.map { "$id-c$it" } + (0..<preps).map { "$id-p$it" } + (0..<waits).map { "$id-w$it" } +
         food.special.indices.flatMap { n -> listOf("$id-s$n") + (1..MAX_TURNS).map { "$id-s$n-$it" } } + food.finish.indices.map { "$id-f$it" }
-    return Left(food.copy(prep = prep, cook = cook.map { it.value }, special = special, finish = finish), names, whole.toSet())
+    return Left(food.copy(prep = prep.map { it.copy(usedIn = cook.indexOfFirst { step -> step.index == it.usedIn }.takeIf { i -> i >= 0 }) }, cook = cook.map { it.value }, special = special, finish = finish), names, whole.toSet())
 }
 
 /** The most times the planner repeats one instruction. */
@@ -197,5 +205,3 @@ private const val MAX_TURNS = 12
 
 /** More than nothing, and rounds to no minutes. */
 private const val NO_TIME = 1e-12
-
-private fun String.lowerFirst() = replaceFirstChar { it.lowercaseChar() }

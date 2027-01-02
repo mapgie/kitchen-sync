@@ -19,6 +19,8 @@ import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.servedAt
 import com.mapgie.kitchensync.data.planner.PlannerRepository
+import com.mapgie.kitchensync.engine.TickChange
+import com.mapgie.kitchensync.engine.withBowlName
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -54,6 +56,7 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
     // Cooking
 
     fun tick(mealId: String, keys: List<String>, done: Boolean) = save { tick(mealId, keys, done) }
+    fun change(mealId: String, ticks: List<TickChange>) = save { ticks.forEach { tick(mealId, it.keys, it.done) } }
     fun skip(mealId: String, keys: List<String>, skipped: Boolean) = save { skip(mealId, keys, skipped) }
     fun logTime(mealId: String, keys: List<String>, minuteOfDay: Int?) = save { logTime(mealId, keys, minuteOfDay) }
     fun setServe(mealId: String, serve: String, keepMoves: Boolean = false) = save { setServe(mealId, serve, keepMoves) }
@@ -257,7 +260,7 @@ internal fun foodProblem(food: Food, settings: PlannerSettings): String? {
 internal fun tidied(food: Food): Food = food.withCookSteps { food.cook[it].method.isNotEmpty() }.run {
     copy(
         name = name.trim(),
-        prep = prep.filter { it.what.isNotEmpty() },
+        prep = prep.map { it.withBowlName().copy(later = it.later && it.usedIn != null) }.filter { it.what.isNotEmpty() },
         cook = cook.map { step -> step.copy(also = step.also.filter { it.temp > 0 && it.minutes > 0 }) },
         special = special.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim()) },
         finish = finish.filter { it.what.isNotEmpty() },

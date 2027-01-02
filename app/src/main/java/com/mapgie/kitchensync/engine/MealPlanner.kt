@@ -10,6 +10,7 @@ import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealItem
 import com.mapgie.kitchensync.data.model.MethodKind
 import com.mapgie.kitchensync.data.model.PlannerSettings
+import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.model.PrepWhen
 import com.mapgie.kitchensync.data.model.RestIn
 import com.mapgie.kitchensync.data.model.SpecialFrom
@@ -290,6 +291,7 @@ private class MealPlanner(
                     together = trayOf[id]?.foodIds?.toList() ?: listOf(id),
                 )
             },
+            bowls = bowls(layouts),
         )
     }
 
@@ -960,13 +962,15 @@ private class MealPlanner(
     /** Fits "alongside" prep into the latest gap before each dish needs it. Returns the prep to do first. */
     private fun addPrep(jobs: MutableList<Job>, bars: MutableList<PlanBar>, layouts: Map<String, Layout>): List<PrepJob> {
         val (alongside, before) = dishes.flatMap { dish ->
-            dish.food.prep.filter { !it.wait }.mapIndexed { n, p ->
-                dish to PrepJob("${dish.id}-p$n", dish.name, p.what, wholeMinutes(p.minutes), dish.raw, dish.id)
+            val layout = layouts.getValue(dish.id)
+            handsOn(dish).map { (key, p) ->
+                val job = PrepJob(key, dish.name, p.what, wholeMinutes(p.minutes), dish.raw, dish.id)
+                Triple(dish, job, usedIn(layout, p)?.takeIf { p.later }?.start ?: layout.begin.takeIf { dish.prepWhen == PrepWhen.ALONGSIDE })
             }
-        }.partition { (dish, _) -> dish.prepWhen == PrepWhen.ALONGSIDE }
+        }.partition { (_, _, by) -> by != null }
 
         alongside
-            .map { (dish, prep) -> Triple(dish, prep, layouts.getValue(dish.id).begin) }
+            .map { (dish, prep, by) -> Triple(dish, prep, by ?: 0) }
             .sortedWith(compareBy<Triple<Dish, PrepJob, Int>> { it.third }.thenByDescending { it.second.key })
             .forEach { (dish, prep, by) ->
                 val minutes = max(1, prep.minutes)
@@ -984,6 +988,29 @@ private class MealPlanner(
         // Raw meat and fish last, so nothing is prepped after them
         return before.map { it.second }.sortedBy { it.raw }
     }
+
+    /** The prep that isn't just waiting, by its key. */
+    private fun handsOn(dish: Dish) = dish.food.prep.filter { !it.wait }.mapIndexed { n, prep -> "${dish.id}-p$n" to prep }
+
+    /** The stage that uses a bowl. */
+    private fun usedIn(layout: Layout, prep: PrepStep): Stage? =
+        prep.usedIn?.let(layout.dish.food.cook::getOrNull)?.let { step -> layout.stages.find { it.step === step } }
+
+    private fun bowls(layouts: Map<String, Layout>): List<PlannedBowl> = dishes.flatMap { dish ->
+        val layout = layouts.getValue(dish.id)
+        handsOn(dish).mapNotNull { (key, prep) ->
+            val stage = usedIn(layout, prep)
+            prep.bowl?.takeIf { it.isNotEmpty() }?.let { contents ->
+                PlannedBowl(
+                    0, key, dish.id, dish.name, contents,
+                    usedKey = stage?.let { "${dish.id}-c${layout.stages.indexOf(it)}" },
+                    intoPan = stage?.kind == MethodKind.HOB,
+                    later = prep.later && stage != null,
+                    raw = dish.raw,
+                )
+            }
+        }
+    }.sortedWith(compareBy({ it.later }, { it.raw })).mapIndexed { i, bowl -> bowl.copy(number = i + 1) }
 
     private fun freeSlot(jobs: List<Job>, from: Int, minutes: Int, limit: Int): Int {
         fun busy(t: Int) = jobs.any {
@@ -1265,7 +1292,7 @@ private class MealPlanner(
 /** Tags and categories that must never be served pink. */
 private val COOK_THROUGH = setOf("chicken", "turkey", "duck", "pork", "mince", "burger", "burgers", "sausage", "sausages")
 
-private fun String.lowerFirst() = replaceFirstChar { it.lowercaseChar() }
+internal fun String.lowerFirst() = replaceFirstChar { it.lowercaseChar() }
 internal fun String.upperFirst() = replaceFirstChar { it.uppercaseChar() }
 private fun minutesText(n: Int) = "$n ${if (n == 1) "minute" else "minutes"}"
 private fun sentences(vararg parts: String) = parts.filter { it.isNotEmpty() }.joinToString(" ")

@@ -231,5 +231,4 @@ private fun MealPlan.worriesAbout(step: OneOff, meal: Meal, kitchen: Kitchen): L
 /** Worth a timer, the same as for any other step. */
 private const val LONG_ENOUGH = 5
 
-private fun String.lowerFirst() = replaceFirstChar { it.lowercaseChar() }
 private fun minutesText(n: Int) = "$n ${if (n == 1) "minute" else "minutes"}"

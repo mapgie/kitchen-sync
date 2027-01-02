@@ -26,6 +26,8 @@ data class MealPlan(
     val countdowns: List<Countdown> = emptyList(),
     /** When each food is cooked, by its id, or by [oneOffFood] for a one-off step. */
     val times: Map<String, FoodTime> = emptyMap(),
+    /** Every bowl to fill, in order, with any for later at the end. */
+    val bowls: List<PlannedBowl> = emptyList(),
 )
 
 /** A long wait from one step to the next thing to do with that food, such as from putting it in to taking it out. */
