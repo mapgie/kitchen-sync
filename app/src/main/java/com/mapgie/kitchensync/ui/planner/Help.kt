@@ -161,6 +161,11 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
         listOf(
             HelpPoint("Where meals are", "**Upcoming** has today and later. A meal moves to **Past** once its day is over. **Favourites** has the ones you chose, whatever their day."),
             HelpPoint("Tap a meal", "One for today or later opens on Cook. A past one opens to look back at."),
+            HelpPoint(
+                "When you last cooked something",
+                "Foods say when you last cooked them, and so do meals with the same name as one you’ve cooked. A meal counts once you tick any of its steps. " +
+                    "If you cooked one without ticking, open it from Past and choose **Yes, I cooked it**.",
+            ),
             HelpPoint("Press and hold a meal or food", "It opens a menu of everything you can do. With a screen reader, the same things are in the card’s actions."),
             HelpPoint("Swipe a meal or food", "Swiping uncovers buttons, and nothing happens until you tap one. To begin with, right is for favourites, and left is to edit or make again. Choose your own in Settings, Swipe actions."),
             HelpPoint("Search", "Tap the magnifying glass in Meals. It finds names, foods and tags, in past and upcoming meals. With more than one word, it finds meals that have them all."),

@@ -53,15 +53,19 @@ import com.mapgie.kitchensync.ui.components.ScreenTitle
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.TextInput
 import com.mapgie.kitchensync.ui.components.UnsavedCard
+import com.mapgie.kitchensync.ui.planner.LastCooked
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.matches
 import com.mapgie.kitchensync.ui.planner.tagCounts
 import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.PillShape
+import java.time.LocalDate
 
 @Composable
 fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Unit, swipes: SwipePair = SwipeList.FOODS.usual) {
     val cards = remember { SwipedCards() }
+    val today = LocalDate.now()
+    val lastCooked = remember(data.meals, today) { LastCooked(data.meals, today) }
     var query by rememberSaveable { mutableStateOf("") }
     var favourites by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf("") }
@@ -99,7 +103,7 @@ fun FoodsScreen(data: PlannerData, viewModel: PlannerViewModel, onEdit: () -> Un
         items(found, key = { it.id }) { food ->
             val edit = { viewModel.editFood(food); onEdit() }
             SwipeCard(food.id, swipes, CardDeeds(food.favourite, { viewModel.setFavouriteFood(food.id, it) }, edit), cards, "Edit", edit, page) {
-                FoodSummary(food, data.settings, Modifier.fillMaxWidth().padding(Dimens.card)) {
+                FoodSummary(food, data.settings, Modifier.fillMaxWidth().padding(Dimens.card), lastCooked.food(food.id)) {
                     FavouriteMark(food.favourite)
                 }
             }

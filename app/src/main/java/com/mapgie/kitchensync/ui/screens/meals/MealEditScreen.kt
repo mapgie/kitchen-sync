@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +74,9 @@ import com.mapgie.kitchensync.ui.components.ToggleChips
 import com.mapgie.kitchensync.ui.planner.Course
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
+import com.mapgie.kitchensync.ui.planner.LastCooked
 import com.mapgie.kitchensync.ui.planner.foodsToChoose
+import java.time.LocalDate
 import com.mapgie.kitchensync.ui.planner.kind
 import com.mapgie.kitchensync.ui.planner.servingText
 import com.mapgie.kitchensync.ui.theme.Dimens
@@ -215,6 +218,8 @@ private fun PrepChoice(label: String, help: String, chosen: Boolean, onChoose: (
 private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFood: () -> Unit) {
     val colours = LocalChartColors.current
     var query by rememberSaveable { mutableStateOf("") }
+    val today = LocalDate.now()
+    val lastCooked = remember(data.meals, today) { LastCooked(data.meals, today) }
     val chosen = meal.items.mapNotNull { item -> data.foods.find { it.id == item.food }?.name }
     Section("What are you cooking?") {
         TextInput("Find a food", query, { query = it }, placeholder = "Name or tag")
@@ -237,7 +242,7 @@ private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFo
             AppCard {
                 foods.forEachIndexed { i, food ->
                     if (i > 0) HorizontalDivider()
-                    FoodChoice(food, data, meal, change)
+                    FoodChoice(food, data, meal, lastCooked.food(food.id), change)
                 }
             }
         }
@@ -246,7 +251,7 @@ private fun Foods(data: PlannerData, meal: Meal, change: (Meal) -> Unit, onNewFo
 }
 
 @Composable
-private fun FoodChoice(food: Food, data: PlannerData, meal: Meal, change: (Meal) -> Unit) {
+private fun FoodChoice(food: Food, data: PlannerData, meal: Meal, lastCooked: LocalDate?, change: (Meal) -> Unit) {
     val item = meal.items.find { it.food == food.id }
     val kitchen = data.settings.kitchen
     fun edit(edited: MealItem) = change(meal.copy(items = meal.items.map { if (it.food == food.id) edited else it }))
@@ -261,7 +266,7 @@ private fun FoodChoice(food: Food, data: PlannerData, meal: Meal, change: (Meal)
             Arrangement.spacedBy(14.dp),
         ) {
             Checkbox(item != null, onCheckedChange = null)
-            FoodSummary(food, data.settings, Modifier.weight(1f))
+            FoodSummary(food, data.settings, Modifier.weight(1f), lastCooked)
         }
         if (item != null) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {

@@ -63,6 +63,10 @@ In **Meals**, tap a meal for today or later to cook it, or a past one to look ba
 the bottom switch between Upcoming, Past and Favourites. You can also swipe along them, or anywhere
 there isn't a card.
 
+Foods, and meals with the same name as one you've cooked, say when you last cooked them. A meal counts
+once you tick any of its steps. If you cooked one without ticking, open it from Past and choose
+**Yes, I cooked it**.
+
 To find a meal, tap the magnifying glass and type part of its name, or of a food in it. It looks
 through upcoming and past meals together. It finds meal tags too, and mealtimes such as "lunch" if
 you show those. With more than one word, it finds the meals that have them all.

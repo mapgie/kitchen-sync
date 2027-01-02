@@ -84,6 +84,7 @@ import com.mapgie.kitchensync.ui.components.CardDeeds
 import com.mapgie.kitchensync.ui.components.ClearText
 import com.mapgie.kitchensync.ui.components.EmptyTab
 import com.mapgie.kitchensync.ui.components.FavouriteMark
+import com.mapgie.kitchensync.ui.components.LastCookedLine
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.MealtimeIcon
@@ -98,6 +99,7 @@ import com.mapgie.kitchensync.ui.components.UnsavedCard
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
 import com.mapgie.kitchensync.ui.components.tagStrip
 import com.mapgie.kitchensync.ui.planner.CookingTime
+import com.mapgie.kitchensync.ui.planner.LastCooked
 import com.mapgie.kitchensync.ui.planner.MealSearch
 import com.mapgie.kitchensync.ui.planner.MealSections
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
@@ -144,6 +146,7 @@ fun MealsScreen(
 ) {
     val today = LocalDate.now()
     val sections = remember(data.meals, today) { mealSections(data.meals, today) }
+    val lastCooked = remember(data.meals, today) { LastCooked(data.meals, today) }
     val tabs = rememberPagerState { MealTab.entries.size }
     val scope = rememberCoroutineScope()
     val cards = remember { SwipedCards() }
@@ -153,7 +156,7 @@ fun MealsScreen(
 
     @Composable
     fun Card(meal: Meal, search: MealSearch? = null) = MealCard(
-        data, meal, today, swipes, cards, look, search,
+        data, meal, lastCooked.meal(meal), today, swipes, cards, look, search,
         onFavourite = { viewModel.setFavouriteMeal(meal.id, it) },
         onCook = { viewModel.cookingId = meal.id; onCook() },
         onEdit = { viewModel.editMeal(meal); onEdit() },
@@ -286,6 +289,7 @@ private fun MealTabs(tabs: PagerState, onChoose: (MealTab) -> Unit) {
 private fun MealCard(
     data: PlannerData,
     meal: Meal,
+    lastCooked: LocalDate?,
     today: LocalDate,
     swipes: SwipePair,
     cards: SwipedCards,
@@ -340,6 +344,7 @@ private fun MealCard(
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 otherPartText(meal, data.meals, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 FoodList(foodNames(meal, data), search)
+                LastCookedLine(lastCooked, today)
                 // Otherwise there'd be nothing to say why this meal was found
                 val tags = mealTagNames(meal, data.settings).filter { search?.isIn(it) == true && !(look.badges && it == tag?.name) }
                 if (tags.isNotEmpty()) {

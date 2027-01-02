@@ -168,9 +168,11 @@ data class Meal(
     val startedIn: OtherPart? = null,
     /** The meal that has the rest of this one. Its steps aren't in this plan any more. */
     val finishedIn: OtherPart? = null,
+    /** Someone said it was cooked, though none of its steps were ticked. */
+    val cooked: Boolean = false,
 ) {
     /** The same plan with nothing done yet, for cooking it another day. One-off steps were only for that day. */
-    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0, oneOffs = emptyList(), moves = emptyMap(), timers = emptyMap(), startedIn = null, finishedIn = null)
+    fun uncooked() = copy(ticks = emptyMap(), skips = emptyMap(), log = emptyMap(), ovens = emptyMap(), ovenTemps = emptyMap(), extra = 0, oneOffs = emptyList(), moves = emptyMap(), timers = emptyMap(), startedIn = null, finishedIn = null, cooked = false)
 
     /** The same meal when the kitchen's list changes. [now] gives an appliance's new place, or null when it has gone. */
     fun withAppliancesMoved(now: (Int) -> Int?) = copy(
@@ -180,6 +182,9 @@ data class Meal(
         // One whose appliance has gone still says what it needs
         oneOffs = oneOffs.map { it.copy(appliance = it.appliance?.let(now)) },
     )
+
+    /** Planning a meal isn't cooking it, so this needs a step to be ticked, or someone to say so. */
+    val wasCooked get() = cooked || ticks.containsValue(true)
 
     fun isDone(key: String) = ticks[key] == true
     /** A tick wins, in case one phone skips a step as the other does it. */

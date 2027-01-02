@@ -94,6 +94,7 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
 
     fun setFavouriteFood(id: String, favourite: Boolean) = save { setFavouriteFood(id, favourite) }
     fun setFavouriteMeal(id: String, favourite: Boolean) = save { setFavouriteMeal(id, favourite) }
+    fun setCooked(mealId: String, cooked: Boolean) = save { setCooked(mealId, cooked) }
 
     // Meals
 

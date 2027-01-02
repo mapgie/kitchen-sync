@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mapgie.kitchensync.data.model.Meal
@@ -85,6 +88,7 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                     sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it) }
                     otherPartText(meal, data.meals, today).ifEmpty { null }?.let { Text("$it.") }
                 }
+                if (meal.isPast(today) && !meal.ticks.containsValue(true)) DidYouCookIt(meal.cooked) { viewModel.setCooked(meal.id, it) }
                 Foods(data, meal)
                 Timeline(plan)
                 Steps(meal, plan)
@@ -110,6 +114,20 @@ private fun Buttons(past: Boolean, onCook: () -> Unit, onMakeAgain: () -> Unit, 
             TextButton(onMakeAgain) { Text("Make again…") }
         }
         TextButton(onClose) { Text("Close") }
+    }
+}
+
+/** For a past meal with no ticks, as it may have been cooked without the app, or not at all. */
+@Composable
+private fun DidYouCookIt(cooked: Boolean, onChange: (Boolean) -> Unit) {
+    AppCard {
+        Column(Modifier.fillMaxWidth().padding(Dimens.card), Arrangement.spacedBy(Dimens.related)) {
+            Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                Text(if (cooked) "You cooked this" else "Did you cook this?", style = MaterialTheme.typography.titleMedium)
+                SoftText(if (cooked) "It counts for “Last cooked”." else "No steps were ticked, so it doesn’t count for “Last cooked” yet.")
+            }
+            if (cooked) TextButton({ onChange(false) }) { Text("Undo") } else OutlinedButton({ onChange(true) }) { Text("Yes, I cooked it") }
+        }
     }
 }
 

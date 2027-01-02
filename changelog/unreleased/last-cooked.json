@@ -1,0 +1,7 @@
+{
+  "bump": "minor",
+  "added": [
+    "Foods and meals say when you last cooked them, in your lists and when you plan a meal. It works for meals you've already cooked",
+    "If you cooked a meal without ticking any steps, open it from Past and choose Yes, I cooked it"
+  ]
+}
