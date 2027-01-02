@@ -23,6 +23,7 @@ internal fun viewedSteps(meal: Meal, plan: MealPlan): List<ViewedStep> {
     val jobs = plan.jobs.map {
         ViewedStep(clockTime(plan.serve, it.before), it.title, it.detail, state(it.keys.all(meal::isDone), meal.hasSkipped(it)))
     }
-    if (jobs.isEmpty()) return prep
+    // A meal finished on another day was served then
+    if (jobs.isEmpty() || meal.finishedIn != null) return prep + jobs
     return prep + jobs + ViewedStep(clockTime(plan.serve, plan.end), "Serve up", "", state(meal.isDone(SERVE_KEY), false))
 }

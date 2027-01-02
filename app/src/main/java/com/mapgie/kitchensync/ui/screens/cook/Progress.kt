@@ -50,6 +50,7 @@ internal fun progress(plan: MealPlan, meal: Meal, now: LocalDateTime): Progress 
     val jobs = plan.jobs.filterNot(meal::hasSkipped)
     fun together(jobs: List<PlanJob>) = jobs.groupBy { it.before }.toSortedMap(reverseOrder()).toList()
 
+    if (meal.finishedIn != null) return Progress(null, note = "You’ve done today’s part.".takeIf { meal.day() == today } ?: "You did this part.")
     if (plan.jobs.isEmpty()) return Progress(left, note = "Add some foods to this meal.")
     if (left == null) {
         if (meal.day() == today && minute > plan.serve) return Progress(null, note = "Serving time was ${meal.serve}.")

@@ -30,7 +30,10 @@ data class StartNow(
  * happened, so the rest is moved by logging times or changing the serving time.
  */
 fun startNow(meal: Meal, foods: Map<String, Food>, settings: PlannerSettings, now: LocalDateTime): StartNow? {
-    val again = meal.day()?.let { it < now.toLocalDate() } == true || meal.isDone(SERVE_KEY)
+    if (meal.finishedIn != null && meal.day()?.let { it < now.toLocalDate() } != true) return null
+    // The rest of a meal that nobody got round to is still waiting to be cooked
+    val isWaiting = meal.startedIn != null && meal.ticks.none { it.value }
+    val again = meal.day()?.let { it < now.toLocalDate() } == true && !isWaiting || meal.isDone(SERVE_KEY)
     val fresh = if (again) meal.uncooked() else meal.copy(moves = emptyMap())
     val plan = planMeal(fresh, foods, settings)
     val begins = plan.begins(fresh) ?: return null

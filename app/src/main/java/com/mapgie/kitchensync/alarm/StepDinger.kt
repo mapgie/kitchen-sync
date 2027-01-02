@@ -55,6 +55,12 @@ class StepDinger(
         refresh()
     }
 
+    /** Has the bells of meal [from] ding for [to] instead, which has the steps that were left. [day] is when they'd ding for a meal without a date. */
+    suspend fun move(from: String, to: String, day: LocalDate) {
+        phone.change { was -> was.map { if (it.mealId == from) it.copy(mealId = to, day = day) else it }.toSet() }
+        refresh()
+    }
+
     /** Runs for as long as the app does, so that a change to the plan moves the next ding. */
     suspend fun follow() = combine(repository.data, on, before) { _, _, _ -> }.collect { refresh() }
 

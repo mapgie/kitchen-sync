@@ -82,6 +82,14 @@ class PlannerViewModel(private val repository: PlannerRepository) : ViewModel() 
         save { startNow(meal.id, LocalDateTime.now())?.let { cookingId = it } }
     }
 
+    /** The meal the Postpone page is for. */
+    var postponingId by mutableStateOf<String?>(null)
+
+    /** Cook then shows what's left. [onDone] is given its id. */
+    fun postpone(meal: Meal, day: LocalDate, serve: String, onDone: suspend (String) -> Unit = {}) = save {
+        postpone(meal.id, day, serve, LocalDate.now(), PlannerRepository.newId(meal.name))?.let { cookingId = it; onDone(it) }
+    }
+
     // Favourites
 
     fun setFavouriteFood(id: String, favourite: Boolean) = save { setFavouriteFood(id, favourite) }

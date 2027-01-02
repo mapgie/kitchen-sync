@@ -15,7 +15,9 @@ import com.mapgie.kitchensync.engine.ovenTempsOf
 import com.mapgie.kitchensync.engine.ovensOf
 import com.mapgie.kitchensync.engine.movesFor
 import com.mapgie.kitchensync.engine.oneOffFood
+import com.mapgie.kitchensync.engine.partsOf
 import com.mapgie.kitchensync.engine.planMeal
+import com.mapgie.kitchensync.engine.postponed
 import com.mapgie.kitchensync.engine.startNow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +35,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.random.Random
 
@@ -54,7 +57,9 @@ class PlannerRepository(private val dao: PlannerDocDao) {
     /** Shares only the favourite, so it can't undo what the other phone changed in the same food. */
     suspend fun setFavouriteFood(id: String, favourite: Boolean) = change(FOODS, id, PendingChange.Patch(favouritePatch(favourite)))
 
-    suspend fun setFavouriteMeal(id: String, favourite: Boolean) = change(MEALS, id, PendingChange.Patch(favouritePatch(favourite)))
+    /** A meal cooked over two days has one heart between its parts. */
+    suspend fun setFavouriteMeal(id: String, favourite: Boolean) =
+        data.first().meals.partsOf(id).forEach { change(MEALS, it.id, PendingChange.Patch(favouritePatch(favourite))) }
 
     private fun favouritePatch(favourite: Boolean) = buildJsonObject { put("favourite", favourite) }
 
@@ -66,7 +71,15 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         change(MEALS, meal.id, PendingChange.Patch(JsonObject(PlannerJson.planPatch(meal) + if (moves.isEmpty()) emptyMap() else mapOf("moves" to PlannerJson.movesJson(moves)))))
     }
 
-    suspend fun deleteMeal(id: String) = change(MEALS, id, PendingChange.Delete)
+    /** If it was the rest of another meal, that one has its steps back, or is joined to the part after this one. */
+    suspend fun deleteMeal(id: String) {
+        val meals = data.first().meals
+        val first = meals.find { it.finishedIn?.meal == id }
+        val last = meals.find { it.startedIn?.meal == id }
+        change(MEALS, id, PendingChange.Delete)
+        if (first != null) patchMeal(first.id) { put("finishedIn", last?.let { PlannerJson.otherPartJson(first.finishedIn!!.copy(meal = it.id, day = it.date)) } ?: JsonNull) }
+        if (first != null && last != null) patchMeal(last.id) { put("startedIn", PlannerJson.otherPartJson(last.startedIn!!.copy(meal = first.id, day = first.date))) }
+    }
 
     /** Food that has been moved goes with the rest when serving changes, unless [keepMoves], for serving that waits for it. */
     suspend fun setServe(mealId: String, serve: String, keepMoves: Boolean = false) {
@@ -133,8 +146,8 @@ class PlannerRepository(private val dao: PlannerDocDao) {
         if (ovenTemps.isNotEmpty()) put("ovenTemps", PlannerJson.numbers(ovenTemps))
     }
 
-    /** Clears every tick, time and leftover from [meal]. It's still the same cook of it, so its one-off steps stay. */
-    suspend fun restart(meal: Meal) = addMeal(meal.uncooked().copy(oneOffs = meal.oneOffs))
+    /** Clears every tick, time and leftover from [meal]. It's still the same cook of it, so its one-off steps stay, and so does what was done on another day. */
+    suspend fun restart(meal: Meal) = addMeal(meal.uncooked().copy(oneOffs = meal.oneOffs, startedIn = meal.startedIn))
 
     /** Adds a step to this meal only, or changes one it has. */
     suspend fun saveOneOff(mealId: String, step: OneOff) {
@@ -171,6 +184,33 @@ class PlannerRepository(private val dao: PlannerDocDao) {
             if (meal.moves.isNotEmpty()) put("moves", PlannerJson.movesJson(meal.moves.mapValues { null }))
         }
         return mealId
+    }
+
+    /**
+     * Puts off everything that isn't done to [day], served at [serve]. If some of it is done, that stays where it is
+     * and a new meal called [newId] has the rest. Returns the id of the meal that's left to cook, or null if it has gone.
+     */
+    suspend fun postpone(mealId: String, day: LocalDate, serve: String, today: LocalDate, newId: String): String? {
+        val now = data.first()
+        val meal = now.meals.find { it.id == mealId && it.finishedIn == null } ?: return null
+        val after = meal.postponed(planMeal(meal, now.foods.associateBy { it.id }, now.settings), day, serve, today, newId)
+        after.rest?.let { addMeal(it) }
+        fun gone(keys: Set<String>) = JsonObject(keys.associateWith { JsonNull })
+        patchMeal(mealId) {
+            put("date", after.meal.date)
+            val finishedIn = after.meal.finishedIn
+            if (finishedIn != null) {
+                put("finishedIn", PlannerJson.otherPartJson(finishedIn))
+            } else {
+                put("serve", after.meal.serve)
+                put("ticks", gone(meal.ticks.keys))
+                put("log", gone(meal.log.keys))
+                put("ovens", gone(meal.ovens.keys))
+                put("moves", gone(meal.moves.keys))
+                if (after.meal.oneOffs.isNotEmpty()) put("oneOffs", PlannerJson.oneOffsJson(after.meal.oneOffs))
+            }
+        }
+        return after.next.id
     }
 
     suspend fun saveSettings(settings: PlannerSettings) =

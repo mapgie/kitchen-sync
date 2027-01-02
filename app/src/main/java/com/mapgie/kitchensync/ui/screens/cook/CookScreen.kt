@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -144,6 +145,8 @@ fun CookScreen(
     onKitchen: () -> Unit,
     /** Opens the page for adding a one-off step, or changing the one it's given. */
     onAddStep: (Meal, OneOff?) -> Unit = { _, _ -> },
+    /** Opens the page for moving what isn't done to another day. */
+    onPostpone: (Meal) -> Unit = {},
     /** Whether a shared kitchen is on its way, so there may be meals in a moment. */
     fetching: Boolean = false,
     bells: StepBells? = null,
@@ -173,7 +176,7 @@ fun CookScreen(
     val offers = timerOffers(plan, meal, today, zone)
     // The latest are picked first, so hiding one doesn't bring back an older one at the top
     val latest = latestOffers(offers).notAlreadyTimed(timers)
-    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, offers.notAlreadyTimed(timers), latest, bells) { offer, modifier ->
+    CookPlan(data, meal, plan, now, viewModel, onEditMeal, { onAddStep(meal, it) }, { onPostpone(meal) }, offers.notAlreadyTimed(timers), latest, bells) { offer, modifier ->
         StepTimer(
             // Read afresh, as the screen's own clock can be a few seconds behind a timer just set
             offer, timers, Instant.now(), { it.otherPhone(data) },
@@ -184,6 +187,7 @@ fun CookScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CookPlan(
     data: PlannerData,
@@ -193,6 +197,7 @@ private fun CookPlan(
     viewModel: PlannerViewModel,
     onEditMeal: () -> Unit,
     onAddStep: (OneOff?) -> Unit,
+    onPostpone: () -> Unit,
     offers: List<TimerOffer>,
     latest: List<TimerOffer>,
     bells: StepBells?,
@@ -206,6 +211,8 @@ private fun CookPlan(
     // The keys of the job last given a time, marked until another one is acted on
     var changed by rememberSaveable(meal.id) { mutableStateOf(emptyList<String>()) }
     val leftovers = leftoversText(meal, today)
+    // The rest of it is another day's
+    val isLeft = meal.finishedIn != null
     val list = rememberLazyListState()
     val place = remember(meal.id) { StepHolder(list) }
     LaunchedEffect(place, list.isScrollInProgress) { if (list.isScrollInProgress) place.letGo() }
@@ -347,6 +354,7 @@ private fun CookPlan(
             Deck(data, meal, plan, today, progress, plan.bars.find { it.what == selected }, viewModel, latest, timer) { selected = it?.what }
         }
         item { BeforeYouStart(meal, plan, viewModel) }
+        if (meal.startedIn != null || meal.finishedIn != null) item { OtherPartCard(data, meal, today) { viewModel.cookingId = it } }
         item { HowMuch(data, meal, plan, today) }
         if (plan.before.isNotEmpty()) {
             item {
@@ -368,28 +376,37 @@ private fun CookPlan(
             Heading("What to do when") {
                 Row {
                     TextButton(onClick = { viewModel.editMeal(meal); onEditMeal() }) { Text("Change meal") }
-                    ConfirmButton("Start again", "Clear every tick and time for this meal?", { changed = emptyList(); viewModel.restart(meal) })
+                    // What's left is a meal of its own by now, so this one can't begin again without it
+                    if (!isLeft) ConfirmButton("Start again", "Clear every tick and time for this meal?", { changed = emptyList(); viewModel.restart(meal) })
                 }
             }
             SoftText(
                 "Ticking a step sets it at the time shown. If you did it at another time, tap the time to change it, and what follows will move.",
                 Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related),
             )
-            SoftText(
+            if (!isLeft) SoftText(
                 "To do a food later or sooner, press and hold one of its steps and drag it, or tap its time.",
                 Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related),
             )
-            OutlinedButton({ onAddStep(null) }, Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related).heightIn(min = 48.dp)) {
-                Icon(Icons.Filled.Add, contentDescription = null, Modifier.padding(end = Dimens.related))
-                Text("Add a step")
+            if (!isLeft) FlowRow(Modifier.padding(horizontal = Dimens.page).padding(bottom = Dimens.related), horizontalArrangement = Arrangement.spacedBy(Dimens.related)) {
+                OutlinedButton({ onAddStep(null) }, Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Filled.Add, contentDescription = null, Modifier.padding(end = Dimens.related))
+                    Text("Add a step")
+                }
+                if (meal.postpone && !meal.isDone(SERVE_KEY)) {
+                    OutlinedButton(onPostpone, Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Filled.EventRepeat, contentDescription = null, Modifier.padding(end = Dimens.related))
+                        Text("Postpone")
+                    }
+                }
             }
         }
         items(shown.jobs.take(shown.servedAt), key = { it.id }) { step(it) }
-        item(SERVE_ROW) {
+        if (!isLeft) item(SERVE_ROW) {
             StepRow("Serve up", "", meal.ticks[SERVE_KEY] == true, { viewModel.tick(meal.id, listOf(SERVE_KEY), it) }, clockTime(plan.serve, plan.end))
         }
         items(shown.jobs.drop(shown.servedAt), key = { it.id }) { step(it) }
-        if (leftovers != null) {
+        if (leftovers != null && !isLeft) {
             item {
                 StepRow("Chill the leftovers", leftovers, meal.ticks[CHILL_KEY] == true, { viewModel.tick(meal.id, listOf(CHILL_KEY), it) }, "After")
             }
@@ -528,6 +545,7 @@ private fun Times(meal: Meal, plan: MealPlan, today: LocalDate, onServe: (String
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.card), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(dayText(meal.day(), today))
         plan.begins(meal)?.let { LabelledTime("Start", clockTime(plan.serve, it)) }
+        if (meal.finishedIn != null) return@FlowRow
         LabelledTime("Serve", clockTime(plan.serve, 0))
         TextButton(
             onClick = { choosing = !choosing },
