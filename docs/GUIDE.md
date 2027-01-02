@@ -52,6 +52,13 @@ temperature changes. **Change** beside the step edits or removes it. It's for th
 Make again leaves it out. If two phones share your meals, update Kitchen Sync on both, because an
 older version doesn't show added steps, and choosing Start again there removes them.
 
+To finish a meal on another day, turn on **Let me postpone this meal** when you plan it or under
+**Change meal**, even part-way through cooking. **Postpone** is then beside **Add a step**. Choose the
+day and time to serve. Today's meal keeps what you've done, and the steps that are left go in a second
+meal on the new day. Deleting that one puts them back. The two share one favourite, and **Make again**
+on either gives you the whole meal. If two phones share your meals,
+update both, because an older version shows the whole meal on both days.
+
 In **Meals**, tap a meal for today or later to cook it, or a past one to look back at it. The tabs at
 the bottom switch between Upcoming, Past and Favourites. You can also swipe along them, or anywhere
 there isn't a card.

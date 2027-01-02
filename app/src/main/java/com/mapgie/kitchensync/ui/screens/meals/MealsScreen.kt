@@ -78,6 +78,7 @@ import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.SwipeList
 import com.mapgie.kitchensync.data.model.SwipePair
 import com.mapgie.kitchensync.engine.begins
+import com.mapgie.kitchensync.engine.favourites
 import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.ui.components.CardDeeds
 import com.mapgie.kitchensync.ui.components.ClearText
@@ -112,6 +113,7 @@ import com.mapgie.kitchensync.ui.planner.mealSections
 import com.mapgie.kitchensync.ui.planner.mealTagNames
 import com.mapgie.kitchensync.ui.planner.searchHint
 import com.mapgie.kitchensync.ui.planner.shortList
+import com.mapgie.kitchensync.ui.planner.otherPartText
 import com.mapgie.kitchensync.ui.planner.tagOf
 import com.mapgie.kitchensync.ui.planner.timesText
 import com.mapgie.kitchensync.ui.theme.Dimens
@@ -176,7 +178,7 @@ fun MealsScreen(
                 MealTab.UPCOMING -> sections.today + sections.upcoming to "Nothing planned yet. Plan a meal and choose its day."
                 MealTab.PAST -> sections.past to "No past meals yet. Meals move here once their day is over."
                 // However old, as a favourite is often a past meal to make again
-                MealTab.FAVOURITES -> data.meals.filter { it.favourite } to swipes.noFavourites("a meal")
+                MealTab.FAVOURITES -> data.meals.favourites() to swipes.noFavourites("a meal")
             }
             // Upcoming then has a filled button of its own
             val needsFood = page == MealTab.UPCOMING.ordinal && data.foods.isEmpty() && data.meals.isEmpty()
@@ -336,6 +338,7 @@ private fun MealCard(
                     if (tag != null && colour != null && look.badges) TagBadge(tag.name, colour)
                 }
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                otherPartText(meal, data.meals, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 FoodList(foodNames(meal, data), search)
                 // Otherwise there'd be nothing to say why this meal was found
                 val tags = mealTagNames(meal, data.settings).filter { search?.isIn(it) == true && !(look.badges && it == tag?.name) }

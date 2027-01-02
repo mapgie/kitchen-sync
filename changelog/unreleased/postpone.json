@@ -1,0 +1,7 @@
+{
+  "bump": "minor",
+  "added": [
+    "Postpone: finish a meal on another day. Turn on \"Let me postpone this meal\" when you plan or change it, even part-way through cooking, and Cook has a Postpone button",
+    "Postponing keeps what you've done on today's meal, and makes a second meal with only the steps that are left. The two share one favourite, and Make again on either gives you the whole meal"
+  ]
+}

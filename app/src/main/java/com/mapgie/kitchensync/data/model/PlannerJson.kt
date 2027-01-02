@@ -113,7 +113,12 @@ object PlannerJson {
         tags = o.list("tags").mapNotNull { it.text() },
         oneOffs = o.obj("oneOffs").mapNotNull { (id, value) -> (value as? JsonObject)?.let { oneOff(id, it) } },
         moves = o.obj("moves").mapNotNull { (key, value) -> value.text()?.toDoubleOrNull()?.let { key to it.roundToInt() } }.toMap(),
+        postpone = o.flag("postpone"),
+        startedIn = otherPart(o.obj("startedIn")),
+        finishedIn = otherPart(o.obj("finishedIn")),
     )
+
+    private fun otherPart(o: JsonObject) = o.str("meal").ifEmpty { null }?.let { OtherPart(it, o.str("day"), o.list("steps").mapNotNull { key -> key.text() }.toSet()) }
 
     private fun oneOff(id: String, o: JsonObject) = OneOff(
         id = id,
@@ -220,7 +225,12 @@ object PlannerJson {
         if (meal.tags.isNotEmpty()) put("tags", strings(meal.tags))
         if (meal.oneOffs.isNotEmpty()) put("oneOffs", oneOffsJson(meal.oneOffs))
         if (meal.moves.isNotEmpty()) put("moves", movesJson(meal.moves))
+        if (meal.postpone) put("postpone", true)
+        meal.startedIn?.let { put("startedIn", otherPartJson(it)) }
+        meal.finishedIn?.let { put("finishedIn", otherPartJson(it)) }
     }
+
+    fun otherPartJson(part: OtherPart) = buildJsonObject { put("meal", part.meal); put("day", part.day); put("steps", strings(part.steps.sorted())) }
 
     /** Null takes a food's own time away again. */
     fun movesJson(moves: Map<String, Int?>) = JsonObject(moves.mapValues { (_, time) -> time?.let(::JsonPrimitive) ?: JsonNull })
@@ -241,9 +251,9 @@ object PlannerJson {
 
     /** The parts of a meal its form edits. What has been done, and whether it's a favourite, are left out so saving the form can't undo them. */
     fun planPatch(meal: Meal) = JsonObject(
-        // Always with these, as a patch without them couldn't take the last tag off, bring an appliance back or go back to ringing on one phone
-        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "ovenTemps", "extra", "favourite", "oneOffs", "moves", "timers") +
-            mapOf("tags" to strings(meal.tags), "leaveOut" to indexes(meal.leaveOut), "ringBoth" to JsonPrimitive(meal.ringBoth)),
+        // Always with these, as a patch without them couldn't take the last tag off, bring an appliance back go back to ringing on one phone, or turn Postpone off
+        toJson(meal) - listOf("id", "ticks", "skips", "log", "ovens", "ovenTemps", "extra", "favourite", "oneOffs", "moves", "timers", "startedIn", "finishedIn") +
+            mapOf("tags" to strings(meal.tags), "leaveOut" to indexes(meal.leaveOut), "ringBoth" to JsonPrimitive(meal.ringBoth), "postpone" to JsonPrimitive(meal.postpone)),
     )
 
     /** What changes in [before] when the kitchen's list does, given the meal [after] that. */

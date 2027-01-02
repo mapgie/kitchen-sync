@@ -66,6 +66,11 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
                 "You want to fit something in",
                 "Choose **Add a step** above the list, to reheat leftovers for example. Each oven shows how hot it is and whether there’s room. It’s for this meal only, and nothing already planned moves.",
             ),
+            HelpPoint(
+                "You want to finish it tomorrow",
+                "Choose **Change meal**, turn on **Let me postpone this meal** and save. **Postpone** is then above the list. It makes a second meal with the steps you haven’t done, on the day and time you choose. " +
+                    "What you’ve done stays on today’s, and timers that are running still ring. To undo it, delete the second meal. Check whether anything needs to go in the fridge.",
+            ),
             HelpPoint("You want different foods", "Choose **Change meal** above the list."),
             HelpPoint("You want to begin again", "**Start again** clears every tick and time for this meal."),
         ),
