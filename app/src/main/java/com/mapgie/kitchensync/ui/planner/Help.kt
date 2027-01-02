@@ -153,7 +153,7 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
             HelpPoint("How many people it’s for", "It starts with the household size from Settings, Kitchen. Tap the line that says how many to change it for this meal, or to cook extra for more days."),
             HelpPoint("Prep first, or alongside", "**Yes, do it before** gives you a list to finish before you start. **No, do it alongside** fits each job in while other things cook. You can choose for one food too."),
             HelpPoint("Cooking a meal again", "Swipe the meal to the left and tap **Make again**, then choose a day and time. The first meal stays as it was."),
-            HelpPoint("Breakfast, lunch or dinner", "To label meals, turn on **Show mealtime indicators** in Settings, Appearance."),
+            HelpPoint("Breakfast, lunch or dinner", "To label meals, turn on **Show mealtime indicators** in Settings, Foods and meals."),
         ),
     ),
     MEALS(
@@ -164,7 +164,7 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
             HelpPoint(
                 "When you last cooked something",
                 "Open a food to see when you last cooked it. For a meal, press and hold it and choose **View**. It goes by the meal’s name, so it finds the last time you made it. " +
-                    "To see it in the lists too, turn on **Show last cooked on cards** in Settings, Appearance. " +
+                    "To see it in the lists too, turn on **Show last cooked on cards** in Settings, Foods and meals. " +
                     "A meal counts once you tick any of its steps. " +
                     "If you cooked one without ticking, open it from Past and choose **Yes, I cooked it**.",
             ),

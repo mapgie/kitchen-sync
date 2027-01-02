@@ -2,7 +2,10 @@
   "bump": "minor",
   "added": [
     "Open a food, or View a meal, to see when you last cooked it. It works for meals you've already cooked",
-    "To see when you last cooked things in your lists too, turn on Show last cooked on cards in Settings, Appearance",
+    "To see when you last cooked things in your lists too, turn on Show last cooked on cards in Settings, Foods and meals",
     "If you cooked a meal without ticking any steps, open it from Past and choose Yes, I cooked it"
+  ],
+  "changed": [
+    "Show mealtime indicators has moved from Appearance to the new Foods and meals page in Settings"
   ]
 }

@@ -39,7 +39,7 @@ with you, choose **Join a kitchen someone shares** instead
    for and change it for that meal. Change **Day** to plan ahead: it waits under **Upcoming**, and
    moves to **Past** once its day is over.
    To label meals breakfast, lunch, dinner or snack, turn on **Show mealtime indicators** in
-   **Settings > Appearance**.
+   **Settings > Foods and meals**.
 4. **Cook.** The **Cook** screen says when to start and what to do next. Tick jobs
    off as you go. To cook before or after the time you planned, choose
    **Start now** there, and every time moves so that the first step is now. If you run
@@ -65,7 +65,7 @@ there isn't a card.
 
 Open a food to see when you last cooked it. For a meal, press and hold it and choose **View**, which
 goes by the meal's name. To see it in the lists too, turn on **Show last cooked on cards** in
-**Settings**, **Appearance**. A meal counts once you tick any of its steps. If you cooked one without
+**Settings > Foods and meals**. A meal counts once you tick any of its steps. If you cooked one without
 ticking, open it from Past and choose **Yes, I cooked it**.
 
 To find a meal, tap the magnifying glass and type part of its name, or of a food in it. It looks

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewTimeline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,7 +70,7 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 import com.mapgie.kitchensync.ui.theme.SavedThemesList
 import com.mapgie.kitchensync.ui.theme.timelineLook
 
-private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, MEAL_TAGS, DATA, APPEARANCE, TIMELINE, SWIPES, ABOUT }
+private enum class SettingsSubScreen { SHARING, TIMERS, KITCHEN, CATEGORIES, LISTS, MEAL_TAGS, DATA, APPEARANCE, TIMELINE, CARDS, SWIPES, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,6 +125,10 @@ fun SettingsScreen(
                 onPatterns = viewModel::setTimelinePatterns,
                 onBack = { subScreen = null },
             )
+        }
+        SettingsSubScreen.CARDS -> {
+            val prefs by viewModel.preferences.collectAsState()
+            CardsSubScreen(prefs.showMealtimes, prefs.showLastCooked, viewModel::setShowMealtimes, viewModel::setShowLastCooked, onBack = { subScreen = null })
         }
         SettingsSubScreen.SWIPES -> {
             val prefs by viewModel.preferences.collectAsState()
@@ -221,6 +226,12 @@ private fun SettingsMainList(
             }
             SettingsGroup("The app") {
                 SettingsNavItem(
+                    title    = "Foods and meals",
+                    subtitle = "Mealtimes, and when you last cooked things",
+                    icon     = Icons.Filled.ViewAgenda,
+                    onClick  = { onNavigate(SettingsSubScreen.CARDS) },
+                )
+                SettingsNavItem(
                     title    = "Swipe actions",
                     subtitle = "What swiping a meal or food does",
                     icon     = Icons.Filled.Swipe,
@@ -306,16 +317,6 @@ private fun AppearanceSubScreen(
             )
 
             GroupLabel("Meals", Modifier.padding(top = Dimens.related))
-            SwitchRow(
-                "Show mealtime indicators",
-                "Label a meal breakfast, lunch, dinner or snack, and see its icon in Meals",
-                prefs.showMealtimes, viewModel::setShowMealtimes,
-            )
-            SwitchRow(
-                "Show last cooked on cards",
-                "On foods and meals. It’s always in their details.",
-                prefs.showLastCooked, viewModel::setShowLastCooked,
-            )
             MealLookSettings(prefs.mealLook, settings, viewModel::setMealLook, onTags)
         }
     }
