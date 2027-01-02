@@ -84,7 +84,7 @@ import com.mapgie.kitchensync.ui.components.CardDeeds
 import com.mapgie.kitchensync.ui.components.ClearText
 import com.mapgie.kitchensync.ui.components.EmptyTab
 import com.mapgie.kitchensync.ui.components.FavouriteMark
-import com.mapgie.kitchensync.ui.components.LastCookedLine
+import com.mapgie.kitchensync.ui.components.LastCookedOnCard
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.MealtimeIcon
@@ -344,7 +344,8 @@ private fun MealCard(
                 daysText(meal, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 otherPartText(meal, data.meals, today).ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 FoodList(foodNames(meal, data), search)
-                LastCookedLine(lastCooked, today)
+                // Not its own date again
+                LastCookedOnCard(lastCooked?.takeIf { it != meal.day() }, today)
                 // Otherwise there'd be nothing to say why this meal was found
                 val tags = mealTagNames(meal, data.settings).filter { search?.isIn(it) == true && !(look.badges && it == tag?.name) }
                 if (tags.isNotEmpty()) {

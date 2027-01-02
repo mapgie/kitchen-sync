@@ -42,12 +42,14 @@ import com.mapgie.kitchensync.engine.planMeal
 import com.mapgie.kitchensync.engine.portion
 import com.mapgie.kitchensync.ui.components.AppCard
 import com.mapgie.kitchensync.ui.components.FavouriteButton
+import com.mapgie.kitchensync.ui.components.LastCookedLine
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.components.MakeAgain
 import com.mapgie.kitchensync.ui.components.PinnedTitlePage
 import com.mapgie.kitchensync.ui.components.Section
 import com.mapgie.kitchensync.ui.components.SoftText
 import com.mapgie.kitchensync.ui.components.rememberMakeAgain
+import com.mapgie.kitchensync.ui.planner.LastCooked
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
 import com.mapgie.kitchensync.ui.planner.day
 import com.mapgie.kitchensync.ui.planner.dayText
@@ -71,6 +73,7 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
     }
     val today = LocalDate.now()
     val plan = remember(meal, data.foods, data.settings) { planMeal(meal, data.foods.associateBy { it.id }, data.settings) }
+    val lastCooked = remember(meal, data.meals, today) { LastCooked(data.meals, today).meal(meal) }
     val makeAgain = rememberMakeAgain(meal)
     Column(Modifier.fillMaxSize()) {
         PinnedTitlePage(
@@ -87,6 +90,7 @@ fun MealViewScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
                     Text("${dayText(meal.day(), today)}, serve at ${if (LocalShowMealtimes.current) serveText(meal) else meal.serve}".takeIf { meal.finishedIn == null } ?: dayText(meal.day(), today), style = MaterialTheme.typography.titleMedium)
                     sizeText(meal, data.settings.kitchen, today).ifEmpty { null }?.let { Text(it) }
                     otherPartText(meal, data.meals, today).ifEmpty { null }?.let { Text("$it.") }
+                    LastCookedLine(lastCooked, today)
                 }
                 if (meal.isPast(today) && !meal.ticks.containsValue(true)) DidYouCookIt(meal.cooked) { viewModel.setCooked(meal.id, it) }
                 Foods(data, meal)

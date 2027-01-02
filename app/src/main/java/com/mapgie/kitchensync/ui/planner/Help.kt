@@ -163,7 +163,9 @@ enum class HelpPage(val group: HelpGroup, val title: String, val about: String, 
             HelpPoint("Tap a meal", "One for today or later opens on Cook. A past one opens to look back at."),
             HelpPoint(
                 "When you last cooked something",
-                "Foods say when you last cooked them, and so do meals with the same name as one you’ve cooked. A meal counts once you tick any of its steps. " +
+                "Open a food to see when you last cooked it. For a meal, press and hold it and choose **View**. It goes by the meal’s name, so it finds the last time you made it. " +
+                    "To see it in the lists too, turn on **Show last cooked on cards** in Settings, Appearance. " +
+                    "A meal counts once you tick any of its steps. " +
                     "If you cooked one without ticking, open it from Past and choose **Yes, I cooked it**.",
             ),
             HelpPoint("Press and hold a meal or food", "It opens a menu of everything you can do. With a screen reader, the same things are in the card’s actions."),

@@ -24,10 +24,10 @@ class LastCooked(private val meals: List<Meal>, today: LocalDate) {
 
     fun food(id: String): LocalDate? = foods[id]
 
-    /** The last time apart from [meal] itself, as its own date is already beside it. */
+    /** The last time a meal with its name was cooked, which may have been this one. The other half of a postponed meal isn't another time. */
     fun meal(meal: Meal): LocalDate? {
-        val own = partsOf(meal).map { it.id }
-        return cooked.firstOrNull { (other, _) -> other.id !in own && other.name.trim().equals(meal.name.trim(), ignoreCase = true) }?.second
+        val halves = partsOf(meal).map { it.id } - meal.id
+        return cooked.firstOrNull { (other, _) -> other.id !in halves && other.name.trim().equals(meal.name.trim(), ignoreCase = true) }?.second
     }
 
     private fun partsOf(meal: Meal) = if (meal.startedIn == null && meal.finishedIn == null) listOf(meal) else meals.partsOf(meal.id)

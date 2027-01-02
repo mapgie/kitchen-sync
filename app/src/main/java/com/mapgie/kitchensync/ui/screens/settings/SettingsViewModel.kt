@@ -49,6 +49,10 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesStore.setWcagMode(enabled) }
     }
 
+    fun setShowLastCooked(show: Boolean) {
+        viewModelScope.launch { preferencesStore.setShowLastCooked(show) }
+    }
+
     fun setShowMealtimes(show: Boolean) {
         viewModelScope.launch { preferencesStore.setShowMealtimes(show) }
     }

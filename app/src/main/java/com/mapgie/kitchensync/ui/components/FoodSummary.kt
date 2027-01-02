@@ -83,7 +83,7 @@ fun FoodSummary(food: Food, settings: PlannerSettings, modifier: Modifier = Modi
                 Text(stage.text, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        LastCookedLine(lastCooked, LocalDate.now())
+        LastCookedOnCard(lastCooked, LocalDate.now())
         if (food.tags.isNotEmpty()) {
             Text(
                 food.tags.joinToString(", "),

@@ -311,6 +311,11 @@ private fun AppearanceSubScreen(
                 "Label a meal breakfast, lunch, dinner or snack, and see its icon in Meals",
                 prefs.showMealtimes, viewModel::setShowMealtimes,
             )
+            SwitchRow(
+                "Show last cooked on cards",
+                "On foods and meals. It’s always in their details.",
+                prefs.showLastCooked, viewModel::setShowLastCooked,
+            )
             MealLookSettings(prefs.mealLook, settings, viewModel::setMealLook, onTags)
         }
     }

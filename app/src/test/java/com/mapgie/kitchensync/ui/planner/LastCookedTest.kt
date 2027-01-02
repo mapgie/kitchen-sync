@@ -60,12 +60,12 @@ class LastCookedTest {
     }
 
     @Test
-    fun `a meal goes by its name, and never by its own date`() {
+    fun `a meal goes by its name, and may be the last one itself`() {
         val first = meal("a", 20)
         val second = meal("b", 6, name = " pie Night")
         assertEquals(today.minusDays(6), last(first, second).meal(meal("c", -1)))
-        assertEquals(today.minusDays(20), last(first, second).meal(second))
-        assertNull(last(first).meal(first))
+        assertEquals(today.minusDays(6), last(first, second).meal(first))
+        assertEquals(today.minusDays(20), last(first).meal(first))
         assertNull(last(first).meal(meal("c", -1, name = "Curry")))
     }
 

@@ -55,6 +55,7 @@ import com.mapgie.kitchensync.ui.AppState
 import com.mapgie.kitchensync.ui.MainViewModel
 import com.mapgie.kitchensync.ui.components.AlarmPermissions
 import com.mapgie.kitchensync.ui.components.AppNameBar
+import com.mapgie.kitchensync.ui.components.LocalShowLastCooked
 import com.mapgie.kitchensync.ui.components.LocalShowMealtimes
 import com.mapgie.kitchensync.ui.navigation.Screen
 import com.mapgie.kitchensync.ui.planner.PlannerViewModel
@@ -132,7 +133,7 @@ class MainActivity : ComponentActivity() {
 
                     AppState.READY -> {
                         val prefs by app.preferencesStore.preferences.collectAsState(initialPrefs)
-                        CompositionLocalProvider(LocalShowMealtimes provides prefs.showMealtimes) { MainNavHost(app = app) }
+                        CompositionLocalProvider(LocalShowMealtimes provides prefs.showMealtimes, LocalShowLastCooked provides prefs.showLastCooked) { MainNavHost(app = app) }
                     }
                 }
             }

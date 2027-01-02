@@ -1,7 +1,8 @@
 {
   "bump": "minor",
   "added": [
-    "Foods and meals say when you last cooked them, in your lists and when you plan a meal. It works for meals you've already cooked",
+    "Open a food, or View a meal, to see when you last cooked it. It works for meals you've already cooked",
+    "To see when you last cooked things in your lists too, turn on Show last cooked on cards in Settings, Appearance",
     "If you cooked a meal without ticking any steps, open it from Past and choose Yes, I cooked it"
   ]
 }
