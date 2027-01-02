@@ -11,14 +11,19 @@ import com.mapgie.kitchensync.data.model.PlannerJson
 import com.mapgie.kitchensync.data.model.PlannerSettings
 import com.mapgie.kitchensync.data.model.PrepStep
 import com.mapgie.kitchensync.data.model.PrepWhen
+import com.mapgie.kitchensync.data.planner.FakeDao
+import com.mapgie.kitchensync.data.planner.PlannerRepository
 import com.mapgie.kitchensync.ui.planner.tidied
 import com.mapgie.kitchensync.ui.screens.cook.bowlTimes
 import com.mapgie.kitchensync.ui.screens.cook.bowlsTitle
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /** Custard is heated at 17:04, thickened at 17:25 and grilled at 17:46. */
 class BowlsTest {
@@ -125,5 +130,53 @@ class BowlsTest {
     fun `blank lines and empty bowls aren't saved`() {
         val messy = Food("f", "Cake", prep = listOf(PrepStep("", 2.0, bowl = listOf(" 2 eggs ", "", " ")), PrepStep("", 2.0, bowl = listOf(""))))
         assertEquals(listOf(listOf("2 eggs")), tidied(messy).prep.map { it.bowl })
+    }
+
+    private fun Meal.toSaturday() = postponed(plan(this), LocalDate.of(2026, 1, 3), "12:00", LocalDate.of(2026, 1, 2), "rest")
+    private fun MealPlan.bowl(number: Int) = bowls.single { it.number == number }
+
+    @Test
+    fun `a postponed meal keeps its bowls' numbers, with one that's filled and not used yet only at its step`() {
+        val start = meal(prep = PrepWhen.ALONGSIDE)
+        val one = plan(start).bowl(1)
+        val both = start.with(start.fill(one, 0, true)).let { it.with(it.fill(one, 1, true)) }
+        val (first, rest) = both.toSaturday().let { it.meal to it.rest!! }
+        assertEquals(listOf(1), plan(first).bowls.map { it.number })
+        val left = plan(rest)
+        assertEquals(plan(start).bowls, left.bowls.map { it.copy(waiting = false) })
+        assertEquals(listOf(1), left.bowls.filter { it.waiting }.map { it.number })
+        assertEquals("Fill 1 bowl", bowlsTitle(left))
+        left.bowls.forEach { assertTrue("nothing uses bowl ${it.number}", left.usedAt(it) != null) }
+    }
+
+    @Test
+    fun `a bowl that's been used doesn't come back when the meal is postponed, and the others still go in the right steps`() {
+        val start = meal(prep = PrepWhen.ALONGSIDE)
+        val one = plan(start).bowl(1)
+        val left = plan(start.copy(ticks = mapOf(one.key to true, one.usedKey!! to true)).toSaturday().rest!!)
+        assertEquals(listOf(2, 3), left.bowls.map { it.number })
+        assertEquals(plan(start).bowls.drop(1), left.bowls)
+        // Still filled just before its own step
+        assertEquals(2, left.filledAt(left.bowl(3))!! - left.usedAt(left.bowl(3))!!)
+    }
+
+    @Test
+    fun `what's already in a half-filled bowl is still in it on the new day`() {
+        val start = meal()
+        val (one, two) = plan(start).bowls
+        val half = start.with(start.fill(two, 0, true))
+        assertNull(half.toSaturday().rest)
+        listOf(half, half.copy(ticks = half.ticks + (one.key to true))).map { it.toSaturday().next }.forEach { next ->
+            val bowl = plan(next).bowl(2)
+            assertEquals(listOf(true, false, false), bowl.contents.indices.map { next.isIn(bowl, it) })
+        }
+        // And once it's saved
+        val repository = PlannerRepository(FakeDao())
+        val saved = runBlocking {
+            repository.saveSettings(settings); repository.saveFood(custard); repository.addMeal(half.copy(date = "2026-01-02"))
+            repository.postpone("m", LocalDate.of(2026, 1, 3), "12:00", LocalDate.of(2026, 1, 2), "rest")
+            repository.data.first().meals.single()
+        }
+        assertEquals(half.ticks, saved.ticks.filterValues { it })
     }
 }

@@ -10,6 +10,7 @@ import com.mapgie.kitchensync.data.model.Kitchen
 import com.mapgie.kitchensync.data.model.Meal
 import com.mapgie.kitchensync.data.model.MealLabel
 import com.mapgie.kitchensync.data.model.MethodKind
+import com.mapgie.kitchensync.data.model.OtherPart
 import com.mapgie.kitchensync.data.model.People
 import com.mapgie.kitchensync.data.model.PlannerData
 import com.mapgie.kitchensync.data.model.PlannerSettings
@@ -68,6 +69,17 @@ fun daysText(meal: Meal, today: LocalDate): String {
     return "Over ${meal.days} days$until"
 }
 
+/** "The rest of Fri 1 Jan" or "The rest is on Sat 2 Jan", for a meal cooked over two days. Blank for any other. */
+fun otherPartText(meal: Meal, meals: List<Meal>, today: LocalDate): String {
+    // Its day may have changed since
+    fun day(part: OtherPart) = (meals.find { it.id == part.meal }?.date ?: part.day).let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    fun said(day: LocalDate?) = day?.inSentence(today) ?: "another day"
+    return listOfNotNull(
+        meal.startedIn?.let { "The rest of ${day(it).let { day -> if (day == today) "today’s meal" else said(day) }}" },
+        meal.finishedIn?.let { "The rest is ${day(it).let { day -> if (day == today) "today" else "on ${said(day)}" }}" },
+    ).joinToString(". ")
+}
+
 /** What a meal's card says about when it is, how long that takes, and both [spoken] for a screen reader. */
 data class TimesText(val text: String, val spoken: String, val length: String? = null)
 
@@ -77,11 +89,12 @@ data class TimesText(val text: String, val spoken: String, val length: String? =
  */
 fun timesText(meal: Meal, plan: MealPlan, today: LocalDate): TimesText {
     val isToday = meal.day() == today
+    if (meal.finishedIn != null) return stoppedText(meal, plan, isToday)
     val length = plan.begins(meal)?.takeIf { it > 0 }
         ?: return "${if (isToday) "Today, serve" else "Serve"} at ${meal.serve}".let { TimesText(it, it) }
     val start = clockTime(plan.serve, length)
     val (hours, minutes) = length / 60 to length % 60
-    val short = if (hours == 0) "$minutes min" else "${hours}h" + if (minutes == 0) "" else "%02d".format(Locale.ROOT, minutes)
+    val short = shortLength(length)
     val long = listOfNotNull(plural(hours, "hour", "hours").takeIf { hours > 0 }, plural(minutes, "minute", "minutes").takeIf { minutes > 0 }).joinToString(" ")
 
     val daysBefore = -Math.floorDiv(plan.serve - length, 24 * 60)
@@ -93,6 +106,18 @@ fun timesText(meal: Meal, plan: MealPlan, today: LocalDate): TimesText {
     }
     val lead = if (isToday) "Today, " else ""
     return TimesText("$lead$start → ${meal.serve}", "${if (isToday) "Today, start" else "Start"} $start, serve ${meal.serve}, $long", short)
+}
+
+/** "2h19", or "45 min". */
+private fun shortLength(minutes: Int) =
+    if (minutes < 60) "$minutes min" else "${minutes / 60}h" + if (minutes % 60 == 0) "" else "%02d".format(Locale.ROOT, minutes % 60)
+
+/** When the first part of a meal began and was left. It wasn't served. */
+private fun stoppedText(meal: Meal, plan: MealPlan, isToday: Boolean): TimesText {
+    val begins = plan.begins(meal) ?: return TimesText("Prep done", "Prep done")
+    val (start, stop) = clockTime(plan.serve, begins) to clockTime(plan.serve, plan.end)
+    val length = (begins - plan.end).takeIf { it > 0 }
+    return TimesText("${if (isToday) "Today, " else ""}$start → $stop", "${if (isToday) "Today, started" else "Started"} $start, stopped $stop", length?.let(::shortLength))
 }
 
 /** "3 adults, 2 children", leaving out whichever there are none of. */
@@ -309,7 +334,9 @@ fun foodsToChoose(data: PlannerData, query: String): Map<Course, List<Food>> =
 
 /** The meal to open Cook on: the next one coming up, or else the latest. [meals] are newest first. */
 fun nextMeal(meals: List<Meal>, today: LocalDate): Meal? =
-    meals.lastOrNull { meal -> meal.day()?.let { it >= today } == true } ?: meals.firstOrNull()
+    // Not one that's been left for another day, unless it's the only one
+    meals.lastOrNull { meal -> meal.finishedIn == null && meal.day()?.let { it >= today } == true }
+        ?: meals.firstOrNull { it.finishedIn == null } ?: meals.firstOrNull()
 
 /** The Meals screen's sections. Today's meals and [upcoming] are soonest first, and [past] is newest first. */
 data class MealSections(val today: List<Meal>, val upcoming: List<Meal>, val past: List<Meal>)

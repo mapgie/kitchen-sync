@@ -125,6 +125,13 @@ fun MealEditScreen(data: PlannerData, viewModel: PlannerViewModel, onClose: () -
             }
         }
         Section(
+            "Finishing another day",
+            help = "On: Cook has a Postpone button, which moves the steps you haven’t done to another day. " +
+                "You can turn it on while you’re cooking, and your ticks stay.",
+        ) {
+            CheckRow("Let me postpone this meal", meal.postpone, { change(meal.copy(postpone = it)) })
+        }
+        Section(
             "Timers",
             help = "On: a timer set on one phone rings on the other too, and Dismiss stops both. Both phones need to be sharing, " +
                 "and to have opened Kitchen Sync since you started cooking. Quick timers only ring on the phone that set them.",

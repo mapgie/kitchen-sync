@@ -11,6 +11,7 @@ sealed class Screen(val route: String) {
     data object ViewMeal : Screen("view-meal")
     data object EditMeal : Screen("edit-meal")
     data object AddStep : Screen("add-step")
+    data object Postpone : Screen("postpone")
     data object SetUpKitchen : Screen("set-up-kitchen")
     data object EditFood : Screen("edit-food")
 }

@@ -38,6 +38,8 @@ import kotlin.math.min
  * Foods that share an oven but want different temperatures get the one saved in [Meal.ovenTemps], or else
  * the hottest, and new times to suit. The web planner only warns, so MealPlannerParityTest sets [adjustToOven] to false.
  *
+ * A meal cooked over two days is planned as the part that [meal] has. See Postpone.kt.
+ *
  * Food in [Meal.moves] is taken out of the finished plan and put back at its own time, so nothing else moves for it.
  */
 fun planMeal(
@@ -48,6 +50,9 @@ fun planMeal(
     oneJobAtATime: Boolean = true,
     adjustToOven: Boolean = true,
 ): MealPlan {
+    fun plan(part: Meal, its: Map<String, Food>) = planMeal(part, its, settings, settleTurns, oneJobAtATime, adjustToOven)
+    meal.finishedIn?.let { return plan(meal.copy(finishedIn = null), foods).without(it.steps) }
+    meal.startedIn?.let { return planLeft(meal, it.steps, foods, settings, ::plan) }
     val serve = minuteOfDay(meal.serve)
     // One-off steps go on top of the finished plan, so their times say nothing about the rest of it
     val log = meal.log.filterKeys { !isOneOff(it) }

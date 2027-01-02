@@ -43,7 +43,7 @@ import com.mapgie.kitchensync.ui.theme.Dimens
 
 /** The title over the bowls that are filled together: "Fill 4 bowls first" when that's before any cooking. */
 internal fun bowlsTitle(plan: MealPlan): String {
-    val now = plan.bowls.filter { !it.later }
+    val now = plan.bowls.filter { !it.later && !it.waiting }
     val first = plan.before.map { it.key }
     return "Fill ${plural(now.size, "bowl", "bowls")}" + if (now.all { it.key in first }) " first" else ""
 }

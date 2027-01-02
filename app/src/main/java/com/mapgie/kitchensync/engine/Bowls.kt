@@ -19,6 +19,8 @@ data class PlannedBowl(
     val later: Boolean,
     /** Raw meat or fish. */
     val raw: Boolean = false,
+    /** Filled on the day this meal was postponed from, so there's only using it left. */
+    val waiting: Boolean = false,
 ) {
     /** What ticks one of [contents]. */
     fun itemKey(index: Int) = "$key$ITEM$index"

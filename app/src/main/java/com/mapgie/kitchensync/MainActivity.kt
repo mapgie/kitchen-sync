@@ -63,6 +63,7 @@ import com.mapgie.kitchensync.ui.planner.shouldWelcome
 import com.mapgie.kitchensync.ui.screens.cook.AddStepScreen
 import com.mapgie.kitchensync.ui.screens.cook.CookScreen
 import com.mapgie.kitchensync.ui.screens.cook.HelpCard
+import com.mapgie.kitchensync.ui.screens.cook.PostponeScreen
 import com.mapgie.kitchensync.ui.screens.cook.isCooking
 import com.mapgie.kitchensync.ui.screens.cook.StepBells
 import com.mapgie.kitchensync.ui.screens.foods.FoodEditScreen
@@ -237,6 +238,7 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                         onNewFood = newFood,
                         onKitchen = { navController.navigate(Screen.SetUpKitchen.route) },
                         onAddStep = { meal, step -> planner.openStep(meal.id, step); navController.navigate(Screen.AddStep.route) },
+                        onPostpone = { planner.postponingId = it.id; navController.navigate(Screen.Postpone.route) },
                         fetching = isFetching(data, sharing),
                         bells = StepBells(dings, dingText(dingSeconds)) { meal, keys, today, on ->
                             app.appScope.launch { app.stepDinger.turn(on, meal, keys, today) }
@@ -283,6 +285,16 @@ private fun MainNavHost(app: KitchenSyncApplication) {
                     LaunchedEffect(Unit) { back() }
                 } else {
                     AddStepScreen(data, meal, planner.changingStep, { planner.saveOneOff(meal.id, it) }, { planner.removeOneOff(meal.id, it) }, back)
+                }
+            }
+            composable(Screen.Postpone.route) {
+                val meal = data.meals.find { it.id == planner.postponingId }
+                if (meal == null) {
+                    LaunchedEffect(Unit) { back() }
+                } else {
+                    PostponeScreen(data, meal, timers, { day, serve ->
+                        planner.postpone(meal, day, serve) { app.stepDinger.move(meal.id, it, day) }
+                    }, back)
                 }
             }
             composable(Screen.SetUpKitchen.route) {
